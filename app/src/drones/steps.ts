@@ -5,4 +5,5 @@ export const STEPS = [
   { path: "mission", label: "Mission" },
   { path: "range", label: "Range" },
   { path: "altitude", label: "Altitude" },
+  { path: "time", label: "Time" },
 ];
