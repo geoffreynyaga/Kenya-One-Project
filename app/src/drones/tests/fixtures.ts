@@ -48,4 +48,6 @@ export const FLYING_WING: Record<string, string> = {
   headwind: "0",
   reserveShare: "20",
   packPower: "500",
+  maxLift: "1.2",
+  launchSpeed: "60",
 };

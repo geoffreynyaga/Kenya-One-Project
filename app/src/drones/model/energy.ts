@@ -38,7 +38,8 @@ import { timeRequirement } from "./timeFields";
 /** The density relation holds in the troposphere only. */
 const TROPOSPHERE_M = 11000;
 
-const densityKgM3 = (altitudeM: number): number =>
+/** Standard-day air density at a height above sea level. */
+export const densityKgM3 = (altitudeM: number): number =>
   (SEA_LEVEL_DENSITY_KG_M3 * densityAt(altitudeM / M_PER_FT)) /
   SEA_LEVEL_DENSITY_SLUG_FT3;
 
