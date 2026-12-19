@@ -10,7 +10,7 @@ afterEach(() => setStudyStore(null));
 
 test("a new study has no launch method", async () => {
   renderDrones("/launch", testStudy());
-  expect((await screen.findAllByText("Choose one")).length).toBe(2);
+  expect((await screen.findAllByText("Choose one")).length).toBe(1);
   screen
     .getAllByRole("radio")
     .forEach((radio) => expect(radio).not.toBeChecked());
@@ -30,12 +30,14 @@ test("launch and landing are stored separately", async () => {
   const study = testStudy();
   const { rows } = renderDrones("/launch", study);
   await user.click(await screen.findByRole("radio", { name: /Catapult/ }));
-  await user.click(screen.getByRole("radio", { name: /Belly or skid/ }));
+  await user.click(screen.getByRole("radio", { name: /Net/ }));
   await user.click(screen.getByRole("radio", { name: /VTOL/ }));
+  expect(screen.queryByText("Landing method")).toBeNull();
+  expect(screen.getByText(/Landing · Vertical/)).toBeVisible();
   await waitFor(() =>
     expect(rows.get(study.id)?.draft.choices).toEqual({
       launch: "vtol",
-      landing: "skid",
+      landing: "net",
     })
   );
 });
@@ -48,4 +50,19 @@ test("an unknown or provisional option counts as not chosen", () => {
       LAUNCH
     )
   ).toBeNull();
+});
+
+test("automatic landings ignore a previous catapult recovery", async () => {
+  const user = userEvent.setup();
+  renderDrones("/launch", testStudy({ launch: "catapult", landing: "parachute" }));
+  expect(await screen.findByRole("radio", { name: /Parachute/ })).toBeChecked();
+  for (const [launch, landing] of [
+    [/Hand launch/, /Landing · Belly or skid/],
+    [/Wheeled takeoff/, /Landing · Wheels/],
+    [/VTOL/, /Landing · Vertical/],
+  ]) {
+    await user.click(screen.getByRole("radio", { name: launch }));
+    expect(screen.getByText(landing)).toBeVisible();
+    expect(screen.queryByRole("radio", { name: /Parachute/ })).toBeNull();
+  }
 });

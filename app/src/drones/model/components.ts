@@ -1,5 +1,5 @@
 import { optionLabel, readChoice } from "./fields";
-import { LANDING, LAUNCH } from "./launchFields";
+import { landingField, landingOf, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT } from "./layoutFields";
 import type { Draft } from "./study";
 
@@ -50,10 +50,10 @@ export function componentsOf(draft: Draft): Component[] {
   }
   if (
     readChoice(draft, LAUNCH) === "wheels" ||
-    readChoice(draft, LANDING) === "wheels"
+    landingOf(draft) === "wheels"
   )
     extra.push({ id: "landing-gear", parent: root, label: "Landing gear" });
-  if (readChoice(draft, LANDING) === "parachute")
+  if (landingOf(draft) === "parachute")
     extra.push({ id: "parachute", parent: root, label: "Parachute" });
   return [...parts, ...extra];
 }
@@ -65,21 +65,8 @@ export interface Conflict {
 
 /** Combinations whose parts contradict each other, whatever their size. */
 export function configurationConflicts(draft: Draft): Conflict[] {
-  const launch = readChoice(draft, LAUNCH);
-  const landing = readChoice(draft, LANDING);
-  const lift = readChoice(draft, LIFT);
-  const conflicts: Conflict[] = [];
-  if (landing === "vertical" && launch !== null && launch !== "vtol")
-    conflicts.push({
-      step: "launch",
-      message:
-        "A vertical landing needs a vertical lift system, and this launch method does not include one.",
-    });
-  if (launch === "vtol" && lift === "tail-sitter" && landing === "wheels")
-    conflicts.push({
-      step: "launch",
-      message:
-        "A tail-sitter comes down on its tail, so it cannot also land on wheels.",
-    });
-  return conflicts;
+  const field = landingField(draft);
+  return field && draft.choices.landing && !landingOf(draft)
+    ? [{ step: "launch", message: "Choose a net or parachute for catapult recovery." }]
+    : [];
 }

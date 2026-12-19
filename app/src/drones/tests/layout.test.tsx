@@ -24,11 +24,11 @@ test("part IDs do not change when the launch method does", () => {
 test("contradictory landings are reported", () => {
   const conflicts = (choices: Record<string, string>) =>
     configurationConflicts(testStudy(choices).draft).length;
-  expect(conflicts({ launch: "hand", landing: "vertical" })).toBe(1);
+  expect(conflicts({ launch: "catapult", landing: "vertical" })).toBe(1);
   expect(conflicts({ launch: "vtol", landing: "vertical" })).toBe(0);
   expect(
     conflicts({ launch: "vtol", lift: "tail-sitter", landing: "wheels" })
-  ).toBe(1);
+  ).toBe(0);
 });
 
 test("going back to change the launch keeps the layout", async () => {

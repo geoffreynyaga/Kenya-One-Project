@@ -68,7 +68,7 @@ test("an empty flight asks for no load size", () => {
 
 const COMPLETE = {
   launch: "catapult",
-  landing: "skid",
+  landing: "net",
   layout: "flying-wing",
   role: "delivery",
   profile: "return",

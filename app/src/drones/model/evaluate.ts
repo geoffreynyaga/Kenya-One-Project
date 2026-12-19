@@ -13,7 +13,7 @@ import {
   type Blocked,
   type Failed,
 } from "./inputs";
-import { LANDING, LAUNCH } from "./launchFields";
+import { landingOf, LAUNCH } from "./launchFields";
 import { envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
 import type { MassItem } from "./sizing";
 import {
@@ -179,7 +179,7 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
   });
   const vertical =
     readChoice(draft, LAUNCH) === "vtol" ||
-    readChoice(draft, LANDING) === "vertical";
+    landingOf(draft) === "vertical";
   return [
     ...(vertical
       ? [

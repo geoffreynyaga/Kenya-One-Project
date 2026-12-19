@@ -9,7 +9,7 @@ const BATTERY = { usableShare: "80", packEfficiency: "95" };
 const draftOf = (choices: Record<string, string>) =>
   testStudy({
     launch: "catapult",
-    landing: "skid",
+    landing: "net",
     role: "delivery",
     profile: "return",
     ...choices,
