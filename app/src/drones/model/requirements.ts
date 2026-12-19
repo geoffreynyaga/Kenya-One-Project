@@ -9,6 +9,7 @@ import {
   LAUNCH_ELEVATION,
 } from "./altitudeFields";
 import { configurationConflicts, type Conflict } from "./components";
+import { designFields } from "./designFields";
 import {
   optionLabel,
   readChoice,
@@ -71,6 +72,14 @@ export function requiredFields(draft: Draft): FieldSpec[] {
   return fields.filter((field) => field !== false);
 }
 
+/** What has to be done before `field` can be relied on, or null. */
+export function problemWith(draft: Draft, field: FieldSpec): string | null {
+  if (field.kind === "choice")
+    return readChoice(draft, field) ? null : "Choose one.";
+  const reading = readNumber(draft, field);
+  return reading.status === "ok" ? null : reading.message;
+}
+
 export interface Requirement {
   field: FieldSpec;
   /** The entry as text with its unit, or null when it cannot be relied on. */
@@ -86,22 +95,13 @@ const unitOf = (draft: Draft, step: string, unit: string) => {
 
 export function requirementsOf(draft: Draft): Requirement[] {
   return requiredFields(draft).map((field) => {
-    if (field.kind === "choice") {
-      const choice = readChoice(draft, field);
-      return {
-        field,
-        value: choice && optionLabel(field, choice),
-        problem: choice ? null : "Choose one.",
-      };
-    }
-    const reading = readNumber(draft, field);
-    return reading.status === "ok"
-      ? {
-          field,
-          value: `${reading.value} ${unitOf(draft, field.step, field.unit)}`,
-          problem: null,
-        }
-      : { field, value: null, problem: reading.message };
+    const problem = problemWith(draft, field);
+    if (problem) return { field, value: null, problem };
+    const value =
+      field.kind === "choice"
+        ? optionLabel(field, readChoice(draft, field))
+        : `${Number(draft.choices[field.id])} ${unitOf(draft, field.step, field.unit)}`;
+    return { field, value, problem };
   });
 }
 
@@ -120,9 +120,9 @@ export function missionConflicts(draft: Draft): Conflict[] {
 /** Steps with something still to enter or a contradiction to settle. */
 export function openSteps(draft: Draft): Set<string> {
   return new Set([
-    ...requirementsOf(draft)
-      .filter(({ problem }) => problem)
-      .map(({ field }) => field.step),
+    ...[...requiredFields(draft), ...designFields(draft)]
+      .filter((field) => problemWith(draft, field))
+      .map(({ step }) => step),
     ...missionConflicts(draft).map(({ step }) => step),
   ]);
 }

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { StudyRecord } from "../model/study";
 import { getStudyStore } from "../storage/studyStore";
 import {
+  canUndoAtom,
   openStudySession,
   saveStateAtom,
   studyAtom,
@@ -47,5 +48,7 @@ export function useStudy() {
     saveState: useAtomValue(saveStateAtom),
     update: session.update,
     retry: session.retry,
+    undo: session.undo,
+    canUndo: useAtomValue(canUndoAtom),
   };
 }

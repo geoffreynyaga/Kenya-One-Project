@@ -8,4 +8,5 @@ export const STEPS = [
   { path: "time", label: "Time" },
   { path: "payload", label: "Payload" },
   { path: "review", label: "Review" },
+  { path: "design", label: "Design" },
 ];
