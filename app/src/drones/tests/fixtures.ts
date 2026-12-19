@@ -50,4 +50,5 @@ export const FLYING_WING: Record<string, string> = {
   packPower: "500",
   maxLift: "1.2",
   launchSpeed: "60",
+  spanLimit: "5",
 };

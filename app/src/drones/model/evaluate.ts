@@ -3,7 +3,7 @@ import { altitudeProfile } from "./altitudeFields";
 import { densityKgM3, flightEnergy, type EnergyResult } from "./energy";
 import { ENERGY_FIELDS, PACK_POWER, RESERVE_SHARE } from "./energyFields";
 import { evidenceFields, LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
-import { readChoice } from "./fields";
+import { readChoice, type NumberField } from "./fields";
 import {
   blockedBy,
   heaviestPayload,
@@ -223,8 +223,15 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
  * hungriest charge with its reserve needs, or as the power limit needs if that
  * is more; a bigger battery makes a heavier aircraft, which needs more energy.
  */
-export function evaluate(draft: Draft): EvaluationResult {
-  const blocked = blockedBy(draft, [...ENERGY_FIELDS, ...evidenceFields(draft)]);
+export function evaluate(
+  draft: Draft,
+  alsoNeeded: NumberField[] = []
+): EvaluationResult {
+  const blocked = blockedBy(draft, [
+    ...ENERGY_FIELDS,
+    ...evidenceFields(draft),
+    ...alsoNeeded,
+  ]);
   if (blocked) return blocked;
 
   const payloadKg = heaviestPayload(draft);
