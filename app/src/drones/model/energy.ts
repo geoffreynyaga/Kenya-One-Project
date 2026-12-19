@@ -1,0 +1,276 @@
+import {
+  densityAt,
+  GRAVITY_MPS2,
+  M_PER_FT,
+  SEA_LEVEL_DENSITY_KG_M3,
+  SEA_LEVEL_DENSITY_SLUG_FT3,
+  SECONDS_PER_HOUR,
+} from "../../domain/constants";
+import { altitudeProfile } from "./altitudeFields";
+import {
+  AUXILIARY_POWER,
+  CLIMB_RATE,
+  HEADWIND,
+  PACK_POWER,
+  RESERVE_SHARE,
+} from "./energyFields";
+import { readChoice } from "./fields";
+import { need, needGeometry, needShare, type Failed } from "./inputs";
+import { LANDING, LAUNCH } from "./launchFields";
+import type { PhaseId } from "./missionFields";
+import { payloadPlan } from "./payloadFields";
+import { rangeSummary } from "./rangeFields";
+import { inducedFactor, zeroLiftDrag } from "./sizing";
+import {
+  CONTROLLER_EFFICIENCY,
+  CRUISE_SPEED,
+  FRICTION,
+  MOTOR_EFFICIENCY,
+  PACK_EFFICIENCY,
+  PROPELLER_EFFICIENCY,
+  SPAN_EFFICIENCY,
+  SPECIFIC_ENERGY,
+  USABLE_SHARE,
+} from "./sizingFields";
+import type { Draft } from "./study";
+import { timeRequirement } from "./timeFields";
+
+/** The density relation holds in the troposphere only. */
+const TROPOSPHERE_M = 11000;
+
+const densityKgM3 = (altitudeM: number): number =>
+  (SEA_LEVEL_DENSITY_KG_M3 * densityAt(altitudeM / M_PER_FT)) /
+  SEA_LEVEL_DENSITY_SLUG_FT3;
+
+export interface PhaseEnergy {
+  id: PhaseId;
+  label: string;
+  massKg: number;
+  minutes: number;
+  liftCoefficient: number;
+  liftToDrag: number;
+  /** Electrical power drawn in level flight, electronics included. */
+  levelW: number;
+  /** The same in the climb, or in level flight when there is no climb. */
+  peakW: number;
+  /** Energy taken out of the cells, by use. */
+  climbWh: number;
+  levelWh: number;
+  auxiliaryWh: number;
+  totalWh: number;
+}
+
+/** One charge of the battery and the phases it has to cover. */
+export interface PackUse {
+  phases: PhaseEnergy[];
+  drawnWh: number;
+}
+
+export interface Check {
+  id: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface EnergyResult {
+  status: "ok";
+  packs: PackUse[];
+  usableWh: number;
+  reserveWh: number;
+  minutes: number;
+  checks: Check[];
+  /** Parts of the flight no method here covers. */
+  gaps: string[];
+}
+
+interface Leg {
+  id: PhaseId;
+  label: string;
+  massKg: number;
+  heightM: number;
+  /** Height gained to reach this leg, never less than zero. */
+  climbM: number;
+  hours: number;
+}
+
+interface Flight {
+  elevationM: number;
+  packs: Leg[][];
+}
+
+/** Every phase with its mass, height and time, grouped by battery charge. */
+function flightOf(draft: Draft, unloadedKg: number): Flight {
+  const { elevationM, phases: heights } = altitudeProfile(draft);
+  const payload = payloadPlan(draft).phases;
+  const range = rangeSummary(draft);
+  const time = timeRequirement(draft);
+  const speed = need(draft, CRUISE_SPEED);
+  const groundSpeed = speed - need(draft, HEADWIND);
+  const climbRate = need(draft, CLIMB_RATE);
+  const swapped = range.samePack === false;
+
+  let from = 0;
+  const legs = heights.map(({ id, label, heightM }, index): Leg => {
+    const height = heightM ?? 0;
+    // A swap means landing, so the next climb starts from the ground again.
+    if (swapped && id === "return") from = 0;
+    const climbM = Math.max(0, height - from);
+    from = height;
+    const distance = id === "outbound" ? range.outboundKm : range.returnKm;
+    return {
+      id,
+      label,
+      heightM: height,
+      climbM,
+      massKg: unloadedKg + (payload[index].massKg ?? 0),
+      hours:
+        id === "station"
+          ? (time.stationMin ?? 0) / 60
+          : (distance ?? 0) / groundSpeed,
+    };
+  });
+
+  if (time.measure === "endurance" && time.requiredMin !== null) {
+    const flown = legs.reduce(
+      (sum, { hours, climbM }) =>
+        sum + hours + climbM / climbRate / SECONDS_PER_HOUR,
+      0
+    );
+    const short = time.requiredMin / 60 - flown;
+    const at = legs.find(({ id }) => id === "station") ?? legs[0];
+    if (short > 0) at.hours += short;
+  }
+
+  const back = legs.filter(({ id }) => swapped && id === "return");
+  const out = legs.filter((leg) => !back.includes(leg));
+  return {
+    elevationM: elevationM ?? 0,
+    packs: back.length ? [out, back] : [out],
+  };
+}
+
+/**
+ * Energy for each phase, as the sum of three separate uses: the climb to its
+ * height, level flight over its distance or time, and the electronics. Level
+ * power is drag times airspeed; a climb adds weight times climb rate. Climbs
+ * earn no distance and descents return nothing, so both err towards more
+ * energy. `unloadedKg` is everything but the payload, battery included. Needs
+ * every input resolved.
+ */
+export function flightEnergy(
+  draft: Draft,
+  unloadedKg: number,
+  batteryKg: number
+): EnergyResult | Failed {
+  const speedKmh = need(draft, CRUISE_SPEED);
+  if (need(draft, HEADWIND) >= speedKmh)
+    return {
+      status: "failed",
+      message:
+        "The headwind is as fast as the aircraft, so it never reaches the site. Raise the cruise airspeed or lower the headwind.",
+    };
+  const flight = flightOf(draft, unloadedKg);
+  const highest = Math.max(...flight.packs.flat().map((leg) => leg.heightM));
+  if (flight.elevationM + highest > TROPOSPHERE_M)
+    return {
+      status: "failed",
+      message:
+        "The flight goes above 11 km, where the air density relation used here stops holding.",
+    };
+
+  const { wingAreaM2, wettedM2, aspectRatio } = needGeometry(draft);
+  const cd0 = zeroLiftDrag(need(draft, FRICTION), wettedM2, wingAreaM2);
+  const k = inducedFactor(aspectRatio, need(draft, SPAN_EFFICIENCY));
+  const speed = (speedKmh * 1000) / SECONDS_PER_HOUR;
+  const climbRate = need(draft, CLIMB_RATE);
+  const auxiliaryW = need(draft, AUXILIARY_POWER);
+  const packEfficiency = needShare(draft, PACK_EFFICIENCY);
+  const toThrust =
+    needShare(draft, PROPELLER_EFFICIENCY) *
+    needShare(draft, MOTOR_EFFICIENCY) *
+    needShare(draft, CONTROLLER_EFFICIENCY);
+
+  const phaseOf = (leg: Leg): PhaseEnergy => {
+    const weight = leg.massKg * GRAVITY_MPS2;
+    const pressureArea =
+      0.5 *
+      densityKgM3(flight.elevationM + leg.heightM) *
+      speed ** 2 *
+      wingAreaM2;
+    const liftCoefficient = weight / pressureArea;
+    const dragCoefficient = cd0 + k * liftCoefficient ** 2;
+    const levelW = (pressureArea * dragCoefficient * speed) / toThrust;
+    const climbW = levelW + (weight * climbRate) / toThrust;
+    const climbHours = leg.climbM / climbRate / SECONDS_PER_HOUR;
+    const climbWh = (climbW * climbHours) / packEfficiency;
+    const levelWh = (levelW * leg.hours) / packEfficiency;
+    const auxiliaryWh =
+      (auxiliaryW * (climbHours + leg.hours)) / packEfficiency;
+    return {
+      id: leg.id,
+      label: leg.label,
+      massKg: leg.massKg,
+      minutes: (climbHours + leg.hours) * 60,
+      liftCoefficient,
+      liftToDrag: liftCoefficient / dragCoefficient,
+      levelW: levelW + auxiliaryW,
+      peakW: (leg.climbM > 0 ? climbW : levelW) + auxiliaryW,
+      climbWh,
+      levelWh,
+      auxiliaryWh,
+      totalWh: climbWh + levelWh + auxiliaryWh,
+    };
+  };
+
+  const packs = flight.packs.map((legs): PackUse => {
+    const phases = legs.map(phaseOf);
+    return {
+      phases,
+      drawnWh: phases.reduce((sum, { totalWh }) => sum + totalWh, 0),
+    };
+  });
+  const phases = packs.flatMap((pack) => pack.phases);
+  const usableWh =
+    batteryKg * need(draft, SPECIFIC_ENERGY) * needShare(draft, USABLE_SHARE);
+  const reserveWh = usableWh * needShare(draft, RESERVE_SHARE);
+  const mostDrawn = Math.max(...packs.map(({ drawnWh }) => drawnWh));
+  const minutes = phases.reduce((sum, phase) => sum + phase.minutes, 0);
+  const peakW = Math.max(...phases.map((phase) => phase.peakW));
+  const limitW = batteryKg * need(draft, PACK_POWER);
+  const left = usableWh - mostDrawn;
+  const round = (value: number) => Math.round(value).toLocaleString("en-GB");
+
+  const checks: Check[] = [
+    {
+      id: "reserve",
+      label: "Reserve at landing",
+      // A millionth covers rounding when the battery is sized to just fit.
+      passed: left >= reserveWh - usableWh * 1e-6,
+      detail: `${round(Math.abs(left))} Wh ${left < 0 ? "short" : "left"}, ${round(reserveWh)} Wh required`,
+    },
+    {
+      id: "pack-power",
+      label: "Battery power",
+      passed: peakW <= limitW,
+      detail: `${round(peakW)} W at most, ${round(limitW)} W allowed`,
+    },
+  ];
+  const time = timeRequirement(draft);
+  if (time.measure === "deadline" && time.requiredMin !== null)
+    checks.push({
+      id: "deadline",
+      label: "Deadline",
+      passed: minutes <= time.requiredMin,
+      detail: `${round(minutes)} min flown, ${round(time.requiredMin)} min allowed`,
+    });
+
+  const gaps: string[] = [];
+  if (readChoice(draft, LAUNCH) === "vtol")
+    gaps.push("Vertical take-off and the transition to cruise");
+  if (readChoice(draft, LANDING) === "vertical")
+    gaps.push("Transition from cruise and the vertical landing");
+  if (readChoice(draft, LAUNCH) === "wheels") gaps.push("Take-off run");
+
+  return { status: "ok", packs, usableWh, reserveWh, minutes, checks, gaps };
+}

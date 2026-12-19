@@ -60,10 +60,10 @@ export interface MassItem {
 
 export interface FirstEstimate {
   status: "ok";
-  takeoffKg: number;
+  /** With the heaviest payload of the flight aboard. */
+  loadedKg: number;
   batteryKg: number;
-  emptyKg: number;
-  /** Take-off mass added by each extra kilogram of payload or avionics. */
+  /** Loaded mass added by each extra kilogram of payload or avionics. */
   growth: number;
   liftToDrag: number;
   distanceKm: number;
@@ -73,7 +73,7 @@ export interface FirstEstimate {
 const inKg = (pounds: number) => pounds * KG_PER_LB;
 
 /**
- * Take-off mass from Gundlach chapter 3, for the aircraft as drawn. It assumes
+ * Loaded mass from Gundlach chapter 3, for the aircraft as drawn. It assumes
  * the whole distance is flown at the best lift-to-drag ratio, so it is the
  * lightest this method can give.
  */
@@ -131,9 +131,8 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
   const { weights } = result;
   return {
     status: "ok",
-    takeoffKg: inKg(weights.takeoff_lb),
+    loadedKg: inKg(weights.takeoff_lb),
     batteryKg: inKg(weights.energy_lb),
-    emptyKg: inKg(weights.empty_lb),
     growth: result.weight_escalation_factor,
     liftToDrag,
     distanceKm,

@@ -53,7 +53,7 @@ export const STRUCTURE_SHARE = field(
   "Structure",
   "%",
   share,
-  "Airframe mass as a share of take-off mass. It is held fixed, so a longer wing does not get heavier here.",
+  "Airframe mass as a share of loaded mass. It is held fixed, so a longer wing does not get heavier here.",
   { start: "25", cite: `${GUNDLACH}, Example 3.1` }
 );
 export const SUBSYSTEMS_SHARE = field(
@@ -61,7 +61,7 @@ export const SUBSYSTEMS_SHARE = field(
   "Subsystems",
   "%",
   share,
-  "Actuators, landing gear and similar parts that grow with the aircraft, as a share of take-off mass.",
+  "Actuators, landing gear and similar parts that grow with the aircraft, as a share of loaded mass.",
   { start: "5", cite: `${GUNDLACH}, Example 3.1` }
 );
 export const PROPULSION_SHARE = field(
@@ -69,7 +69,7 @@ export const PROPULSION_SHARE = field(
   "Propulsion",
   "%",
   share,
-  "Motor, controller and propeller as a share of take-off mass, without the battery.",
+  "Motor, controller and propeller as a share of loaded mass, without the battery.",
   { start: "10", cite: `${GUNDLACH}, Example 3.2` }
 );
 

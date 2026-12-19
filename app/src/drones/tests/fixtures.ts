@@ -43,4 +43,9 @@ export const FLYING_WING: Record<string, string> = {
   controllerEfficiency: "100",
   motorEfficiency: "100",
   propellerEfficiency: "80",
+  climbRate: "2",
+  auxiliaryPower: "20",
+  headwind: "0",
+  reserveShare: "20",
+  packPower: "500",
 };

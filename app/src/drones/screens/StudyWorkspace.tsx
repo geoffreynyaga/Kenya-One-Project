@@ -20,6 +20,7 @@ import { ReviewStep } from "./ReviewStep";
 import { DesignStep } from "./DesignStep";
 import { RevisionsStep } from "./RevisionsStep";
 import { SizingStep } from "./SizingStep";
+import { EnergyStep } from "./EnergyStep";
 import { RenameStudy } from "./RenameStudy";
 
 function StudyScreens() {
@@ -51,6 +52,7 @@ function StudyScreens() {
         <Route path="design" element={<DesignStep />} />
         <Route path="revisions" element={<RevisionsStep />} />
         <Route path="sizing" element={<SizingStep />} />
+        <Route path="energy" element={<EnergyStep />} />
         <Route path="name" element={<RenameStudy />} />
         <Route path="*" element={<Navigate to="../launch" replace />} />
       </Routes>
