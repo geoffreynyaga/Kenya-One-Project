@@ -1,13 +1,11 @@
-import { flightEnergy, type EnergyResult } from "../model/energy";
+import { flightModel, type EnergyResult } from "../model/energy";
 import { FLYING_WING } from "./fixtures";
 import { testStudy } from "./renderDrones";
 
-const fly = (changes: Record<string, string> = {}, battery = 4) =>
-  flightEnergy(
-    testStudy({ ...FLYING_WING, ...changes }).draft,
-    10,
-    battery
-  );
+const fly = (changes: Record<string, string> = {}, battery = 4) => {
+  const model = flightModel(testStudy({ ...FLYING_WING, ...changes }).draft);
+  return typeof model === "function" ? model(10, battery) : model;
+};
 const flown = (
   changes: Record<string, string> = {},
   battery = 4
