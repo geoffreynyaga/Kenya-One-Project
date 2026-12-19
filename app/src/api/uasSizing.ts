@@ -131,15 +131,7 @@ export interface UasSizingResult {
   warnings: string[];
 }
 
-interface UasSizingEnvelope {
-  status: "success" | "error";
-  code?: string;
-  message?: string;
-  errors?: unknown;
-  data?: UasSizingResult;
-}
-
-/** The service explains what it could not solve; the sheet shows it as-is. */
+/** The solver explains what it could not solve; the sheet shows it as-is. */
 export class UasSizingError extends Error {
   readonly code: string | undefined;
 
@@ -148,42 +140,4 @@ export class UasSizingError extends Error {
     this.name = "UasSizingError";
     this.code = code;
   }
-}
-
-const API_ROOT = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-/** DRF nests field errors to match the request; flatten them to one line. */
-function flattenErrors(errors: unknown, path: string[] = []): string[] {
-  if (Array.isArray(errors)) {
-    return errors.map((message) => `${path.join(".")}: ${String(message)}`);
-  }
-  if (errors && typeof errors === "object") {
-    return Object.entries(errors as Record<string, unknown>).flatMap(
-      ([key, value]) => flattenErrors(value, [...path, key])
-    );
-  }
-  return [];
-}
-
-export async function fetchUasSizing(
-  request: UasSizingRequest
-): Promise<UasSizingResult> {
-  const response = await fetch(`${API_ROOT}/api/designs/uas-sizing/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-  });
-  const payload = (await response.json()) as UasSizingEnvelope;
-
-  if (!response.ok || payload.status !== "success" || !payload.data) {
-    const detail = flattenErrors(payload.errors).join(" ");
-    throw new UasSizingError(
-      [payload.message ?? "The sizing service could not solve these inputs.", detail]
-        .filter(Boolean)
-        .join(" "),
-      payload.code
-    );
-  }
-
-  return payload.data;
 }

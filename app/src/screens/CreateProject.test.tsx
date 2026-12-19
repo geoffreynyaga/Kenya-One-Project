@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 import type { AircraftType } from "../api/aircraftTypes";
 import { setCalculationClient } from "../api/client";
-import { httpCalculationClient } from "../api/httpCalculationClient";
+import { localCalculationClient } from "../api/localCalculationClient";
 import { aircraftTypeAtom, projectNameAtom } from "../domain/atoms";
 import CreateProject from "./CreateProject";
 
@@ -68,7 +68,7 @@ function renderCreateProject() {
   const store = createStore();
 
   setCalculationClient({
-    ...httpCalculationClient,
+    ...localCalculationClient,
     aircraftTypes: async () => AIRCRAFT_TYPES,
   });
 
@@ -140,7 +140,7 @@ test("creates the current design from the selected category", async () => {
 
 test("does not substitute categories when the catalogue is unavailable", async () => {
   setCalculationClient({
-    ...httpCalculationClient,
+    ...localCalculationClient,
     aircraftTypes: async () => {
       throw new Error("offline");
     },

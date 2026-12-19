@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { MockedFunction } from "vitest";
 
-import { CostAnalysisResult, fetchCostAnalysis } from "../../api/costAnalysis";
+import { setCalculationClient } from "../../api/client";
+import type { CostAnalysisRequest, CostAnalysisResult } from "../../api/costAnalysis";
+import { localCalculationClient } from "../../api/localCalculationClient";
 import CostAnalysis from "./CostAnalysis";
 
 vi.mock("plotly.js-basic-dist", () => ({ default: {} }));
@@ -10,10 +11,6 @@ vi.mock("react-plotly.js/factory", () => ({
   __esModule: true,
   default: () => () => null,
 }));
-vi.mock("../../api/costAnalysis", async () => {
-  const actual = await vi.importActual("../../api/costAnalysis");
-  return { ...actual, fetchCostAnalysis: vi.fn() };
-});
 
 const result: CostAnalysisResult = {
   development: {
@@ -72,19 +69,22 @@ const result: CostAnalysisResult = {
   },
 };
 
-const fetchCostAnalysisMock = fetchCostAnalysis as MockedFunction<
-  typeof fetchCostAnalysis
->;
+const costAnalysisMock = vi.fn<(request: CostAnalysisRequest) => Promise<CostAnalysisResult>>();
 
 beforeEach(() => {
-  fetchCostAnalysisMock.mockResolvedValue(result);
+  costAnalysisMock.mockResolvedValue(result);
+  setCalculationClient({
+    ...localCalculationClient,
+    costAnalysis: costAnalysisMock,
+  });
 });
 
 afterEach(() => {
+  setCalculationClient(null);
   vi.clearAllMocks();
 });
 
-test("renders backend results and blocks incomplete inputs", async () => {
+test("renders solver results and blocks incomplete inputs", async () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -111,5 +111,5 @@ test("renders backend results and blocks incomplete inputs", async () => {
   fireEvent.click(screen.getByRole("button", { name: "SOLVE COST MODEL" }));
 
   expect(screen.getByText("Enter a number.")).toBeInTheDocument();
-  expect(fetchCostAnalysisMock).toHaveBeenCalledTimes(1);
+  expect(costAnalysisMock).toHaveBeenCalledTimes(1);
 });

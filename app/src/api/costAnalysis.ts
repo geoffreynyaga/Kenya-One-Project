@@ -109,37 +109,3 @@ export interface CostAnalysisResult {
     cost_per_flight_hour: number;
   };
 }
-
-interface CostAnalysisResponse {
-  status: "success";
-  data: CostAnalysisResult;
-}
-
-interface CostAnalysisErrorResponse {
-  status?: "error";
-  message?: string;
-}
-
-const API_ROOT = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-export async function fetchCostAnalysis(
-  request: CostAnalysisRequest
-): Promise<CostAnalysisResult> {
-  const response = await fetch(`${API_ROOT}/api/designs/cost-analysis/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-  });
-  const payload = (await response.json()) as
-    | CostAnalysisResponse
-    | CostAnalysisErrorResponse;
-
-  if (!response.ok || payload.status !== "success" || !("data" in payload)) {
-    const message = "message" in payload ? payload.message : undefined;
-    throw new Error(
-      message ?? "The cost calculation could not be completed."
-    );
-  }
-
-  return payload.data;
-}

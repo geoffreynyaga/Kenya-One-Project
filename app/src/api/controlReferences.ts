@@ -1,18 +1,9 @@
 /**
- * Book-backed control-surface reference data.
+ * Book-backed control-surface reference data contracts.
  *
  * These records are comparable-aircraft context for choosing unresolved
- * inputs. They are static data served by the backend, not TypeScript defaults,
- * and no sheet writes them into an entry automatically.
+ * inputs; no sheet writes them into an entry automatically.
  */
-
-const API_ROOT = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-interface Envelope<T> {
-  status: "success" | "error";
-  message?: string;
-  data?: T;
-}
 
 export interface RudderReferenceSource {
   title: string;
@@ -46,22 +37,6 @@ export interface RudderReferenceCatalog {
   source: RudderReferenceSource;
   rows: RudderReferenceRow[];
   omitted_rows: OmittedRudderReferenceRow[];
-}
-
-export async function fetchRudderReferences(): Promise<RudderReferenceCatalog> {
-  const response = await fetch(
-    `${API_ROOT}/api/designs/control-references/rudder/`,
-    {
-      headers: { "Content-Type": "application/json" },
-    }
-  );
-  const payload = (await response.json()) as Envelope<RudderReferenceCatalog>;
-
-  if (!response.ok || payload.status !== "success" || !payload.data) {
-    throw new Error(payload.message ?? "The rudder reference table is unavailable.");
-  }
-
-  return payload.data;
 }
 
 export const controlReferenceKeys = {

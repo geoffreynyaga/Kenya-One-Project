@@ -1,14 +1,11 @@
 /**
- * Gundmundsson Table 3-1 — typical drag and lift coefficients by class.
+ * Gudmundsson Table 3-1 — typical drag and lift coefficients by class.
  *
  * Advisory ranges only. The constraint analysis needs CDmin, CD_TO and CL_TO
  * before the geometry that would produce them exists, and the book offers
  * this table in place of a study of comparable aircraft. A range tells a
  * reviewer whether a typed number is plausible for the class; it never fills
  * a field, and nothing on a sheet reads a default from here.
- *
- * Static reference data, so it is a cached GET that never crosses a stage
- * boundary.
  */
 
 export interface AeroClass {
@@ -22,29 +19,6 @@ export interface AeroClass {
   cl_takeoff: number;
   /** The book's own note — chiefly the flap setting assumed. */
   comment: string;
-}
-
-const API_ROOT = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-interface Envelope<T> {
-  status: "success" | "error";
-  message?: string;
-  data?: T;
-}
-
-export async function fetchAeroClasses(): Promise<AeroClass[]> {
-  const response = await fetch(`${API_ROOT}/api/designs/aero-classes/`, {
-    headers: { "Content-Type": "application/json" },
-  });
-  const payload = (await response.json()) as Envelope<AeroClass[]>;
-
-  if (!response.ok || payload.status !== "success" || !payload.data) {
-    throw new Error(
-      payload.message ?? "The aerodynamic class table is unavailable."
-    );
-  }
-
-  return payload.data;
 }
 
 export const aeroClassKeys = {
