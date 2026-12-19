@@ -11,6 +11,7 @@ import { SaveProblem, SaveStatus } from "../ui/SaveStatus";
 import { StepNav } from "../ui/StepNav";
 import { LaunchStep } from "./LaunchStep";
 import { LayoutStep } from "./LayoutStep";
+import { MissionStep } from "./MissionStep";
 import { RenameStudy } from "./RenameStudy";
 
 function StudyScreens() {
@@ -32,6 +33,7 @@ function StudyScreens() {
       <Routes>
         <Route path="launch" element={<LaunchStep />} />
         <Route path="layout" element={<LayoutStep />} />
+        <Route path="mission" element={<MissionStep />} />
         <Route path="name" element={<RenameStudy />} />
         <Route path="*" element={<Navigate to="../launch" replace />} />
       </Routes>
