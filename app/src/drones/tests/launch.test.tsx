@@ -44,7 +44,7 @@ test("an unknown or provisional option counts as not chosen", () => {
   expect(readChoice(testStudy({ launch: "rocket" }).draft, LAUNCH)).toBeNull();
   expect(
     readChoice(
-      { choices: { launch: "hand" }, provisional: ["launch"], locked: [] },
+      { choices: { launch: "hand" }, provisional: ["launch"], locked: [], parent: null },
       LAUNCH
     )
   ).toBeNull();

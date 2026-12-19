@@ -10,6 +10,15 @@ export const draftSchema = z.object({
   provisional: z.array(z.string()),
   /** Field IDs nothing may change until they are unlocked. */
   locked: z.array(z.string()).default([]),
+  /** Digest of the revision these choices continue from. */
+  parent: z.string().nullable().default(null),
+});
+
+/** A kept set of choices. Never edited, so its digest stays true. */
+export const revisionSchema = z.object({
+  id: z.string().regex(/^[0-9a-f]{64}$/),
+  createdAt: z.string(),
+  draft: draftSchema,
 });
 
 export const studySchema = z.object({
@@ -21,9 +30,13 @@ export const studySchema = z.object({
   /** Rises by one on each save, so two tabs cannot overwrite each other. */
   version: z.number().int().nonnegative(),
   draft: draftSchema,
+  revisions: z.array(revisionSchema).default([]),
+  /** Revisions kept side by side, by digest. */
+  pins: z.array(z.string()).default([]),
 });
 
 export type Draft = z.infer<typeof draftSchema>;
+export type Revision = z.infer<typeof revisionSchema>;
 export type StudyRecord = z.infer<typeof studySchema>;
 
 export const studyNameSchema = z
@@ -41,6 +54,8 @@ export function createStudy(name: string, now = new Date()): StudyRecord {
     createdAt: stamp,
     updatedAt: stamp,
     version: 0,
-    draft: { choices: {}, provisional: [], locked: [] },
+    draft: { choices: {}, provisional: [], locked: [], parent: null },
+    revisions: [],
+    pins: [],
   };
 }
