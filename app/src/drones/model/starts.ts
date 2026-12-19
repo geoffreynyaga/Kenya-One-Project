@@ -307,6 +307,7 @@ function startShape(fill: Filler, massKg: number) {
   if (asksOutline(fill.draft))
     fill.choose(OUTLINE, "straight", "The simplest wing to build");
   const aspect = readChoice(fill.draft, LAYOUT) === "bwb" ? 6 : 9;
+  const fixedSpan = readNumber(fill.draft, SPAN).status === "ok";
   const span = fill.put(
     SPAN,
     threeFigures(Math.sqrt(aspect * area)),
@@ -323,9 +324,16 @@ function startShape(fill: Filler, massKg: number) {
   const meanOfRoot = broken
     ? (share * (1 + middle) + (1 - share) * (middle + taper)) / 2
     : (1 + taper) / 2;
+  // With span constrained, forcing the entire stall area into chord can
+  // drive both chord and the volume-sized tail outside this starting model.
+  const useAspect = fixedSpan && span ** 2 / area < 6;
+  const startingArea = useAspect ? span ** 2 / 6 : area;
   const root = fill.put(
     ROOT_CHORD,
-    threeFigures(area / span / meanOfRoot),
+    threeFigures(startingArea / span / meanOfRoot),
+    useAspect
+      ? `Fixed span at aspect ratio 6, ${KEANE} section 3.1. This wing is too small for the estimated launch speed. Increase span or review launch speed.`
+      :
     `Stalls at ${Math.round(stall * KMH_PER_MPS)} km/h, a tenth under launch`
   );
   const panels: { y: number; chord: number }[] = [];

@@ -1,10 +1,20 @@
-import type { Geometry, Surface } from "../model/designFields";
+import { usePlanDimensions } from "./PlanDimensions";
+import {
+  BODY,
+  FOREPLANE,
+  ROOT_CHORD,
+  SPAN,
+  TAILPLANE,
+  TIP_CHORD,
+  type Geometry,
+  type Surface,
+} from "../model/designFields";
 import { toText } from "../model/fields";
 import { bodyTopAt } from "../model/geometry";
 
 const WIDTH = 900;
 const HEIGHT = 500;
-const MARGIN = { side: 70, top: 50, bottom: 24 };
+const MARGIN = { side: 112, top: 50, bottom: 24 };
 
 const partsOf = ({ surfaces, wing }: Geometry) =>
   [...surfaces, wing].filter((part) => part !== null);
@@ -61,6 +71,7 @@ export function DesignFigure({
   parent?: Geometry;
 }) {
   const { wing } = geometry;
+  const { dimension, editor } = usePlanDimensions(geometry);
   if (!wing) return null;
   const sizes = [geometry, ...(parent?.wing ? [parent] : [])].map((shape) =>
     extent(shape, view)
@@ -140,43 +151,77 @@ export function DesignFigure({
   const tip = tipOf(wing);
   const left = across(-tip.y);
   const right = across(tip.y);
+  const plane = geometry.surfaces.find((part) => !part.vertical);
+  const position = plane?.id === FOREPLANE.id ? FOREPLANE : TAILPLANE;
+  const { body } = geometry;
   return (
-    <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      role="img"
-      aria-label={`${view === "plan" ? "Plan" : "Front"} view, span ${toText(
-        2 * tip.y
-      )} m`}
-      className="mx-auto block max-h-[64vh] w-full font-mono"
-      fontSize="13"
-    >
-      <path
-        d={`M${centre} 30V${HEIGHT - 6}`}
-        stroke="#c9ccd0"
-        strokeDasharray="9 4 2 4"
-      />
-      {parent?.wing ? drawing(parent, true) : null}
-      {drawing(geometry, false)}
-      <path
-        d={`M${left} 26H${right}M${left} 20v12M${right} 20v12`}
-        stroke="#e8452b"
-      />
-      <text x={centre} y="16" textAnchor="middle" fill="#b7361f">
-        {toText(2 * tip.y)} m
-      </text>
-      {view === "plan" ? (
-        <text
-          x={right + 8}
-          y={down(tip.x + tip.chord / 2) + 4}
-          fill="#5a6068"
-        >
-          {toText(tip.chord)}
-        </text>
-      ) : (
-        <text x={right + 8} y={down(-riseOf(wing)) + 4} fill="#5a6068">
-          {toText(wing.dihedralDeg)}°
-        </text>
-      )}
-    </svg>
+    <>
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        role={view === "plan" ? "group" : "img"}
+        aria-label={`${view === "plan" ? "Plan" : "Front"} view, span ${toText(
+          2 * tip.y
+        )} m`}
+        className="mx-auto block max-h-[64vh] w-full font-mono"
+        fontSize="13"
+      >
+        <path
+          d={`M${centre} 30V${HEIGHT - 6}`}
+          stroke="#c9ccd0"
+          strokeDasharray="9 4 2 4"
+        />
+        {parent?.wing ? drawing(parent, true) : null}
+        {drawing(geometry, false)}
+        {view === "plan" ? (
+          <>
+            {dimension(SPAN, tip.y * 2, left, right, 30, true)}
+            {dimension(
+              ROOT_CHORD,
+              wing.stations[0].chord,
+              down(0),
+              down(wing.stations[0].chord),
+              left - 12
+            )}
+            {dimension(
+              TIP_CHORD,
+              tip.chord,
+              down(tip.x),
+              down(tip.x + tip.chord),
+              right + 84
+            )}
+            {body &&
+              dimension(
+                BODY.length,
+                body.length,
+                down(body.noseX),
+                down(body.noseX + body.length),
+                left - 68
+              )}
+            {plane &&
+              dimension(
+                position.position,
+                plane.stations[0].x * position.side,
+                down(0),
+                down(plane.stations[0].x),
+                right + 24
+              )}
+          </>
+        ) : (
+          <>
+            <path
+              d={`M${left} 26H${right}M${left} 20v12M${right} 20v12`}
+              stroke="#e8452b"
+            />
+            <text x={centre} y="16" textAnchor="middle" fill="#b7361f">
+              {toText(2 * tip.y)} m
+            </text>
+            <text x={right + 8} y={down(-riseOf(wing)) + 4} fill="#5a6068">
+              {toText(wing.dihedralDeg)}°
+            </text>
+          </>
+        )}
+      </svg>
+      {view === "plan" && editor}
+    </>
   );
 }

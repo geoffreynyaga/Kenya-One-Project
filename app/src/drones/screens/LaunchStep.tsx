@@ -1,12 +1,19 @@
 import { optionLabel } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
-import { LANDING, landingField, landingOf, LAUNCH } from "../model/launchFields";
+import {
+  LANDING,
+  landingField,
+  landingOf,
+  LAUNCH,
+} from "../model/launchFields";
 import { ChoiceCards } from "../ui/ChoiceCards";
 import { LaunchDrawing } from "../ui/LaunchDrawing";
 import { StepFrame } from "../ui/StepFrame";
 
 export function LaunchStep() {
-  const { study: { draft } } = useStudy();
+  const {
+    study: { draft },
+  } = useStudy();
   const field = landingField(draft);
   const landing = landingOf(draft);
   return (
@@ -17,8 +24,12 @@ export function LaunchStep() {
         className="grid grid-cols-2 gap-[14px] lg:grid-cols-4"
       />
       {field ? (
-        <ChoiceCards field={field} className="grid grid-cols-2 gap-[14px] lg:w-1/2" />
-      ) : landing ? (
+        <ChoiceCards
+          field={field}
+          className="grid grid-cols-2 gap-[14px] lg:w-1/2"
+        />
+      ) : null}
+      {!field && landing ? (
         <p className="m-0 text-body text-ink-muted">
           Landing · {optionLabel(LANDING, landing)}
         </p>

@@ -105,3 +105,11 @@ test("every estimate is usable and says where it comes from", () => {
     });
   });
 });
+
+test("a fixed span with high launch loading uses a provisional aspect ratio", () => {
+  const starts = startsOf(draftOf({layout:"conventional", launch:"hand",payloadMass:"10",span:"3"}));
+  expect(Number(starts.preview.choices.tailplaneSpan)).toBeLessThan(3);
+  expect(starts.byId.get("rootChord")?.basis).toContain("too small");
+  const manual = startsOf(draftOf({layout:"conventional",launch:"hand",payloadMass:"10",span:"3",rootChord:"3.03"}));
+  expect(manual.preview.choices.rootChord).toBe("3.03");
+});
