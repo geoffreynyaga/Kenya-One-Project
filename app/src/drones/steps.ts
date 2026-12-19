@@ -6,4 +6,6 @@ export const STEPS = [
   { path: "range", label: "Range" },
   { path: "altitude", label: "Altitude" },
   { path: "time", label: "Time" },
+  { path: "payload", label: "Payload" },
+  { path: "review", label: "Review" },
 ];
