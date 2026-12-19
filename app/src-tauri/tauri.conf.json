@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Kenya One",
+  "productName": "Ostrich",
   "version": "0.1.0",
   "identifier": "com.geoffreynyaga.kenyaone",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Kenya One",
+        "title": "Ostrich",
         "width": 1440,
         "height": 900,
         "minWidth": 1024,

@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding:utf-8 -*-
 ##################################################################################
-# File: c:\Projects\KENYA ONE PROJECT\Kenya_One\settings.py                      #
-# Project: c:\Projects\KENYA ONE PROJECT\Kenya_One                               #
 # Created Date: Thursday, January 9th 2020, 8:56:55 pm                           #
 # Author: Geoffrey Nyaga Kinyua ( <info@geoffreynyaga.com> )                     #
 # -----                                                                          #
@@ -82,7 +80,7 @@ MIDDLEWARE: list = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF: str = "Kenya_One.urls"
+ROOT_URLCONF: str = "ostrich.urls"
 
 TEMPLATES = [
     {
@@ -100,7 +98,7 @@ TEMPLATES = [
     }
 ]
 
-WSGI_APPLICATION: str = "Kenya_One.wsgi.application"
+WSGI_APPLICATION: str = "ostrich.wsgi.application"
 
 
 # ======= DATABASE SECTION  ========

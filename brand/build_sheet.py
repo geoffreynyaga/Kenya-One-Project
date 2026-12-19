@@ -193,14 +193,14 @@ HTML = f"""<title>Ostrich Identity, Revision A</title>
 <main class="sheet">
 
   <dl class="block">
-    <div><dt>Project</dt><dd>Kenya One</dd></div>
+    <div><dt>Project</dt><dd>Ostrich</dd></div>
     <div><dt>Drawing</dt><dd>Visual identity</dd></div>
     <div><dt>Revision</dt><dd>A</dd></div>
     <div><dt>Status</dt><dd>For review</dd></div>
     <div><dt>Date</dt><dd>2026-08-30</dd></div>
   </dl>
 
-  <h1>The ostrich is right.<br>Its packaging is not.</h1>
+  <h1>Ostrich visual identity</h1>
   <p class="deck">The mascot survives this revision with its concept intact. What gets rebuilt is
   everything that frames it: the ground it sits on, the props bolted to it, the lockup under it,
   and an icon set that never survived its own smallest size.</p>
@@ -223,11 +223,11 @@ HTML = f"""<title>Ostrich Identity, Revision A</title>
     ])}</div>
   </div>
 
-  <h3>The README banner</h3>
+  <h3>The original README banner</h3>
   <div class="pair">
     <div class="fig">
-      <p class="cap">Fig. 2 &middot; docs/images/banner.png, 1280 &times; 640</p>
-      <img src="{img('ref-banner.jpg')}" alt="The current README banner: a small faceted ostrich above the Kenya One wordmark on pale pink.">
+      <p class="cap">Fig. 2 &middot; brand/ref-banner.jpg, 1280 &times; 640</p>
+      <img src="{img('ref-banner.jpg')}" alt="The original README banner: a small faceted ostrich above the Kenya One wordmark on pale pink.">
     </div>
     <div>{callouts([
       "Same pink, same problem.",
@@ -314,7 +314,7 @@ HTML = f"""<title>Ostrich Identity, Revision A</title>
   <div class="banner">
     {svg('ostrich-mark.svg', 'mk')}
     <div>
-      <div class="wordmark">Kenya One</div>
+      <div class="wordmark">Ostrich</div>
       <div class="sub">Aircraft Design</div>
     </div>
   </div>
@@ -329,7 +329,7 @@ HTML = f"""<title>Ostrich Identity, Revision A</title>
     <div><dt>Next</dt><dd>tauri icon</dd></div>
     <div><dt>Stack position</dt><dd>PR 5</dd></div>
   </dl>
-  <footer>KENYA ONE &middot; IDENTITY REVISION A &middot; SHEET 1 OF 1</footer>
+  <footer>OSTRICH &middot; IDENTITY REVISION A &middot; SHEET 1 OF 1</footer>
 </main>
 """
 

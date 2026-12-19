@@ -1,195 +1,50 @@
 <p align="center">
-  <img src="./docs/images/banner.png" alt="Kenya One" width="180"/>
+  <img src="docs/images/banner.png" width="540" alt="Ostrich" />
 </p>
 
-<h2 align="center">Welcome to <code>Kenya One: ✈️ Aircraft Design Software</code> documentation</h2>
+# Ostrich aircraft design software
 
-<p align="center">
-  <img src="https://github.com/geoffreynyaga/KENYA-ONE-PROJECT/workflows/Pytest%20CI/badge.svg" alt="Pytest CI"/>
-  <a href="https://app.netlify.com/sites/kenya-one/deploys"><img src="https://api.netlify.com/api/v1/badges/95d504fe-9137-40b2-b27b-c417c0791d2f/deploy-status" alt="Netlify Status"/></a>
-</p>
+Ostrich is an open-source application for conceptual aircraft design. Start with a mission and an aircraft category, estimate takeoff weight, size the wing and powerplant, and check performance as the design changes.
 
-<p align="center">
-  <a href="https://kenya-one.netlify.app/">Online Demo</a>
-</p>
+[Try the web app](https://ostrich-design.netlify.app/) · [Read the documentation](docs/index.md) · [MIT license](License.md)
 
-This is an opensource project (implemented in a python/Django backend and a React GUI in a Tauri desktop shell) that was conceived in the `Aerospace Department at the Technical University of Kenya`. This project was initially used for the conceptual and detailed design of the aircraft shown below.
+The project began as Kenya One in the Aerospace Department at the Technical University of Kenya. It grew from the design of a single aircraft into a tool for exploring general aviation aircraft and uncrewed aircraft.
 
-<p align="center">
-  <img src="https://d2t1xqejof9utc.cloudfront.net/screenshots/pics/142095da28472cc6409d4e2ec85673cc/large.jpg" alt="drawing" width="420"/>
-</p>
+## Design workflow
 
-Currently it (backend) provides functionalities such as:
+1. Create a project and select an aircraft category.
+2. Enter mission requirements and compare weight estimates.
+3. Choose wing loading and power, then check takeoff, climb, cruise and landing performance.
+4. Refine the design with component weights, drag estimates, control surface sizing and cost analysis.
 
-- Weight Sizing (empty weight, MTOW, Fuel etc),
-- Wing Surface Area sizing
-- Detailed Component Weight Calculations
-- Lifting Line Theory
-- Performace Sizing: Take-off, Climb, Cruise, Landing
-- etc
+![Aircraft category selection for a new project](docs/images/aircraft-category.png)
 
-`Better documentation and Table Of Contents coming soon...`
+<details>
+<summary>View the project list and weight sizing screen</summary>
 
-<!-- ![](https://d2t1xqejof9utc.cloudfront.net/screenshots/pics/142095da28472cc6409d4e2ec85673cc/large.jpg) -->
+![Project list](docs/images/projects.png)
 
-However, now it is being modified to be used for other types of General Aviation and Light Drone aircraft design. Hopefully soon there will be modules to work on Large Aircrafts and possibly Airships.
+![Takeoff weight sizing](docs/images/sizing.png)
 
-> The main idea 💡 is that we can have a software that aggregrates all sizing, performance, weight estimation, cost analysis, Drag etc into one platform and reduce over-reliance on fragmented excel, matlab/octave, fortran scripts and incorporate modern visualisation and optimisation into the workflow.
+</details>
 
-`NB: Majority of logic for the backend have already been implemented, the GUI is what is lacking`
+## Run Ostrich locally
 
-### Screenshots
+Install Bun and Node.js 24. From a terminal, run the following commands.
 
-<p align="center">
-  <img src="./docs/images/projects.png" alt="Projects" width="800"/>
-</p>
-
-<p align="center">
-  <img src="./docs/images/aircraft-category.png" alt="Aircraft category" width="800"/>
-</p>
-
-<p align="center">
-  <img src="./docs/images/sizing.png" alt="Sizing" width="800"/>
-</p>
-
-`I invite anyone with any ideas to collaborate and add features.`
-
-## Installation 📥
-
-1. Download the files from the repo,
-
-```bash
-mkdir <some-directory>
-
-cd <some-directory>
-
-git clone https://github.com/geoffreynyaga/Kenya-One-Project.git .
+```sh
+git clone https://github.com/geoffreynyaga/ostrich.git
+cd ostrich/app
+bun install --frozen-lockfile
+bun run start
 ```
 
-2. Its advised to create a virtual environment
+Open [localhost:3000](http://localhost:3000). The React app runs calculations locally. Both the browser and Tauri desktop app work without a Django server.
 
-```bash
-virtualenv venv
-```
+For desktop development, stop the web server, install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform and run `bun run tauri:dev` from `app/`.
 
-3. Activate the environent. For Linux/MacOS users use the command below
+## Check your changes
 
-```bash
-source venv/bin/activate
-```
+From `app/`, run `bun run typecheck`, `bun run test:run` and `bun run build`. To check the desktop shell, run `cargo check --locked` from `app/src-tauri/`.
 
-`for windows users`
-
-```bash
-cd venv/Scripts
-
-activate.bat
-```
-
-4. Install the requirements
-
-a) Install python packages
-
-```bash
-
-   pip install -r requirements.txt
-```
-
-b) Install npm packages
-
-```bash
-cd app
-
-npm install
-```
-
-### Project layout
-
-```bash
-.
-├── CORE # python logic
-│   ├── API
-│   ├── database
-│   ├── datasets
-│   ├── engines
-│   ├── jupyter
-│   ├── machine_learning
-│   └── weissinger
-├── app #GUI
-│   ├── node_modules
-│   ├── public
-│   └── src
-├── Kenya_One # Django Settings Module
-│   └── settings
-├── accounts
-│   ├── api
-├── docs #documentation
-├── htmlcov #test coverage
-├── initial_sizing
-├── spreadsheets # excel files with implementation of the app
-└── venv #python virtual env
-```
-
-5. Rename the `.env.sample` file to a `.env` file. Create a postgres database on called "kenya_one_db" or equivalently give it a custom name and make sure to change the value in the .env file. NOTE: If you don't have/use postgres, go to the local.py file in `Kenya_One/settings/` and in the Databases Section, uncomment the sqlite database settings and comment out the postgres settings. The SQLite database will be automatically created when you run the following commands.
-
-a) `run migrations`
-
-```bash
-python manage.py migrate
-```
-
-b) `create superuser`
-
-```bash
-  python manage.py createsuperuser
-```
-
-6. Running the app
-
-The desktop shell is Tauri, so you also need Rust 1.85 or newer
-(`rustup update stable`). Start the backend in one terminal:
-
-```bash
-python manage.py runserver
-```
-
-and the app in another:
-
-```bash
-cd app
-
-bun run tauri:dev
-```
-
-The calculations still reach Django over HTTP while the bundled worker is
-being built, so the backend has to be running.
-
-## Testing 🧪🧪
-
-The projects uses pytest and black as the formatting option. The tests also check for consistencies on code format.
-
-To initiate tests follow the steps below:
-
-> `Run the pytest command`
-
-```bash
-pytest
-```
-
-The testing results will be displayed and there will also be a `htmlcov` folder generated inside the project that will contain the code coverage details.
-
-<pre>
-.
-├── CORE
-│   ├── API
-├── app
-├── Kenya_One
-├── accounts
-├── docs #documentation
-├── <b>htmlcov</b> #test coverage
-├── initial_sizing
-├── spreadsheets
-└── venv
-</pre>
-
-Open up the folder and open the `index.html` in your browser to see this information.
+The [developer guide](docs/index.md) covers the separate Python calculations, Django API and configuration changes for existing installations.

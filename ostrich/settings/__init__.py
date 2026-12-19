@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding:utf-8 -*-
 ##################################################################################
-# File: c:\Projects\KENYA ONE PROJECT\Kenya_One\settings\__init__.py             #
-# Project: c:\Projects\KENYA ONE PROJECT\Kenya_One\settings                      #
 # Created Date: Friday, January 10th 2020, 11:26:27 pm                           #
 # Author: Geoffrey Nyaga Kinyua ( <info@geoffreynyaga.com> )                     #
 # -----                                                                          #

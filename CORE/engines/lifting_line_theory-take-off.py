@@ -41,7 +41,7 @@ sys.path.append("../")
 from CORE.API.db_API import write_to_db, read_from_db  # type: ignore
 
 """
-  KENYA ONE PROJECT
+  OSTRICH
   From Matlab code to solve for CL of the wing and elliptical#
   lift distribution with flaps.
   -------------------------------------------------------

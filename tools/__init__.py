@@ -1,1 +1,1 @@
-"""Developer tooling for the Kenya One project."""
+"""Developer tooling for the Ostrich project."""

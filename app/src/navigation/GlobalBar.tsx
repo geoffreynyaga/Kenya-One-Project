@@ -1,6 +1,6 @@
 /*
  * File: app/src/navigation/GlobalBar.tsx
- * Project: KENYA ONE PROJECT
+ * Project: Ostrich
  * -----
  * MIT License
  *
@@ -10,13 +10,13 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAtomValue } from "jotai";
 
+import OstrichBrand from "../components/OstrichBrand";
 import { projectNameAtom, projectsAtom } from "../domain/atoms";
 import { GROUPS, groupOf } from "./sheets";
 
 /*
  * Placeholder until a project model and an authenticated user are available.
- * The name matches the brand this navbar has always carried; revision, units
- * and initials have no source yet and are the only invented values on screen.
+ * Revision, units and initials have no source yet.
  */
 const PROJECT = {
   revision: "REV B",
@@ -42,10 +42,7 @@ export default function GlobalBar() {
           to="/"
           className="flex items-center gap-[11px] border-r border-rule-mid px-[22px] text-ink no-underline"
         >
-          <span className="block h-[9px] w-[9px] bg-accent" />
-          <span className="font-mono text-meta font-medium tracking-[.2em]">
-            KENYA ONE
-          </span>
+          <OstrichBrand />
         </Link>
         <div className="flex items-center border-r border-rule-mid px-[22px] font-mono text-meta tracking-tab text-ink-faint">
           PROJECTS
@@ -73,10 +70,7 @@ export default function GlobalBar() {
           to="/"
           className="flex items-center gap-3 text-panel no-underline"
         >
-          <span className="h-3 w-3 rotate-45 border-[1.5px] border-accent" />
-          <span className="text-value font-semibold tracking-tab">
-            KENYA ONE
-          </span>
+          <OstrichBrand dark />
         </Link>
 
         <div className="flex gap-5 font-mono text-note">

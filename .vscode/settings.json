@@ -20,10 +20,10 @@
   },
   "psi-header.license-text": [
     "This file can be copied and/or distributed without the express",
-    "permission of KENYA ONE PROJECT"
+    "permission of Ostrich"
   ],
   "psi-header.variables": [
-    ["company", "KENYA ONE PROJECT"],
+    ["company", "Ostrich"],
     ["author", "Geoffrey Nyaga Kinyua"],
     ["authoremail", "info@geoffreynyaga.com"]
   ],

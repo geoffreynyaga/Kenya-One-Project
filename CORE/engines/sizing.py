@@ -170,7 +170,7 @@ write_to_db("initialWeight", initialWeight)
 
 finalWeight = initialWeight * w4w3
 write_to_db("finalWeight", finalWeight)
-# KENYA ONE PROJECT #
+# OSTRICH #
 # Python code to solve for MTOW,other weights,design point plot,#
 # Cl calculations and Vn diagram.#
 # -----------------------------------------------------------------#

@@ -2,9 +2,9 @@ name: Pytest CI
 
 on:
   push:
-    branches: [master, develop]
+    branches: [main]
   pull_request:
-    branches: [master, develop]
+    branches: [main]
 
 jobs:
   build:
@@ -41,4 +41,4 @@ jobs:
           pip install -r requirements.txt
       - name: Run Tests
         run: |
-          pytest --ds=Kenya_One.settings.github_testing -v --nomigrations
+          pytest --ds=ostrich.settings.github_testing -v --nomigrations
