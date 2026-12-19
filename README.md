@@ -6,7 +6,7 @@
 
 Ostrich is an open-source application for conceptual aircraft design. Start with a mission and an aircraft category, estimate takeoff weight, size the wing and powerplant, and check performance as the design changes.
 
-[Try the web app](https://kenya-one.netlify.app/) · [Read the documentation](docs/index.md) · [MIT license](License.md)
+[Try the web app](https://ostrich-design.netlify.app/) · [Read the documentation](docs/index.md) · [MIT license](License.md)
 
 The project began as Kenya One in the Aerospace Department at the Technical University of Kenya. It grew from the design of a single aircraft into a tool for exploring general aviation aircraft and uncrewed aircraft.
 
