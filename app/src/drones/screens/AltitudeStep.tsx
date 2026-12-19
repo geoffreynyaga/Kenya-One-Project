@@ -93,7 +93,7 @@ export function AltitudeStep() {
             profile.elevationM === null
           }
         >
-          Drag a dot to set that height.
+          Drag the aircraft, launch point or maximum line. AGL assumes level ground at launch elevation. Vertical spacing is illustrative.
         </FigureNote>
       </>
     );
