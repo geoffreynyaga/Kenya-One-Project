@@ -1,13 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
-import type { MockedFunction } from "vitest";
-
-import {
+import { setCalculationClient } from "../../api/client";
+import { localCalculationClient } from "../../api/localCalculationClient";
+import type {
   SrefEngineSpec,
+  SrefSizingRequest,
   SrefSizingResult,
-  fetchSrefEngines,
-  fetchSrefSizing,
 } from "../../api/srefDesign";
 import SrefDesign, {
   SREF_FIELD_QUANTITY_KEYS,
@@ -25,10 +24,6 @@ vi.mock("react-plotly.js/factory", () => ({
   __esModule: true,
   default: () => () => null,
 }));
-vi.mock("../../api/srefDesign", async () => {
-  const actual = await vi.importActual("../../api/srefDesign");
-  return { ...actual, fetchSrefSizing: vi.fn(), fetchSrefEngines: vi.fn() };
-});
 
 const result: SrefSizingResult = {
   atmosphere: {
@@ -101,19 +96,22 @@ const engines: SrefEngineSpec[] = [
   },
 ];
 
-const fetchSrefSizingMock = fetchSrefSizing as MockedFunction<
-  typeof fetchSrefSizing
->;
-const fetchSrefEnginesMock = fetchSrefEngines as MockedFunction<
-  typeof fetchSrefEngines
->;
+const fetchSrefSizingMock =
+  vi.fn<(request: SrefSizingRequest) => Promise<SrefSizingResult>>();
+const fetchSrefEnginesMock = vi.fn<() => Promise<SrefEngineSpec[]>>();
 
 beforeEach(() => {
   fetchSrefSizingMock.mockResolvedValue(result);
   fetchSrefEnginesMock.mockResolvedValue(engines);
+  setCalculationClient({
+    ...localCalculationClient,
+    srefSizing: fetchSrefSizingMock,
+    srefEngines: fetchSrefEnginesMock,
+  });
 });
 
 afterEach(() => {
+  setCalculationClient(null);
   vi.clearAllMocks();
 });
 

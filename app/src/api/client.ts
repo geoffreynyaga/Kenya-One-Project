@@ -1,10 +1,10 @@
 /**
  * The one boundary between the sheets and whatever performs a calculation.
  *
- * Sheets call `getCalculationClient()`. They do not know whether the answer
- * came over HTTP from Django, from a bundled worker, or from a stub in a test,
- * and that is the point: the desktop build replaces the implementation without
- * touching a single `queryFn`.
+ * Sheets call `getCalculationClient()`. By default this runs in-process via
+ * `localCalculationClient` (so web and Tauri desktop builds share one bundle
+ * with no external backend); tests call `setCalculationClient(...)` to supply
+ * a stub.
  *
  * Results stay leaf-local in TanStack Query. Nothing here writes to jotai.
  */
@@ -24,7 +24,7 @@ import type {
 import type { StallLimit } from "./stallLimits";
 import type { ServerData } from "../containers/InitialSizing/types";
 
-import { httpCalculationClient } from "./httpCalculationClient";
+import { localCalculationClient } from "./localCalculationClient";
 
 export interface CalculationClient {
   /** Constraint analysis for the wing area and power loading. */
@@ -54,13 +54,13 @@ export interface CalculationClient {
 let override: CalculationClient | null = null;
 
 /**
- * Swap the implementation. The sidecar build calls this once at start-up; tests
- * call it to supply a stub. Passing `null` restores the HTTP client.
+ * Swap the implementation. Tests call this to supply a stub; passing `null`
+ * restores `localCalculationClient`.
  */
 export function setCalculationClient(next: CalculationClient | null): void {
   override = next;
 }
 
 export function getCalculationClient(): CalculationClient {
-  return override ?? httpCalculationClient;
+  return override ?? localCalculationClient;
 }

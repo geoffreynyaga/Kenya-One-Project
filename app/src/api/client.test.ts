@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { WORKBOOK_COST_INPUTS } from "../compute/tests/costAnalysisFixture";
+import { WORKBOOK_SREF_INPUTS } from "../compute/tests/srefSizingFixture";
 import {
   CalculationClient,
   getCalculationClient,
   setCalculationClient,
 } from "./client";
-import { httpCalculationClient } from "./httpCalculationClient";
+import { localCalculationClient } from "./localCalculationClient";
 
 const OPERATIONS: (keyof CalculationClient)[] = [
   "srefSizing",
@@ -15,29 +17,104 @@ const OPERATIONS: (keyof CalculationClient)[] = [
   "uasSizing",
   "airfoilCatalog",
   "aircraftTypes",
+  "aeroClasses",
+  "stallLimits",
+  "rudderReferences",
   "airfoil",
 ];
 
-afterEach(() => setCalculationClient(null));
+afterEach(() => {
+  setCalculationClient(null);
+  vi.restoreAllMocks();
+});
 
 describe("calculation client", () => {
-  it("serves HTTP until something replaces it", () => {
-    expect(getCalculationClient()).toBe(httpCalculationClient);
+  it("runs locally by default until something replaces it", () => {
+    expect(getCalculationClient()).toBe(localCalculationClient);
   });
 
-  it("implements every operation over HTTP", () => {
-    // A missing method would only surface as a runtime crash on the one sheet
-    // that calls it, which is a poor way to find out.
+  it("implements every operation locally", () => {
     OPERATIONS.forEach((operation) =>
-      expect(typeof httpCalculationClient[operation]).toBe("function")
+      expect(typeof localCalculationClient[operation]).toBe("function")
     );
   });
 
+  it("executes all 11 operations locally without calling fetch", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const client = getCalculationClient();
+
+    const [
+      engines,
+      airfoils,
+      airfoil4412,
+      aircraftTypes,
+      aeroClasses,
+      stallLimits,
+      rudderRefs,
+      costs,
+      sref,
+      mtow,
+      uas,
+    ] = await Promise.all([
+      client.srefEngines(),
+      client.airfoilCatalog(),
+      client.airfoil("4412"),
+      client.aircraftTypes(),
+      client.aeroClasses(),
+      client.stallLimits(),
+      client.rudderReferences(),
+      client.costAnalysis(WORKBOOK_COST_INPUTS),
+      client.srefSizing(WORKBOOK_SREF_INPUTS),
+      client.mtowSizing({
+        yAxisLimits: [3000, 6000],
+        xAxisLimits: [3000, 6000],
+        aircraft_type: "GA_Single",
+        altitude: 10000,
+        pax: 3,
+        propellerEfficiency: 0.78,
+        range: 1200,
+        aspectRatio: 7.8,
+        crew: 1,
+        ldMax: 13,
+      }),
+      client.uasSizing({
+        fixed_weights: { payload_lb: 100, avionics_lb: 0, other_lb: 0 },
+        fractions: { structure: 0.25, subsystems: 0.05 },
+        propulsion: {
+          type: "reciprocating",
+          aircraft_power_to_weight: 0.05,
+          powerplant_power_to_weight: 1.0,
+        },
+        energy: {
+          mission: {
+            objective: "endurance",
+            endurance_h: 24,
+            airspeed_kt: 90,
+            lift_to_drag: 15,
+          },
+          fuel: { bsfc_lb_per_hp_h: 1.0, propeller_efficiency: 0.6 },
+        },
+      }),
+    ]);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(engines.length).toBeGreaterThan(0);
+    expect(airfoils.length).toBeGreaterThan(0);
+    expect(airfoil4412.designation).toBe("4412");
+    expect(aircraftTypes).toHaveLength(16);
+    expect(aeroClasses).toHaveLength(13);
+    expect(stallLimits.length).toBeGreaterThan(0);
+    expect(rudderRefs.rows).toHaveLength(11);
+    expect(costs.development.breakdown.minimum_selling_price).toBeGreaterThan(0);
+    expect(sref.curves).toHaveLength(19);
+    expect(mtow.Status).toBe("Success");
+    expect(mtow.finalMTOW).toBeGreaterThan(2800);
+    expect(uas.weights.takeoff_lb).toBeGreaterThan(700);
+  });
+
   it("swaps the implementation without touching a sheet", async () => {
-    // This is the whole point of the seam: the desktop build calls this once
-    // and every queryFn starts talking to the bundled worker instead.
     const stub = {
-      ...httpCalculationClient,
+      ...localCalculationClient,
       srefEngines: async () => [],
     } satisfies CalculationClient;
 
@@ -47,10 +124,10 @@ describe("calculation client", () => {
     await expect(getCalculationClient().srefEngines()).resolves.toEqual([]);
   });
 
-  it("restores the HTTP client when the override is cleared", () => {
-    setCalculationClient({ ...httpCalculationClient });
+  it("restores the local client when the override is cleared", () => {
+    setCalculationClient({ ...localCalculationClient });
     setCalculationClient(null);
 
-    expect(getCalculationClient()).toBe(httpCalculationClient);
+    expect(getCalculationClient()).toBe(localCalculationClient);
   });
 });

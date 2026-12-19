@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 
 import { setCalculationClient } from "../../../api/client";
-import { httpCalculationClient } from "../../../api/httpCalculationClient";
+import { localCalculationClient } from "../../../api/localCalculationClient";
 import type { UasSizingRequest, UasSizingResult } from "../../../api/uasSizing";
 import {
   aircraftTypeAtom,
@@ -70,7 +70,7 @@ afterEach(() => setCalculationClient(null));
 function renderSheet(result: UasSizingResult = SOLVED, store = createStore()) {
   const requests: UasSizingRequest[] = [];
   setCalculationClient({
-    ...httpCalculationClient,
+    ...localCalculationClient,
     uasSizing: async (request) => {
       requests.push(request);
       return result;

@@ -2,15 +2,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { Mock } from "vitest";
-
+import { setCalculationClient } from "../../api/client";
+import { localCalculationClient } from "../../api/localCalculationClient";
+import { MtowSizingError, type MtowSizingRequest } from "../../api/mtowSizing";
 import MTOWSizing from "./MTOWSizing";
+import type { ServerData } from "./types";
 
-const successfulResponse = {
+const successfulResponse: ServerData = {
   Status: "Success",
   suggestedAxisLimits: [2000, 4000],
   warnings: [],
 };
+
+const mtowSizingMock =
+  vi.fn<(request: MtowSizingRequest) => Promise<ServerData>>();
 
 /*
  * The inputs live on the sheet, which owns the sizing query, so the form is
@@ -29,21 +34,23 @@ const renderForm = () => {
 };
 
 beforeEach(() => {
-  global.fetch = vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => successfulResponse,
-  } as Response);
+  mtowSizingMock.mockResolvedValue(successfulResponse);
+  setCalculationClient({
+    ...localCalculationClient,
+    mtowSizing: mtowSizingMock,
+  });
 });
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  setCalculationClient(null);
+  vi.clearAllMocks();
 });
 
 test("user can clear, replace, and submit numeric sizing values", async () => {
   const user = userEvent.setup();
   renderForm();
 
-  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalled());
 
   const aircraftType = document.querySelector(
     "#aircraftType"
@@ -64,10 +71,9 @@ test("user can clear, replace, and submit numeric sizing values", async () => {
   expect(designRange).toHaveValue(850);
 
   await user.click(screen.getByText("SOLVE"));
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalledTimes(2));
 
-  const submittedRequest = (global.fetch as Mock).mock.calls[1][1];
-  expect(JSON.parse(submittedRequest.body)).toMatchObject({
+  expect(mtowSizingMock.mock.calls[1][0]).toMatchObject({
     aircraft_type: "GA_Single",
     range: 850,
     crew: 1,
@@ -107,7 +113,7 @@ test("empty numeric values are explained and do not submit", async () => {
   const user = userEvent.setup();
   renderForm();
 
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalledTimes(1));
 
   const designRange = document.querySelector("#range") as HTMLInputElement;
   await user.clear(designRange);
@@ -117,14 +123,14 @@ test("empty numeric values are explained and do not submit", async () => {
   expect(screen.getByText("CHECK INPUT").parentElement).toHaveTextContent(
     "Enter a design range greater than 0 km."
   );
-  expect(global.fetch).toHaveBeenCalledTimes(1);
+  expect(mtowSizingMock).toHaveBeenCalledTimes(1);
 });
 
 test("SOLVE goes quiet once the figure matches the inputs", async () => {
   const user = userEvent.setup();
   renderForm();
 
-  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalled());
 
   const solve = () => screen.getByRole("button", { name: /^SOLV/ });
 
@@ -147,7 +153,7 @@ test("sizing inputs show practical hover guidance", async () => {
   const user = userEvent.setup();
   renderForm();
 
-  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalled());
 
   const efficiencyHelp = screen.getByTestId("help-propellerEfficiency");
 
@@ -159,23 +165,20 @@ test("sizing inputs show practical hover guidance", async () => {
   ).toBeInTheDocument();
 });
 
-test("backend sweep guidance is shown beside the sizing inputs", async () => {
-  global.fetch = vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      ...successfulResponse,
-      warnings: [
-        {
-          code: "MTOW_OUTSIDE_REQUESTED_RANGE",
-          field: "xAxisLimits",
-          message:
-            "Calculated MTOW is below the requested 3,000 lbf minimum. The suggested sweep is 2,000–4,000 lbf.",
-          requestedAxisLimits: [3000, 6000],
-          suggestedAxisLimits: [2000, 4000],
-        },
-      ],
-    }),
-  } as Response);
+test("solver sweep guidance is shown beside the sizing inputs", async () => {
+  mtowSizingMock.mockResolvedValue({
+    ...successfulResponse,
+    warnings: [
+      {
+        code: "MTOW_OUTSIDE_REQUESTED_RANGE",
+        field: "xAxisLimits",
+        message:
+          "Calculated MTOW is below the requested 3,000 lbf minimum. The suggested sweep is 2,000–4,000 lbf.",
+        requestedAxisLimits: [3000, 6000],
+        suggestedAxisLimits: [2000, 4000],
+      },
+    ],
+  });
 
   renderForm();
 
@@ -186,19 +189,16 @@ test("backend sweep guidance is shown beside the sizing inputs", async () => {
   ).toBeVisible();
 });
 
-test("backend validation errors identify the field and recovery action", async () => {
-  global.fetch = vi.fn().mockResolvedValue({
-    ok: false,
-    json: async () => ({
-      Status: "Error",
-      message: "Check the highlighted sizing inputs and try again.",
-      errors: {
-        propellerEfficiency: [
+test("solver validation errors identify the field and recovery action", async () => {
+  mtowSizingMock.mockRejectedValue(
+    new MtowSizingError(
+      "Check the highlighted sizing inputs and try again.",
+      {
+        propellerEfficiency:
           "Propeller efficiency must be greater than 0 and no more than 1.",
-        ],
-      },
-    }),
-  } as Response);
+      }
+    )
+  );
 
   renderForm();
 

@@ -1,14 +1,8 @@
 /**
  * The stall-speed ceiling each certification basis imposes.
  *
- * Fig. 3-5 draws 45 and 61 KCAS without saying why those two: they are what
- * certify a light general-aviation aeroplane in the United States. This is
- * the rest of the answer — which rule applies to the aircraft being sized,
- * what it caps, and where it caps nothing at all.
- *
  * Reference only. No sheet reads a default from it; the reader picks the row
- * that applies, the same arrangement as Table 3-1. Static, so it is a cached
- * GET that never crosses a stage boundary.
+ * that applies, the same arrangement as Table 3-1.
  */
 
 export interface StallLimit {
@@ -27,29 +21,6 @@ export interface StallLimit {
   derived_basis: string;
   citation: string;
   note: string;
-}
-
-const API_ROOT = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-interface Envelope<T> {
-  status: "success" | "error";
-  message?: string;
-  data?: T;
-}
-
-export async function fetchStallLimits(): Promise<StallLimit[]> {
-  const response = await fetch(`${API_ROOT}/api/designs/stall-limits/`, {
-    headers: { "Content-Type": "application/json" },
-  });
-  const payload = (await response.json()) as Envelope<StallLimit[]>;
-
-  if (!response.ok || payload.status !== "success" || !payload.data) {
-    throw new Error(
-      payload.message ?? "The certification stall limits are unavailable."
-    );
-  }
-
-  return payload.data;
 }
 
 export const stallLimitKeys = {

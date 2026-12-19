@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router-dom";
 
 import { setCalculationClient } from "../api/client";
-import { httpCalculationClient } from "../api/httpCalculationClient";
+import { localCalculationClient } from "../api/localCalculationClient";
 import {
   aircraftTypeAtom,
   projectNameAtom,
@@ -17,7 +17,7 @@ afterEach(() => setCalculationClient(null));
 
 test("a newly created project appears on the projects list", async () => {
   setCalculationClient({
-    ...httpCalculationClient,
+    ...localCalculationClient,
     aircraftTypes: async () => [
       {
         value: "GA_Single",
@@ -61,7 +61,7 @@ test("a newly created project appears on the projects list", async () => {
 
 test("recovers a project created before the list catalogue existed", async () => {
   setCalculationClient({
-    ...httpCalculationClient,
+    ...localCalculationClient,
     aircraftTypes: async () => [],
   });
   const queryClient = new QueryClient({
@@ -95,7 +95,7 @@ test("recovers a project created before the list catalogue existed", async () =>
 
 test("filters projects by name and aircraft class", async () => {
   setCalculationClient({
-    ...httpCalculationClient,
+    ...localCalculationClient,
     aircraftTypes: async () => [
       {
         value: "GA_Single",
