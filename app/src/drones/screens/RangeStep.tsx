@@ -11,6 +11,8 @@ import { ChoiceRows } from "../ui/ChoiceRows";
 import { ChooseProfile } from "../ui/ChooseProfile";
 import { FigureNote } from "../ui/DragPart";
 import { EntryRow } from "../ui/EntryRow";
+import { OriginSearch } from "../ui/OriginSearch";
+import { mapOrigin } from "../model/mapOrigin";
 import { RangeFigure } from "../ui/RangeFigure";
 import { SheetFrame, Unavailable } from "../ui/SheetFrame";
 
@@ -29,8 +31,7 @@ export function RangeStep() {
   let figure = (
     <Unavailable>Enter the outbound distance to draw the route.</Unavailable>
   );
-  if (!profileKnown)
-    figure = <ChooseProfile />;
+  if (!profileKnown) figure = <ChooseProfile />;
   else if (!travels)
     figure = (
       <Unavailable>
@@ -42,20 +43,23 @@ export function RangeStep() {
     figure = (
       <>
         <RangeFigure
+          key={draft.choices.mapOrigin}
+          origin={mapOrigin(draft)}
           outboundKm={drawn.outboundKm}
           returnKm={drawn.returnKm}
           returns={returns}
-          onOutbound={(distance) =>
+          onDistance={(field, distance) =>
             update((current) => ({
               ...current,
               draft: writeChoices(current.draft, {
-                [OUTBOUND_KM.id]: toText(distance),
+                [field.id]: toText(distance),
               }),
             }))
           }
         />
         <FigureNote provisional={range.totalKm === null}>
-          Drag the site to set how far out it is.
+          Drag the marker to adjust the selected leg. The map illustrates
+          distance. Changing the city leaves launch elevation unchanged.
         </FigureNote>
       </>
     );
@@ -70,6 +74,7 @@ export function RangeStep() {
       ]}
       rail={
         <>
+          {travels && <OriginSearch />}
           {travels ? <EntryRow field={OUTBOUND_KM} /> : null}
           {returns ? (
             <>
