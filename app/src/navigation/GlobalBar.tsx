@@ -7,7 +7,7 @@
  * Copyright (c) 2020 KENYA ONE PROJECT
  */
 
-import { Link, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAtomValue } from "jotai";
 
 import OstrichBrand from "../components/OstrichBrand";
@@ -35,7 +35,12 @@ export default function GlobalBar() {
 
   if (pathname === "/projects/create") return null;
 
-  if (pathname === "/") {
+  // An open drone study has its own header and none of the project state below.
+  if (pathname.startsWith("/drones/")) return null;
+
+  if (pathname === "/" || pathname === "/drones") {
+    const tab =
+      "flex items-center border-r border-rule-mid px-3 font-mono text-meta tracking-tab no-underline sm:px-[22px] aria-[current=page]:text-ink";
     return (
       <header className="flex h-[42px] flex-none items-stretch border-b border-rule bg-paper">
         <Link
@@ -44,13 +49,21 @@ export default function GlobalBar() {
         >
           <OstrichBrand />
         </Link>
-        <div className="flex items-center border-r border-rule-mid px-[22px] font-mono text-meta tracking-tab text-ink-faint">
+        <NavLink to="/" end className={`${tab} text-ink-faint hover:text-accent`}>
           PROJECTS
-        </div>
+        </NavLink>
+        <NavLink
+          to="/drones"
+          className={`${tab} text-ink-faint hover:text-accent`}
+        >
+          DRONES
+        </NavLink>
         <div className="flex-1" />
-        <div className="flex items-center border-l border-rule-mid px-[22px] font-mono text-meta tracking-tab text-ink-faint">
-          {projects.length} {projects.length === 1 ? "PROJECT" : "PROJECTS"}
-        </div>
+        {pathname === "/" ? (
+          <div className="flex items-center border-l border-rule-mid px-[22px] font-mono text-meta tracking-tab text-ink-faint">
+            {projects.length} {projects.length === 1 ? "PROJECT" : "PROJECTS"}
+          </div>
+        ) : null}
         <div className="flex items-center border-l border-rule-mid px-[22px] font-mono text-meta text-ink-faint">
           {PROJECT.initials}
         </div>
@@ -109,6 +122,9 @@ export default function GlobalBar() {
           {(projectName || "UNTITLED PROJECT").toUpperCase()} · {PROJECT.revision}
         </span>
         <span>UNITS {PROJECT.units}</span>
+        <Link to="/drones" className="text-panel/70 no-underline hover:text-panel">
+          DRONES
+        </Link>
         <span className="flex h-[26px] w-[26px] items-center justify-center border border-white/25 text-panel">
           {PROJECT.initials}
         </span>

@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+/**
+ * What the designer has chosen, as the text they typed or the option they
+ * picked. Keys are field IDs. Nothing calculated is ever written here.
+ */
+export const draftSchema = z.object({
+  choices: z.record(z.string(), z.string()),
+  /** Field IDs holding a suggested value nobody has confirmed. */
+  provisional: z.array(z.string()),
+});
+
+export const studySchema = z.object({
+  schema: z.literal(1),
+  id: z.string().min(1),
+  name: z.string().min(1),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  /** Rises by one on each save, so two tabs cannot overwrite each other. */
+  version: z.number().int().nonnegative(),
+  draft: draftSchema,
+});
+
+export type Draft = z.infer<typeof draftSchema>;
+export type StudyRecord = z.infer<typeof studySchema>;
+
+export const studyNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a name for this study.")
+  .max(80, "Keep the name to 80 characters.");
+
+export function createStudy(name: string, now = new Date()): StudyRecord {
+  const stamp = now.toISOString();
+  return {
+    schema: 1,
+    id: crypto.randomUUID(),
+    name: studyNameSchema.parse(name),
+    createdAt: stamp,
+    updatedAt: stamp,
+    version: 0,
+    draft: { choices: {}, provisional: [] },
+  };
+}

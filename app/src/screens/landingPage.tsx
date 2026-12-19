@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ColumnDef,
@@ -22,6 +22,8 @@ import {
 import { aircraftTypeLabel, ProjectRecord } from "../domain/projects";
 import AircraftSketch from "./AircraftSketch";
 import CreateProject from "./CreateProject";
+
+const DroneWorkspace = lazy(() => import("../drones/DroneWorkspace"));
 
 interface ProjectRow extends ProjectRecord {
   classLabel: string;
@@ -301,6 +303,14 @@ function LandingPage() {
     <div className="flex flex-1 flex-col">
       <Routes>
         <Route path="/" element={<ProjectsIndex />} />
+        <Route
+          path="/drones/*"
+          element={
+            <Suspense fallback={null}>
+              <DroneWorkspace />
+            </Suspense>
+          }
+        />
         <Route path="/projects/create" element={<CreateProject />} />
         <Route path="/projects/:id/*" element={<ProjectDetail />} />
       </Routes>
