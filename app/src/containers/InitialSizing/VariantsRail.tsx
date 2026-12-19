@@ -1,6 +1,6 @@
 /*
  * File: app/src/containers/InitialSizing/VariantsRail.tsx
- * Project: KENYA ONE PROJECT
+ * Project: Ostrich
  * -----
  * MIT License
  *

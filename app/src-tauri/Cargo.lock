@@ -1665,7 +1665,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "kenya-one"
+name = "ostrich"
 version = "0.1.0"
 dependencies = [
  "serde",

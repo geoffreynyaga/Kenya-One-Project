@@ -1,6 +1,6 @@
 /*
  * File: app/src/domain/fuselageLength.ts
- * Project: KENYA ONE PROJECT
+ * Project: Ostrich
  * -----
  * MIT License
  *

@@ -1,6 +1,6 @@
 /*
  * File: app/src/navigation/sheets.ts
- * Project: KENYA ONE PROJECT
+ * Project: Ostrich
  * -----
  * MIT License
  *

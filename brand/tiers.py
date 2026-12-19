@@ -1,9 +1,8 @@
 """Cut the traced ostrich into optical-size tiers. Run: python3 brand/tiers.py
 
 The mark is the original banner artwork, vectorised rather than redrawn. The
-pipeline that produced `traced.svg`, from `docs/images/banner.png`:
+pipeline that produced `traced.svg`, from the original banner crop:
 
-    magick docs/images/banner.png -crop 340x350+470+40 +repage brand/source-crop.png
     magick brand/source-crop.png -background white -alpha remove -alpha off \\
         -colorspace Gray -resize 400% -threshold 62% brand/trace.pbm
     potrace brand/trace.pbm -s --alphamax 0 --opttolerance 0.2 --turdsize 20 \\

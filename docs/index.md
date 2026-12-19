@@ -1,39 +1,40 @@
-> ####
+# Ostrich developer guide
 
-<div style="text-align:center"><img src="./docs/images/logo512.png" alt="drawing" width="200"  padding="200px"/>
-</div>
+![Ostrich](images/banner.png)
 
-[Online Demo](https://kenya-one.netlify.com/)
+Ostrich runs in a browser or a Tauri desktop window. Both use the same React interface and local calculation client. See the [README](https://github.com/geoffreynyaga/ostrich#run-ostrich-locally) for installation instructions.
 
-This is an opensource project (implemented in a python/Django backend and an Electron Frontend for GUI) that was conceived in the `Aerospace Department at the Technical University of Kenya`. This project was initially used for the conceptual and detailed design of the aircraft shown below.
+## Python calculations and Django API
 
-<div style="text-align:center"><img src="https://d2t1xqejof9utc.cloudfront.net/screenshots/pics/142095da28472cc6409d4e2ec85673cc/large.jpg" alt="drawing" height="200"  padding="200px"/>
-</div>
+The Python design calculations live in `aircraft_design/`. The Django configuration lives in `ostrich/`. Only contributors working with Python or the API need this setup.
 
-<!-- ![](https://d2t1xqejof9utc.cloudfront.net/screenshots/pics/142095da28472cc6409d4e2ec85673cc/large.jpg) -->
+1. From the repository root, create a virtual environment with Python 3.12 and install the dependencies.
 
-However, now it is being modified to be used for other types of General Aviation and Light Drone aircraft design. Hopefully soon there will be modules to work on Large Aircrafts and possibly Airships.
+   ```sh
+   python3.12 -m venv venv
+   source venv/bin/activate
+   python -m pip install -r requirements.txt
+   ```
 
-> The main idea is that we can have a software that aggregrates all sizing, performance, weight estimation, cost analysis, Drag etc into one platform and reduce over-reliance on fragmented excel, matlab/octave, fortran scripts and incorporate modern visualisation and optimisation into the workflow.
->
-> #### Inspiration is derived from works of many great engineers and authors including but not limited to:
->
-> - Prof. Snorri Gudmundsson
-> - Dr. Raymer
-> - Prof. Sadraey
-> - Nicolai
-> - Roskam
-> - Ajoy Kumar Kundu etc
+2. For a new installation, copy `.env.sample` to `.env` and set `DATABASE_PASSWORD` to the local PostgreSQL password. The default local settings expect a database named `kenya_one_db` and the user `postgres` on port 5432. Create the database if needed.
 
-`NB: Majority of logic for the backend have already been implemented, the GUI is what is lacking`
+3. Apply the migrations and start the API.
 
-### Work in progress
+   ```sh
+   python manage.py migrate
+   python manage.py runserver
+   ```
 
-- [❌] Integrating Electron Framework to build GUI for Windows, MacOS and Linux environments
-- [❌] Sharing the React Code with Electron and Web frontend.
-- [❌] Django backend to store the data.
-- [❌] Deploy the backend so that values can be synce across devices.
+4. Run `python -m pytest` from the repository root. The test user needs permission to create a PostgreSQL test database.
 
-![sizing](./docs/images/sizing.png)
+## Upgrading from Kenya One
 
-`I invite anyone with any ideas to collaborate and add features.`
+Existing installations can keep their database and environment file. The desktop bundle identifier and browser storage keys are unchanged. Browser data remains tied to the site where the design was saved.
+
+If you set `DJANGO_SETTINGS_MODULE` outside this repository, replace the `Kenya_One.settings` prefix with `ostrich.settings` and keep your environment suffix. For a WSGI deployment, use `ostrich.wsgi:application`.
+
+If you move an existing checkout, recreate any Python virtual environment that contains absolute paths to the old directory.
+
+## Artwork
+
+The ostrich symbol comes from the vector files in `brand/`. Run `sh brand/export-web.sh` from the repository root to rebuild the banner, web icons and favicon. Desktop icon generation is documented in `app/src-tauri/icons/README.md`.

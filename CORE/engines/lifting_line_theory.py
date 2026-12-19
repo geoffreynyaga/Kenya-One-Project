@@ -35,7 +35,7 @@
 ##################################################################################
 
 
-# KENYA ONE PROJECT #
+# OSTRICH #
 # Python code to solve for CL of the wing and elliptical#
 # lift distribution without flaps .#
 

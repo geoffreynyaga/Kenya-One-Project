@@ -1,6 +1,6 @@
 /*
  * File: app/src/navigation/SheetIndex.tsx
- * Project: KENYA ONE PROJECT
+ * Project: Ostrich
  * -----
  * MIT License
  *

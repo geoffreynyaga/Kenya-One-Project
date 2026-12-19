@@ -1,6 +1,6 @@
 /*
  * File: app/src/containers/detailedWeights/weightsBands.ts
- * Project: KENYA ONE PROJECT
+ * Project: Ostrich
  * -----
  * MIT License
  *

@@ -1,4 +1,4 @@
-# Kenya-One-Project
+# Ostrich
 Aircraft Conceptual Design Software
 Integrated with Machine Learning. 
 

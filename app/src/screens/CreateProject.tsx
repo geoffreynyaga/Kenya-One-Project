@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { Link, useNavigate } from "react-router-dom";
 
+import OstrichBrand from "../components/OstrichBrand";
+import { version } from "../../package.json";
 import { aircraftTypeKeys } from "../api/aircraftTypes";
 import { getCalculationClient } from "../api/client";
 import { createProjectAtom } from "../domain/atoms";
@@ -23,10 +25,7 @@ function CreationHeader({ step }: CreationHeaderProps) {
         to="/"
         className="flex items-center gap-[11px] border-r border-rule-mid px-[22px] text-ink no-underline"
       >
-        <span className="block h-[9px] w-[9px] bg-accent" />
-        <span className="font-mono text-meta font-medium tracking-[.2em]">
-          KENYA ONE
-        </span>
+        <OstrichBrand />
       </Link>
       <div className="flex items-center border-r border-rule-mid px-[22px] font-mono text-meta tracking-tab text-ink-faint">
         NEW PROJECT
@@ -86,7 +85,7 @@ function NameStep({ name, error, onNameChange, onContinue }: NameStepProps) {
             maxLength={80}
             value={name}
             onChange={(event) => onNameChange(event.target.value)}
-            placeholder="e.g. Kenya One"
+            placeholder="e.g. Kestrel"
             aria-describedby={error ? "project-name-error" : undefined}
             aria-invalid={Boolean(error)}
             className="w-full border-b border-dashed border-series-compare bg-transparent px-0.5 pb-2 text-[22px] leading-[1.3] text-ink outline-none placeholder:text-[#b8bcc2] focus:border-accent"
@@ -107,7 +106,7 @@ function NameStep({ name, error, onNameChange, onContinue }: NameStepProps) {
                 VERSION
               </dt>
               <dd className="m-0 font-mono text-body text-ink">
-                KENYA ONE 2.4
+                OSTRICH {version}
               </dd>
             </div>
             <div className="bg-paper px-[14px] py-[11px]">

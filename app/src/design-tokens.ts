@@ -1,5 +1,5 @@
 /*
- * Kenya One design language — token source.
+ * Ostrich design language — token source.
  *
  * This file is the single source for both the Tailwind theme (see
  * tailwind.config.ts) and for code that needs the raw values in JavaScript,

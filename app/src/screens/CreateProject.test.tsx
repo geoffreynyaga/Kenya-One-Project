@@ -96,9 +96,10 @@ test("requires a project name before showing the category catalogue", async () =
 
   expect(screen.getByRole("heading", { name: "Name this project" })).toBeVisible();
   expect(screen.getByRole("button", { name: "CONTINUE →" })).toBeDisabled();
+  expect(screen.getByRole("link", { name: "OSTRICH" })).toHaveAttribute("href", "/");
   expect(screen.getByText("NAME REQUIRED")).toBeVisible();
 
-  await user.type(screen.getByLabelText("PROJECT NAME"), "  Kenya One  ");
+  await user.type(screen.getByLabelText("PROJECT NAME"), "  Kestrel  ");
   await user.click(screen.getByRole("button", { name: "CONTINUE →" }));
 
   expect(
@@ -109,7 +110,7 @@ test("requires a project name before showing the category catalogue", async () =
     screen.getByText(/Unmanned categories are sized by fixed weights and mass fractions/i)
   ).toBeVisible();
   expect(screen.getByText("PROJECT ·").parentElement).toHaveTextContent(
-    "PROJECT · KENYA ONE"
+    "PROJECT · KESTREL"
   );
 });
 
