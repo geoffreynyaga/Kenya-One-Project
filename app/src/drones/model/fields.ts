@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { Draft } from "./study";
 
 interface FieldBase {
@@ -20,7 +22,44 @@ export interface ChoiceField extends FieldBase {
   options: readonly ChoiceOption[];
 }
 
-export type FieldSpec = ChoiceField;
+export interface NumberField extends FieldBase {
+  kind: "number";
+  unit: string;
+  /** Hard physical limits only. Typical ranges are advice, not limits. */
+  schema: z.ZodType<number, number>;
+}
+
+export type FieldSpec = ChoiceField | NumberField;
+
+export type Reading =
+  | { status: "ok"; value: number }
+  | { status: "missing" | "provisional" | "invalid"; message: string };
+
+/** Checks typed text. Blank is missing, never zero. */
+export function readText(text: string, schema: z.ZodType<number, number>): Reading {
+  const trimmed = text.trim();
+  if (trimmed === "") return { status: "missing", message: "Enter a value." };
+  const parsed = z.coerce
+    .number("Enter a number.")
+    .refine(Number.isFinite, "Enter a number.")
+    .pipe(schema)
+    .safeParse(trimmed);
+  return parsed.success
+    ? { status: "ok", value: parsed.data }
+    : { status: "invalid", message: parsed.error.issues[0].message };
+}
+
+/** A number the rest of the study may rely on, or why there is none. */
+export function readNumber(draft: Draft, field: NumberField): Reading {
+  const reading = readText(draft.choices[field.id] ?? "", field.schema);
+  if (reading.status === "ok" && draft.provisional.includes(field.id))
+    return { status: "provisional", message: "Confirm or replace this value." };
+  return reading;
+}
+
+/** Plain decimal text, so a converted value stays editable. */
+export const toText = (value: number, decimals = 4): string =>
+  String(Number(value.toFixed(decimals)));
 
 /** The confirmed option for `field`, or null when there is none to rely on. */
 export function readChoice(draft: Draft, field: ChoiceField): string | null {
