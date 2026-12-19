@@ -1,5 +1,6 @@
 import { atom, createStore } from "jotai";
 
+import { startsOf } from "../model/starts";
 import type { Draft, StudyRecord } from "../model/study";
 import { StudyConflictError, type StudyStore } from "../storage/studyStore";
 
@@ -22,6 +23,7 @@ export const studyAtom = atom((get) => {
   return study;
 });
 export const draftAtom = atom<Draft>((get) => get(studyAtom).draft);
+export const startsAtom = atom((get) => startsOf(get(draftAtom)));
 export const saveStateAtom = atom<SaveState>("saved");
 
 interface PastDraft {

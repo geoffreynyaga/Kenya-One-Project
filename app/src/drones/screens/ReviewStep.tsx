@@ -9,12 +9,14 @@ import { Link } from "react-router-dom";
 
 import {
   missionConflicts,
+  problemWith,
   requirementsOf,
   type Requirement,
 } from "../model/requirements";
 import { useStudy } from "../state/StudyProvider";
 import { STEPS } from "../steps";
 import { ButtonLink, Notice } from "../ui/controls";
+import { ConfirmStarts } from "../ui/Estimate";
 import { StepFrame } from "../ui/StepFrame";
 
 const column = createColumnHelper<Requirement>();
@@ -29,10 +31,12 @@ const columns = [
 ];
 
 export function ReviewStep() {
-  const { study } = useStudy();
-  const rows = useMemo(() => requirementsOf(study.draft), [study.draft]);
+  const { study, starts } = useStudy();
+  const rows = useMemo(() => requirementsOf(starts.preview), [starts]);
   const conflicts = missionConflicts(study.draft);
-  const open = rows.filter(({ problem }) => problem).length;
+  const open = rows.filter(({ field }) =>
+    problemWith(study.draft, field)
+  ).length;
   const table = useReactTable({
     data: rows,
     columns,
@@ -57,6 +61,9 @@ export function ReviewStep() {
           {message}
         </Notice>
       ))}
+      <div className="max-w-[760px]">
+        <ConfirmStarts />
+      </div>
       <table className="w-full max-w-[760px] border-collapse border border-rule bg-field">
         <caption className="mb-[14px] text-left text-sheet text-ink">
           {open
@@ -89,6 +96,13 @@ export function ReviewStep() {
                         index ? "text-right font-mono text-ink" : "text-ink-body"
                       }`}
                     >
+                      {index &&
+                      row.original.value &&
+                      problemWith(study.draft, row.original.field) ? (
+                        <span className="mr-3 text-micro text-accent-dark">
+                          PROVISIONAL
+                        </span>
+                      ) : null}
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext()

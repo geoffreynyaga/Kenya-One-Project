@@ -97,7 +97,7 @@ export const stallSpeed = (
   Math.sqrt((2 * massKg * GRAVITY_MPS2) / (density * wingAreaM2 * maxLift));
 
 /** Lift-off margin over the stalling speed, as for a conventional take-off. */
-const LAUNCH_MARGIN = 1.1;
+export const LAUNCH_MARGIN = 1.1;
 
 /** Whether the payload box goes inside, judged on necessary limits only. */
 function payloadFit(draft: Draft): EvidenceItem | null {

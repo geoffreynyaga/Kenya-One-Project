@@ -52,13 +52,36 @@ test("a provisional number is not usable", () => {
   ).toBe("provisional");
 });
 
-test("the return copies the outbound distance only on request", async () => {
+test("the return follows the outbound distance until it is entered", async () => {
   const user = userEvent.setup();
   renderDrones("/range", testStudy({ profile: "return" }));
-  await user.type(await screen.findByLabelText(/^Outbound distance/), "200");
-  expect(screen.getByText("Return distance not entered")).toBeVisible();
+  const out = await screen.findByLabelText(/^Outbound distance \[/);
+  const back = screen.getByLabelText(/^Return distance \[/);
+  await user.clear(out);
+  expect(back).toHaveValue("10");
+  await user.type(out, "200");
+  expect(back).toHaveValue("200");
+  expect(screen.queryByText("400 km")).toBeNull();
   await user.click(
-    screen.getByRole("button", { name: "Return by the same route" })
+    screen.getByRole("button", { name: "Confirm return distance" })
   );
   expect(screen.getByText("400 km")).toBeVisible();
+
+  await user.clear(back);
+  expect(screen.getByText("Return distance not entered")).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "Use the estimate for return distance" })
+  );
+  expect(back).toHaveValue("200");
+});
+
+test("the site on the drawing sets the distance", async () => {
+  const user = userEvent.setup();
+  renderDrones("/range", testStudy({ profile: "one-way", outboundKm: "90" }));
+  const site = await screen.findByRole("slider", {
+    name: "Outbound distance on the drawing",
+  });
+  site.focus();
+  await user.keyboard("{ArrowUp}");
+  expect(screen.getByLabelText(/^Outbound distance \[/)).toHaveValue("91");
 });

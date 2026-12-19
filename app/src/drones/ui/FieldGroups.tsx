@@ -1,15 +1,9 @@
 import { useState } from "react";
 
 import { InputSection } from "../../components/sheet/InputSection";
-import {
-  readText,
-  writeStarts,
-  type FieldSpec,
-  type NumberField,
-} from "../model/fields";
+import type { FieldSpec } from "../model/fields";
 import { problemWith } from "../model/requirements";
 import { useStudy } from "../state/StudyProvider";
-import { Button } from "./controls";
 import { ChoiceRows } from "./ChoiceRows";
 import { EntryRow } from "./EntryRow";
 
@@ -22,36 +16,11 @@ export function FieldGroups({
   /** Called with the field's ID as it is edited. */
   onEdit?: (id: string) => void;
 }) {
-  const { study, update } = useStudy();
-  const { draft } = study;
+  const { draft } = useStudy().study;
   const [closed, setClosed] = useState<string[]>([]);
-  const blanks = groups
-    .flatMap(({ fields }) => fields)
-    .filter(
-      (field): field is NumberField =>
-        field.kind === "number" &&
-        field.start !== undefined &&
-        readText(draft.choices[field.id] ?? "", field.schema).status ===
-          "missing"
-    );
 
   return (
     <>
-      {blanks.length ? (
-        <div className="px-[18px] py-3">
-          <Button
-            className="w-full"
-            onClick={() =>
-              update((current) => ({
-                ...current,
-                draft: writeStarts(current.draft, blanks),
-              }))
-            }
-          >
-            Fill in published values
-          </Button>
-        </div>
-      ) : null}
       {groups.map(({ title, fields }) => (
         <InputSection
           key={title}

@@ -207,9 +207,9 @@ const surface = (
   };
 };
 
-const FOREPLANE = surface("foreplane", "Foreplane", -1);
-const TAILPLANE = surface("tailplane", "Tailplane", 1);
-const FIN = surface("fin", "Fin", 1, true);
+export const FOREPLANE = surface("foreplane", "Foreplane", -1);
+export const TAILPLANE = surface("tailplane", "Tailplane", 1);
+export const FIN = surface("fin", "Fin", 1, true);
 
 const EXTRA_SURFACES: Record<string, SurfaceFields[]> = {
   canard: [FOREPLANE, FIN],

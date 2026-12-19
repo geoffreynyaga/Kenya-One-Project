@@ -1,0 +1,583 @@
+import {
+  GRAVITY_MPS2,
+  KG_PER_LB,
+  M_PER_FT,
+  SECONDS_PER_HOUR,
+} from "../../domain/constants";
+import {
+  altitudeUnit,
+  CEILING,
+  CEILING_DATUM,
+  CRUISE_ALTITUDES,
+  CRUISE_DATUM,
+  LAUNCH_ELEVATION,
+} from "./altitudeFields";
+import {
+  asksOutline,
+  BODY,
+  BREAK_CHORD,
+  BREAK_SHARE,
+  DIHEDRAL,
+  FIN,
+  FOREPLANE,
+  hasBreak,
+  OUTER_SWEEP,
+  OUTLINE,
+  ROOT_CHORD,
+  SPAN,
+  SWEEP,
+  TAILPLANE,
+  THICKNESS,
+  TIP_CHORD,
+} from "./designFields";
+import { densityKgM3 } from "./energy";
+import {
+  AUXILIARY_POWER,
+  CLIMB_RATE,
+  HEADWIND,
+  PACK_POWER,
+  RESERVE_SHARE,
+} from "./energyFields";
+import { evaluate, LAUNCH_MARGIN } from "./evaluate";
+import { LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
+import {
+  readChoice,
+  readNumber,
+  toText,
+  writeChoices,
+  type FieldSpec,
+  type NumberField,
+} from "./fields";
+import { meanChord, stationsOf } from "./geometry";
+import { LAUNCH } from "./launchFields";
+import { LAYOUT } from "./layoutFields";
+import { SPAN_LIMIT } from "./limitFields";
+import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
+import {
+  collects,
+  COLLECTED_MASS,
+  DELIVERED_MASS,
+  delivers,
+  ENVELOPE,
+  envelopeMm,
+  MOUNT,
+  PAYLOAD_EVENT,
+  PAYLOAD_MASS,
+  payloadPlan,
+} from "./payloadFields";
+import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
+import { fieldsOf } from "./requirements";
+import { METHOD, REACH } from "./searchFields";
+import {
+  AVIONICS_MASS,
+  CRUISE_SPEED,
+  PROPULSION_SHARE,
+  SIZING_FIELDS,
+  STRUCTURE_SHARE,
+  SUBSYSTEMS_SHARE,
+} from "./sizingFields";
+import type { Draft } from "./study";
+import {
+  asksStationTime,
+  REQUIRED_TIME,
+  STATION_TIME,
+  TIME_MEASURE,
+  timeUnit,
+} from "./timeFields";
+
+/** A value to begin with, worked out from the rest of the study. */
+export interface Start {
+  field: FieldSpec;
+  value: string;
+  /** Where it comes from, in one line. */
+  basis: string;
+}
+
+export interface Starts {
+  /** By field, for entries in use, whether or not one has been made. */
+  byId: Map<string, Start>;
+  /**
+   * The study with each untouched entry at its estimate. For drawing and for
+   * showing entries only, since nobody has confirmed those values.
+   */
+  preview: Draft;
+}
+
+const KEANE = "Keane et al.";
+const RAYMER = "Raymer";
+const GUNDLACH = "Gundlach";
+
+const DEGREES = 180 / Math.PI;
+const KMH_PER_MPS = SECONDS_PER_HOUR / 1000;
+
+const threeFigures = (value: number) => Number(value.toPrecision(3));
+
+/** Collects estimates, each one able to read the entries and starts before it. */
+class Filler {
+  draft: Draft;
+
+  readonly starts: Start[] = [];
+
+  constructor(draft: Draft) {
+    this.draft = { ...draft, provisional: [] };
+  }
+
+  choose(field: FieldSpec, value: string, basis: string) {
+    this.starts.push({ field, value, basis });
+    if (this.draft.choices[field.id] === undefined)
+      this.draft = writeChoices(this.draft, { [field.id]: value });
+  }
+
+  /** The number now in force: the entry when usable, otherwise the estimate. */
+  put(field: NumberField, estimate: number, basis: string): number {
+    this.choose(field, toText(estimate), basis);
+    const reading = readNumber(this.draft, field);
+    return reading.status === "ok" ? reading.value : estimate;
+  }
+}
+
+function startRange(fill: Filler) {
+  const out = fill.put(
+    OUTBOUND_KM,
+    10,
+    `Short end of small-drone radio range, ${GUNDLACH} section 2.3`
+  );
+  fill.put(RETURN_KM, out, "Same route back");
+  fill.choose(PACK, "same", "No crew or charger needed at the site");
+}
+
+function startAltitude(fill: Filler) {
+  const feet = altitudeUnit(fill.draft) === "ft";
+  const elevation = fill.put(LAUNCH_ELEVATION, 0, "Sea level. Set your site");
+  const usual = `400 ft limit for small drones, ${KEANE} section 11.1`;
+  fill.choose(CEILING_DATUM, "launch", "Local limits are given above ground");
+  fill.choose(CRUISE_DATUM, "launch", "The same reference as the maximum");
+  const raised = (field: typeof CEILING_DATUM) =>
+    readChoice(fill.draft, field) === "sea" ? elevation : 0;
+  const ceiling = fill.put(
+    CEILING,
+    (feet ? 400 : 120) + raised(CEILING_DATUM),
+    usual
+  );
+  phasesOf(fill.draft).forEach(({ id }) =>
+    fill.put(
+      CRUISE_ALTITUDES[id],
+      ceiling - raised(CEILING_DATUM) + raised(CRUISE_DATUM),
+      `At the maximum, as in ${KEANE} section 11.1`
+    )
+  );
+}
+
+function startTime(fill: Filler) {
+  const role = readChoice(fill.draft, ROLE);
+  let measure = "endurance";
+  if (hasPhase(fill.draft, "outbound")) {
+    if (hasPhase(fill.draft, "station")) measure = "station";
+    else if (role === "delivery" || role === "interceptor")
+      measure = "deadline";
+  }
+  fill.choose(TIME_MEASURE, measure, "Suits the role and flight profile");
+  const perUnit = timeUnit(fill.draft) === "h" ? 60 : 1;
+  const deadline = readChoice(fill.draft, TIME_MEASURE) === "deadline";
+  const required = fill.put(
+    REQUIRED_TIME,
+    (deadline ? 60 : 30) / perUnit,
+    `Small electric drones fly 0.5 to 2 h, ${GUNDLACH} section 2.3`
+  );
+  if (asksStationTime(fill.draft))
+    fill.put(STATION_TIME, required / 2, "Half of the required time");
+}
+
+const isTailless = (draft: Draft) =>
+  ["flying-wing", "bwb"].includes(readChoice(draft, LAYOUT) ?? "");
+
+/** Raymer's low figure for packed avionics, in kg per cubic metre. */
+const PACKED_DENSITY = 480;
+
+function startPayload(fill: Filler) {
+  const role = readChoice(fill.draft, ROLE);
+  const camera = role === "survey" || role === "inspection";
+  const byHand = readChoice(fill.draft, LAUNCH) === "hand";
+  const tailless = isTailless(fill.draft);
+  const small = `Small camera mounts weigh 1 to 5 lb, ${GUNDLACH} section 2.3`;
+  let kg = camera ? 1 : 2;
+  if (byHand) kg = 0.45;
+  const launch = fill.put(
+    PAYLOAD_MASS,
+    kg,
+    camera || byHand ? small : `${KEANE} Table 11.7, a 15 kg drone`
+  );
+  fill.choose(
+    PAYLOAD_EVENT,
+    role === "delivery" ? "deliver" : "retain",
+    "Suits the role"
+  );
+  if (delivers(fill.draft) && launch > 0)
+    fill.put(DELIVERED_MASS, launch, "The whole load");
+  if (collects(fill.draft))
+    fill.put(COLLECTED_MASS, launch || kg, "As much as it launches with");
+
+  const { heaviestKg, carriesLoad } = payloadPlan(fill.draft);
+  if (!carriesLoad) return;
+  const side = 1000 * ((heaviestKg || kg) / PACKED_DENSITY) ** (1 / 3);
+  Object.values(ENVELOPE).forEach((field) =>
+    fill.put(
+      field,
+      Math.ceil(side / 5) * 5,
+      `A cube at 480 kg/m³, packed electronics in ${RAYMER} chapter 11`
+    )
+  );
+  fill.choose(
+    MOUNT,
+    tailless ? "belly" : "internal",
+    tailless ? "A thin wing has little room inside" : "The body has room for it"
+  );
+}
+
+function startFlight(fill: Filler) {
+  const byHand = readChoice(fill.draft, LAUNCH) === "hand";
+  // Keane's drones take off at 16 m/s, cruise at 25 and climb at 5.
+  const launch = fill.put(
+    LAUNCH_SPEED,
+    byHand ? 27.8 : 57.6,
+    byHand
+      ? `A 15 kt throw, ${GUNDLACH} problem 11.10`
+      : `16 m/s, ${KEANE} Table 11.7`
+  );
+  const cruise = fill.put(
+    CRUISE_SPEED,
+    Math.round((launch * 25) / 16),
+    `25 m/s for a 16 m/s launch, ${KEANE} chapters 5 and 11`
+  );
+  fill.put(
+    CLIMB_RATE,
+    threeFigures(cruise / KMH_PER_MPS / 5),
+    `5 m/s at 25 m/s, ${KEANE} Table 11.1`
+  );
+  const avionics = fill.put(
+    AVIONICS_MASS,
+    byHand ? 0.45 : 1.3,
+    byHand
+      ? `Receiver and autopilot alone, ${KEANE} Table 15.1`
+      : `Receiver, autopilot, batteries and wiring, ${KEANE} Table 15.1`
+  );
+  fill.put(
+    AUXILIARY_POWER,
+    Math.round((15 * avionics) / KG_PER_LB),
+    `15 W per pound of avionics, ${GUNDLACH} section 6.3`
+  );
+  fill.put(HEADWIND, 0, "Still air. Set the wind you must fly in");
+  fill.put(RESERVE_SHARE, 10, `${KEANE} Table 11.1, as for fuel`);
+  fill.put(
+    PACK_POWER,
+    600,
+    `Middle of 200 to 1900 for lithium-polymer, ${GUNDLACH} Table 8.2`
+  );
+  SIZING_FIELDS.forEach((field) => {
+    if (field.start !== undefined)
+      fill.put(field, Number(field.start), field.cite ?? "");
+  });
+  fill.put(
+    MAX_LIFT,
+    isTailless(fill.draft) ? 1.1 : 1.3,
+    isTailless(fill.draft)
+      ? `Lower without a tail, ${GUNDLACH} problem 11.10`
+      : `Without flaps, ${KEANE} Table 11.2`
+  );
+}
+
+/** Covers the rounding of the dimensions, so a check does not just miss. */
+const ROUNDING_ROOM = 1.01;
+
+/** The wing and tail for one loaded mass, around whatever is entered. */
+function startShape(fill: Filler, massKg: number) {
+  const value = (field: NumberField, otherwise: number) => {
+    const reading = readNumber(fill.draft, field);
+    return reading.status === "ok" ? reading.value : otherwise;
+  };
+  const tailless = isTailless(fill.draft);
+  const metres =
+    value(LAUNCH_ELEVATION, 0) *
+    (altitudeUnit(fill.draft) === "ft" ? M_PER_FT : 1);
+  const stall = value(LAUNCH_SPEED, 57.6) / KMH_PER_MPS / LAUNCH_MARGIN;
+  const area =
+    (ROUNDING_ROOM * 2 * massKg * GRAVITY_MPS2) /
+    (densityKgM3(metres) * stall ** 2 * value(MAX_LIFT, 1.3));
+
+  if (asksOutline(fill.draft))
+    fill.choose(OUTLINE, "straight", "The simplest wing to build");
+  const aspect = readChoice(fill.draft, LAYOUT) === "bwb" ? 6 : 9;
+  const span = fill.put(
+    SPAN,
+    threeFigures(Math.sqrt(aspect * area)),
+    aspect === 9
+      ? `Aspect ratio 9, ${KEANE} Table 11.1`
+      : `Aspect ratio 6, low end in ${KEANE} section 3.1`
+  );
+  const taper = tailless ? 0.3 : 0.45;
+  const broken = hasBreak(fill.draft);
+  const share = broken
+    ? fill.put(BREAK_SHARE, 50, `Midspan, ${GUNDLACH} problem 4.2`) / 100
+    : 1;
+  const middle = tailless ? 0.5 : 1 - share * (1 - taper);
+  const meanOfRoot = broken
+    ? (share * (1 + middle) + (1 - share) * (middle + taper)) / 2
+    : (1 + taper) / 2;
+  const root = fill.put(
+    ROOT_CHORD,
+    threeFigures(area / span / meanOfRoot),
+    `Stalls at ${Math.round(stall * KMH_PER_MPS)} km/h, a tenth under launch`
+  );
+  const panels: { y: number; chord: number }[] = [];
+  if (broken)
+    panels.push({
+      y: (span / 2) * share,
+      chord: fill.put(
+        BREAK_CHORD,
+        threeFigures(middle * root),
+        tailless ? `Half the root, ${GUNDLACH} problem 4.2` : "On the taper"
+      ),
+    });
+  const tip = fill.put(
+    TIP_CHORD,
+    threeFigures(taper * root),
+    `${taper} of the root, ${RAYMER} section 4.3`
+  );
+  panels.push({ y: span / 2, chord: tip });
+  const sweep = fill.put(
+    SWEEP,
+    tailless
+      ? 30
+      : Number(
+          (Math.atan((root - tip) / 4 / (span / 2)) * DEGREES).toFixed(1)
+        ),
+    tailless
+      ? `Balance without a tail, shape from ${GUNDLACH} problem 4.2`
+      : "Straight quarter-chord line, for a straight spar"
+  );
+  const outer = broken
+    ? fill.put(OUTER_SWEEP, sweep, "The same as the inner panel")
+    : sweep;
+  fill.put(
+    DIHEDRAL,
+    tailless ? 0 : 2,
+    `${tailless ? "Swept mid wing" : "Unswept mid or high wing"}, ${RAYMER} Table 4.2`
+  );
+  fill.put(THICKNESS, 15, `Little gain below this, ${KEANE} section 3.1`);
+  fill.put(
+    SPAN_LIMIT,
+    threeFigures(1.2 * span),
+    `A fifth over the span, the usual study range in ${RAYMER} chapter 19`
+  );
+  if (tailless) return;
+
+  const mean = meanChord(
+    stationsOf(
+      { x: 0, chord: root },
+      panels.map((panel, index) => ({
+        ...panel,
+        sweepDeg: index ? outer : sweep,
+      }))
+    )
+  );
+  startBodyAndTail(fill, {
+    massKg,
+    span,
+    area: 2 * (panels.reduce(
+      (sum, { y, chord }, index) => {
+        const inner = index ? panels[index - 1] : { y: 0, chord: root };
+        return sum + ((inner.chord + chord) / 2) * (y - inner.y);
+      },
+      0
+    )),
+    chord: mean.chord,
+    quarterX: mean.x + mean.chord / 4,
+  });
+}
+
+interface WingSize {
+  massKg: number;
+  span: number;
+  area: number;
+  chord: number;
+  /** Wing quarter-chord point behind the root leading edge. */
+  quarterX: number;
+}
+
+function startBodyAndTail(
+  fill: Filler,
+  { massKg, span, area, chord, quarterX }: WingSize
+) {
+  const canard = readChoice(fill.draft, LAYOUT) === "canard";
+  const length = fill.put(
+    BODY.length,
+    threeFigures(1.28 * massKg ** 0.23),
+    `1.28 × mass^0.23, home-built aircraft in ${RAYMER} Table 6.3`
+  );
+  const box = envelopeMm(fill.draft);
+  const inside = readChoice(fill.draft, MOUNT) === "internal" && box;
+  const [boxLength, boxWidth, boxHeight] = (inside || [0, 0, 0]).map(
+    (side) => side / 1000
+  );
+  // The box corners just touch a round body whose ends close like an ellipse.
+  const around =
+    boxLength < length
+      ? Math.hypot(boxWidth, boxHeight) /
+        Math.sqrt(1 - (boxLength / length) ** 2)
+      : 0;
+  const slim = length / 8;
+  const across = threeFigures(Math.max(slim, ROUNDING_ROOM * around));
+  const why =
+    around > slim
+      ? "Just wide enough for the payload box"
+      : `An eighth of the length, ${RAYMER} section 6.5`;
+  fill.put(BODY.width, across, why);
+  fill.put(BODY.height, across, why);
+
+  const surface = (
+    part: typeof FIN,
+    size: number,
+    aspect: number,
+    arm: number,
+    source: string
+  ) => {
+    const wide = fill.put(
+      part.span,
+      threeFigures(Math.sqrt(aspect * size)),
+      source
+    );
+    const depth = threeFigures(size / wide);
+    const base = fill.put(part.root, depth, source);
+    fill.put(part.tip, base, "Untapered, the simplest to build");
+    fill.put(part.sweep, 0, "Unswept, the simplest to build");
+    fill.put(
+      part.position,
+      threeFigures(part.side * (quarterX + part.side * arm - base / 4)),
+      `Arm of ${toText((100 * arm) / length, 0)}% of the body, ${RAYMER} section 6.5`
+    );
+    return base;
+  };
+
+  const tailArm = (canard ? 0.5 : 0.6) * length;
+  const fin = surface(
+    FIN,
+    (0.04 * span * area) / tailArm,
+    1.5,
+    tailArm,
+    `Tail volume 0.04, ${KEANE} section 4.9`
+  );
+  if (canard) {
+    const ahead = 0.4 * length;
+    const fore = surface(
+      FOREPLANE,
+      (0.1 * chord * area) / ahead,
+      4,
+      ahead,
+      `Volume 0.1 for a control canard, ${RAYMER} section 6.5`
+    );
+    fill.put(
+      BODY.nose,
+      threeFigures(ahead + 1.25 * fore - quarterX),
+      "One foreplane chord ahead of the foreplane"
+    );
+    return;
+  }
+  const tail = surface(
+    TAILPLANE,
+    (0.5 * chord * area) / tailArm,
+    4,
+    tailArm,
+    `Tail volume 0.5, aspect ratio 4, ${KEANE} chapters 4 and 11`
+  );
+  fill.put(
+    BODY.nose,
+    threeFigures(length - quarterX - tailArm - 0.75 * Math.max(tail, fin)),
+    "The tail ends where the body does"
+  );
+}
+
+/** Battery share of the mass when the flight cannot be worked out yet. */
+const BATTERY_SHARE = 0.2;
+const MASS_ROUNDS = 12;
+const MASS_TOLERANCE = 1e-3;
+
+/** Loaded mass for the usual shares, from Gundlach Example 3.2. */
+function roughMass(draft: Draft): number {
+  const share = (field: NumberField, otherwise: number) => {
+    const reading = readNumber(draft, field);
+    return (reading.status === "ok" ? reading.value : otherwise) / 100;
+  };
+  const avionics = readNumber(draft, AVIONICS_MASS);
+  const fixed =
+    (payloadPlan(draft).heaviestKg ?? 0) +
+    (avionics.status === "ok" ? avionics.value : 1.3);
+  const free =
+    1 -
+    BATTERY_SHARE -
+    share(STRUCTURE_SHARE, 25) -
+    share(SUBSYSTEMS_SHARE, 5) -
+    share(PROPULSION_SHARE, 10);
+  return Math.max(fixed, 0.1) / Math.max(free, 0.1);
+}
+
+/**
+ * An estimate for every entry in use that has a published source. Entries already made are
+ * read, never replaced, so each estimate fits around them. The wing and the
+ * mass depend on one another and are repeated until the mass settles.
+ */
+export function startsOf(draft: Draft): Starts {
+  const mission = new Filler(draft);
+  if (readChoice(mission.draft, PROFILE)) {
+    startRange(mission);
+    startAltitude(mission);
+    startTime(mission);
+  }
+  startPayload(mission);
+  startFlight(mission);
+  mission.put(REACH, 20, `The usual study range in ${RAYMER} chapter 19`);
+  mission.choose(METHOD, "evolution", "Finds better designs in the same tries");
+
+  let massKg = roughMass(mission.draft);
+  let shape = new Filler(mission.draft);
+  if (readChoice(mission.draft, LAYOUT)) {
+    for (let round = 0; round < MASS_ROUNDS; round += 1) {
+      shape = new Filler(mission.draft);
+      startShape(shape, massKg);
+      const result = evaluate(shape.draft);
+      if (result.status !== "ok") break;
+      const change = Math.abs(result.loadedKg / massKg - 1);
+      massKg = result.loadedKg;
+      if (change < MASS_TOLERANCE) break;
+    }
+  }
+
+  const used = new Set(
+    [...fieldsOf(shape.draft), REACH, METHOD].map(({ id }) => id)
+  );
+  const starts = [...mission.starts, ...shape.starts].filter(({ field }) =>
+    used.has(field.id)
+  );
+  return {
+    byId: new Map(starts.map((start) => [start.field.id, start])),
+    preview: shape.draft,
+  };
+}
+
+/** Estimates standing in for entries nobody has made, on one step or on all. */
+export const openStarts = (
+  draft: Draft,
+  { byId }: Starts,
+  step?: string
+): Start[] =>
+  [...byId.values()].filter(
+    ({ field }) =>
+      draft.choices[field.id] === undefined &&
+      (step === undefined || field.step === step)
+  );
+
+/** Enters estimates as the designer's own choices. */
+export const confirmStarts = (draft: Draft, starts: Start[]): Draft =>
+  writeChoices(
+    draft,
+    Object.fromEntries(starts.map(({ field, value }) => [field.id, value]))
+  );

@@ -17,6 +17,7 @@ import { ChoiceRows } from "../ui/ChoiceRows";
 import { ChooseProfile } from "../ui/ChooseProfile";
 import { ClockFigure } from "../ui/ClockFigure";
 import { Notice } from "../ui/controls";
+import { FigureNote } from "../ui/DragPart";
 import { EntryRow } from "../ui/EntryRow";
 import { Segmented } from "../ui/Segmented";
 import { SheetFrame, Unavailable } from "../ui/SheetFrame";
@@ -28,22 +29,40 @@ const CAPTIONS = {
 };
 
 export function TimeStep() {
-  const { study, update } = useStudy();
+  const { study, starts, update } = useStudy();
   const { draft } = study;
   const unit = timeUnit(draft);
   const time = timeRequirement(draft);
+  const drawn = timeRequirement(starts.preview);
   const measure = readChoice(draft, TIME_MEASURE);
 
   let figure = (
     <Unavailable>Enter a time and choose what it limits.</Unavailable>
   );
   if (phasesOf(draft).length === 0) figure = <ChooseProfile />;
-  else if (time.measure && time.requiredMin !== null)
+  else if (drawn.measure && drawn.requiredMin !== null)
     figure = (
-      <ClockFigure
-        minutes={time.requiredMin}
-        caption={CAPTIONS[time.measure]}
-      />
+      <>
+        <ClockFigure
+          minutes={drawn.requiredMin}
+          caption={CAPTIONS[drawn.measure]}
+          onMinutes={(minutes) =>
+            update((current) => ({
+              ...current,
+              draft: writeChoices(current.draft, {
+                [REQUIRED_TIME.id]: toText(
+                  unit === "h" ? minutes / 60 : minutes
+                ),
+              }),
+            }))
+          }
+        />
+        <FigureNote
+          provisional={time.measure === null || time.requiredMin === null}
+        >
+          Drag the dot round the dial to set the time.
+        </FigureNote>
+      </>
     );
 
   const summary = [
@@ -92,7 +111,7 @@ export function TimeStep() {
           />
           <EntryRow field={REQUIRED_TIME} unit={unit} />
           <ChoiceRows field={TIME_MEASURE} />
-          {asksStationTime(draft) ? (
+          {asksStationTime(starts.preview) ? (
             <EntryRow field={STATION_TIME} unit={unit} />
           ) : null}
         </>

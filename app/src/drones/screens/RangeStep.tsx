@@ -9,7 +9,7 @@ import {
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "../ui/ChoiceRows";
 import { ChooseProfile } from "../ui/ChooseProfile";
-import { Button } from "../ui/controls";
+import { FigureNote } from "../ui/DragPart";
 import { EntryRow } from "../ui/EntryRow";
 import { RangeFigure } from "../ui/RangeFigure";
 import { SheetFrame, Unavailable } from "../ui/SheetFrame";
@@ -18,9 +18,10 @@ const km = (value: number | null) =>
   value === null ? null : `${toText(value)} km`;
 
 export function RangeStep() {
-  const { study, update } = useStudy();
+  const { study, starts, update } = useStudy();
   const { draft } = study;
   const range = rangeSummary(draft);
+  const drawn = rangeSummary(starts.preview);
   const travels = hasPhase(draft, "outbound");
   const returns = hasPhase(draft, "return");
   const profileKnown = phasesOf(draft).length > 0;
@@ -37,13 +38,26 @@ export function RangeStep() {
         length is set by time.
       </Unavailable>
     );
-  else if (range.outboundKm !== null)
+  else if (drawn.outboundKm !== null)
     figure = (
-      <RangeFigure
-        outboundKm={range.outboundKm}
-        returnKm={range.returnKm}
-        returns={returns}
-      />
+      <>
+        <RangeFigure
+          outboundKm={drawn.outboundKm}
+          returnKm={drawn.returnKm}
+          returns={returns}
+          onOutbound={(distance) =>
+            update((current) => ({
+              ...current,
+              draft: writeChoices(current.draft, {
+                [OUTBOUND_KM.id]: toText(distance),
+              }),
+            }))
+          }
+        />
+        <FigureNote provisional={range.totalKm === null}>
+          Drag the site to set how far out it is.
+        </FigureNote>
+      </>
     );
 
   return (
@@ -60,24 +74,6 @@ export function RangeStep() {
           {returns ? (
             <>
               <EntryRow field={RETURN_KM} />
-              {range.outboundKm !== null && range.returnKm === null ? (
-                <div className="px-[18px] pb-3">
-                  <Button
-                    className="w-full"
-                    onClick={() =>
-                      update((current) => ({
-                        ...current,
-                        draft: writeChoices(current.draft, {
-                          [RETURN_KM.id]:
-                            current.draft.choices[OUTBOUND_KM.id],
-                        }),
-                      }))
-                    }
-                  >
-                    Return by the same route
-                  </Button>
-                </div>
-              ) : null}
               <ChoiceRows field={PACK} />
             </>
           ) : null}

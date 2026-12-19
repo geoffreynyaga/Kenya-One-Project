@@ -4,9 +4,11 @@ import { designGroups, geometryOf } from "../model/designFields";
 import { readChoice, toText } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
 import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
+import { openStarts } from "../model/starts";
 import { useStudy } from "../state/StudyProvider";
 import { ButtonLink } from "../ui/controls";
 import { DesignViews, viewShowing, type View } from "../ui/DesignViews";
+import { FigureNote } from "../ui/DragPart";
 import { FieldGroups } from "../ui/FieldGroups";
 import { RevisionBar } from "../ui/RevisionBar";
 import { SheetFrame, Unavailable } from "../ui/SheetFrame";
@@ -17,9 +19,10 @@ const shown = (value: number | null | undefined, decimals: number, unit = "") =>
     : `${toText(value, decimals)}${unit}`;
 
 export function DesignStep() {
-  const { study } = useStudy();
+  const { study, starts } = useStudy();
   const { draft } = study;
   const geometry = useMemo(() => geometryOf(draft), [draft]);
+  const drawn = useMemo(() => geometryOf(starts.preview), [starts]);
   const [view, setView] = useState<View>("3d");
   const parent = hasChanges(study)
     ? revisionOf(study, draft.parent)
@@ -41,14 +44,17 @@ export function DesignStep() {
         </ButtonLink>
       </Unavailable>
     );
-  else if (geometry.wing) figure = (
+  else if (drawn.wing) figure = (
       <>
         <RevisionBar />
         <DesignViews
-          geometry={geometry}
+          geometry={drawn}
           parent={parent && geometryOf(parent.draft)}
           view={view}
           onView={setView}
+        />
+        <FigureNote
+          provisional={openStarts(draft, starts, "design").length > 0}
         />
         {parent ? (
           <p className="m-0 mt-2 text-center text-body text-ink-muted">
@@ -70,7 +76,7 @@ export function DesignStep() {
       ]}
       rail={
         <FieldGroups
-          groups={designGroups(draft)}
+          groups={designGroups(starts.preview)}
           onEdit={(id) => setView(viewShowing(id, view))}
         />
       }
