@@ -124,7 +124,7 @@ export function AltitudeFigure({
   const height = phase.heightM;
   const valid = height !== null && height > 0;
   const flight = valid ? y(height) : ground;
-  const aircraftScale = Math.max(0.3, Math.min(1, (ground - flight) / 68));
+  const aircraftScale = Math.max(0.3, Math.min(0.6, (ground - flight) / 68));
   const limit = ceilingM !== null && ceilingM > 0 ? y(ceilingM) : null;
   const asl = valid && elevationM !== null ? format(elevationM + height) : null;
   return (
