@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Route, Routes, useParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useParams } from "react-router-dom";
 
 import { StudyProvider, useStudy } from "../state/StudyProvider";
 import { studyKeys } from "../state/studyKeys";
@@ -8,6 +8,8 @@ import { Button, ButtonLink, Notice } from "../ui/controls";
 import { downloadJson } from "../ui/download";
 import { StudyHeader } from "../ui/StudyHeader";
 import { SaveProblem, SaveStatus } from "../ui/SaveStatus";
+import { StepNav } from "../ui/StepNav";
+import { LaunchStep } from "./LaunchStep";
 import { RenameStudy } from "./RenameStudy";
 
 function StudyScreens() {
@@ -15,12 +17,21 @@ function StudyScreens() {
   return (
     <>
       <StudyHeader>
-        <span className="truncate uppercase text-panel">{study.name}</span>
+        <Link
+          to={`/drones/${study.id}/name`}
+          title="Rename this study"
+          className="truncate uppercase text-panel no-underline hover:text-white hover:underline"
+        >
+          {study.name}
+        </Link>
         <SaveStatus />
       </StudyHeader>
+      <StepNav />
       <SaveProblem />
       <Routes>
-        <Route path="*" element={<RenameStudy />} />
+        <Route path="launch" element={<LaunchStep />} />
+        <Route path="name" element={<RenameStudy />} />
+        <Route path="*" element={<Navigate to="../launch" replace />} />
       </Routes>
     </>
   );

@@ -1,0 +1,38 @@
+import type { ChoiceField } from "./fields";
+
+export const LAUNCH: ChoiceField = {
+  id: "launch",
+  kind: "choice",
+  label: "Launch method",
+  step: "launch",
+  hint: "How the aircraft goes from standing still to flying. Landing is chosen separately.",
+  options: [
+    { value: "hand", label: "Hand launch", note: "Thrown by one person" },
+    {
+      value: "catapult",
+      label: "Catapult",
+      note: "Accelerated along a rail",
+    },
+    {
+      value: "wheels",
+      label: "Wheeled takeoff",
+      note: "Rolls on landing gear",
+    },
+    { value: "vtol", label: "VTOL", note: "Lifts vertically, then cruises" },
+  ],
+};
+
+export const LANDING: ChoiceField = {
+  id: "landing",
+  kind: "choice",
+  label: "Landing method",
+  step: "launch",
+  hint: "How the aircraft comes to rest. It can differ from the launch, such as a catapult launch that ends on a skid.",
+  options: [
+    { value: "skid", label: "Belly or skid", note: "Slides on the airframe" },
+    { value: "wheels", label: "Wheels", note: "Rolls to a stop" },
+    { value: "vertical", label: "Vertical", note: "Descends onto a pad" },
+    { value: "net", label: "Net", note: "Caught by a net or line" },
+    { value: "parachute", label: "Parachute", note: "Descends under canopy" },
+  ],
+};
