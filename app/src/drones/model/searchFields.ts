@@ -8,10 +8,34 @@ import {
   SPAN,
   TIP_CHORD,
 } from "./designFields";
-import { isLocked, readNumber, type NumberField } from "./fields";
+import {
+  isLocked,
+  readNumber,
+  type ChoiceField,
+  type NumberField,
+} from "./fields";
 import { SPAN_LIMIT } from "./limitFields";
 import type { Draft } from "./study";
 
+export const METHOD: ChoiceField = {
+  id: "searchMethod",
+  kind: "choice",
+  label: "Method",
+  step: "search",
+  hint: "Both try the same number of designs between the same bounds. Neither can prove that nothing better exists.",
+  options: [
+    {
+      value: "random",
+      label: "Random",
+      note: "Covers the whole range evenly.",
+    },
+    {
+      value: "evolution",
+      label: "Evolution",
+      note: "Breeds new designs from the better ones found so far.",
+    },
+  ],
+};
 export const REACH: NumberField = {
   id: "searchReach",
   kind: "number",

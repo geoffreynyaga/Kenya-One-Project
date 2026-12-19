@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { readChoice } from "../model/fields";
+import { METHOD } from "../model/searchFields";
 import { searchKey, type SearchSpec, type SearchState } from "../model/search";
 import type { SearchReport, SearchRequest } from "./searchLoop";
 
@@ -17,6 +19,8 @@ export function useSearch() {
   const [status, setStatus] = useState<SearchStatus>("idle");
   const [run, setRun] = useState<SearchRun | null>(null);
 
+  const [other, setOther] = useState<SearchRun | null>(null);
+
   const stop = () => {
     worker.current?.terminate();
     worker.current = null;
@@ -28,6 +32,8 @@ export function useSearch() {
   return {
     status,
     run,
+    /** The last finished search by the method `run` does not use. */
+    other,
     start(spec: SearchSpec) {
       stop();
       const next = new Worker(
@@ -49,6 +55,9 @@ export function useSearch() {
         setStatus("failed");
         stop();
       };
+      const methodOf = ({ draft }: SearchSpec) => readChoice(draft, METHOD);
+      if (status === "done" && run && methodOf(run.spec) !== methodOf(spec))
+        setOther(run);
       setRun({ spec, key: searchKey(spec.draft), state: null });
       setStatus("running");
       send({ type: "start", spec });
