@@ -31,6 +31,7 @@ PAD = 0.09  # share of the long side left as margin
 
 TIERS = {
     "brand/ostrich-mark.svg": 0,     # 128 px and up: the drawing as drawn
+    "brand/ostrich-header.svg": 180,  # Preserve open facets at 34 px
     "brand/ostrich-solid.svg": 620,   # 32 to 64 px
     "brand/ostrich-glyph.svg": 900,  # 16 px
 }
