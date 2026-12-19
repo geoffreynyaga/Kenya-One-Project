@@ -1,11 +1,13 @@
+import { EquipmentView } from "./EquipmentView";
 import type { Geometry } from "../model/designFields";
 import { AirframeView } from "./AirframeView";
 import { DesignFigure } from "./DesignFigure";
 
-export type View = "3d" | "plan" | "front";
+export type View = "xray" | "3d" | "plan" | "front";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "3d", label: "3D" },
+  { id: "xray", label: "X-ray" },
   { id: "plan", label: "Plan" },
   { id: "front", label: "Front" },
 ];
@@ -39,19 +41,27 @@ export function DesignViews({
       Enter the section thickness to see the aircraft in 3D.
     </p>
   );
-  if (view !== "3d")
-    figure = <DesignFigure key={view} geometry={geometry} view={view} parent={parent} />;
-  else if (thickness !== null)
+  if (view === "xray") figure = <EquipmentView geometry={geometry} />;
+  else if (view !== "3d")
     figure = (
-      <AirframeView
+      <DesignFigure
+        key={view}
         geometry={geometry}
-        thickness={thickness}
+        view={view}
         parent={parent}
       />
     );
+  else if (thickness !== null)
+    figure = (
+      <AirframeView geometry={geometry} thickness={thickness} parent={parent} />
+    );
   return (
     <>
-      <div role="group" aria-label="View" className="mb-3 flex self-start border border-rule">
+      <div
+        role="group"
+        aria-label="View"
+        className="mb-3 flex self-start border border-rule"
+      >
         {VIEWS.map(({ id, label }) => (
           <button
             key={id}
