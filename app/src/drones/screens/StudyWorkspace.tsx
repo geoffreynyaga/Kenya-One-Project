@@ -24,6 +24,7 @@ import { EnergyStep } from "./EnergyStep";
 import { EvidenceStep } from "./EvidenceStep";
 import { ObjectivesStep } from "./ObjectivesStep";
 import { SearchStep } from "./SearchStep";
+import { ProposalsStep } from "./ProposalsStep";
 import { RenameStudy } from "./RenameStudy";
 
 function StudyScreens() {
@@ -59,6 +60,7 @@ function StudyScreens() {
         <Route path="evidence" element={<EvidenceStep />} />
         <Route path="objectives" element={<ObjectivesStep />} />
         <Route path="search" element={<SearchStep />} />
+        <Route path="proposals" element={<ProposalsStep />} />
         <Route path="name" element={<RenameStudy />} />
         <Route path="*" element={<Navigate to="../launch" replace />} />
       </Routes>

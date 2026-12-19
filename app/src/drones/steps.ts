@@ -15,4 +15,5 @@ export const STEPS = [
   { path: "evidence", label: "Evidence" },
   { path: "objectives", label: "Objectives" },
   { path: "search", label: "Search" },
+  { path: "proposals", label: "Proposals" },
 ];
