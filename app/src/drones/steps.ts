@@ -1,2 +1,5 @@
 /** The study's steps in design order, as paths under the study. */
-export const STEPS = [{ path: "launch", label: "Launch" }];
+export const STEPS = [
+  { path: "launch", label: "Launch" },
+  { path: "layout", label: "Layout" },
+];
