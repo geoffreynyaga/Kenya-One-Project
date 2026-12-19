@@ -25,6 +25,7 @@ export function usePlanDimensions(geometry: Geometry) {
   const drag = useRef<{ start: number; factor: number } | null>(null);
   const fin = geometry.surfaces.find((part) => part.id === FIN.id);
   const tail = geometry.surfaces.find((part) => part.id === TAILPLANE.id);
+  const gapMode = edit?.field === TAILPLANE.position && !!edit.gap;
   const linked = edit?.field === TAILPLANE.position && tail && fin;
   const reading = edit && readText(edit.text, edit.field.schema);
   const root = geometry.wing?.stations[0].chord ?? 0;
@@ -124,16 +125,24 @@ export function usePlanDimensions(geometry: Geometry) {
     from: number,
     to: number,
     at: number,
+    anchor: number,
+    scale: number,
     horizontal = false
   ) {
     const disabled = locked(field);
-    const label = field === TAILPLANE.position ? "Wing to tail" : field.label;
+    const gap = gapMode && field === TAILPLANE.position;
+    const tailLabel = gap ? "Clear gap" : "Wing to tail";
+    const label = field === TAILPLANE.position ? tailLabel : field.label;
     const cursor = horizontal ? "ew-resize" : "ns-resize";
     const active = edit?.field === field;
     const begin = () => {
-      if (!disabled) setEdit({ field, text: String(value) });
+      if (!disabled) setEdit({ field, gap, text: toText(value, 8) });
     };
-    const distance = to - from;
+    // In the local drawing frame, x follows the dimension and y runs
+    // from the dimension line back to the measured part.
+    const reach = anchor - at;
+    const highlighted =
+      "group-hover:opacity-100 group-focus-visible:opacity-100";
     const middle = Math.max(
       95,
       Math.min(horizontal ? 805 : 405, (from + to) / 2)
@@ -148,9 +157,10 @@ export function usePlanDimensions(geometry: Geometry) {
           horizontal ? `translate(0 ${at})` : `translate(${at} 0) rotate(-90)`
         }
         className={
-          disabled
+          "group " +
+          (disabled
             ? "text-ink-muted"
-            : "touch-none select-none text-accent-dark hover:text-ink"
+            : "touch-none select-none text-accent-dark hover:text-ink")
         }
         style={{ cursor: disabled ? "not-allowed" : cursor }}
         onKeyDown={(event) => {
@@ -169,9 +179,7 @@ export function usePlanDimensions(geometry: Geometry) {
           event.currentTarget.setPointerCapture(event.pointerId);
           drag.current = {
             start: horizontal ? event.clientX : event.clientY,
-            factor:
-              ((distance ? value / distance : 0) * (horizontal ? 2 : 1)) /
-              matrix.a,
+            factor: (horizontal ? 2 : 1) / (scale * matrix.a),
           };
           begin();
         }}
@@ -186,6 +194,7 @@ export function usePlanDimensions(geometry: Geometry) {
           if (Math.abs(delta) >= 2)
             setEdit({
               field,
+              gap,
               text: toText(value + delta * drag.current.factor, 3),
             });
         }}
@@ -198,6 +207,29 @@ export function usePlanDimensions(geometry: Geometry) {
         }}
       >
         <g transform={horizontal ? undefined : "scale(-1 1)"}>
+          <g pointerEvents="none" stroke="currentColor" fill="none">
+            <path
+              d={`M${from} 0V${reach}M${to} 0V${reach}`}
+              strokeDasharray="4 4"
+              opacity={active ? 0.95 : 0.38}
+              className={highlighted}
+            />
+            <g opacity={active ? 1 : 0} className={highlighted}>
+              <path
+                d={`M${from} ${reach}H${to}`}
+                strokeWidth="3"
+                strokeDasharray={horizontal ? "6 4" : undefined}
+              />
+              <circle
+                cx={from}
+                cy={reach}
+                r="4"
+                fill="#fbfaf6"
+                strokeWidth="2"
+              />
+              <circle cx={to} cy={reach} r="4" fill="#fbfaf6" strokeWidth="2" />
+            </g>
+          </g>
           <path
             d={`M${from} 0H${to}M${from} -7v14M${to} -7v14`}
             stroke="currentColor"
@@ -216,11 +248,13 @@ export function usePlanDimensions(geometry: Geometry) {
           paintOrder="stroke"
         >
           {label}{" "}
-          {active && position !== null ? toText(position) : toText(value)} m
-          {disabled ? " · Locked" : ""}
+          {active && reading?.status === "ok"
+            ? toText(reading.value)
+            : toText(value)}{" "}
+          m{disabled ? " · Locked" : ""}
         </text>
       </g>
     );
   }
-  return { dimension, editor };
+  return { dimension, editor, gapMode };
 }

@@ -233,3 +233,37 @@ test("a clear gap starts at the wing root trailing edge", async () => {
   expect(screen.getByLabelText("Tailplane position [m]")).toHaveValue("0.75");
   expect(screen.getByLabelText("Fin position [m]")).toHaveValue("0.85");
 });
+
+test("plan guides distinguish the gap from the root position and show hidden overlap", async () => {
+  const user = userEvent.setup();
+  renderDrones(
+    "/design",
+    testStudy({
+      ...RECTANGLE,
+      layout: "conventional",
+      tailplanePosition: "0.15",
+      finPosition: "0.2",
+    })
+  );
+  await user.click(await screen.findByRole("button", { name: "Plan" }));
+  expect(screen.getByText(/tailplane overlaps the wing/)).toBeVisible();
+  const dimension = screen.getByRole("button", {
+    name: "Tailplane position dimension",
+  });
+  const endpoints = () =>
+    Array.from(dimension.querySelectorAll("circle"), (node) =>
+      Number(node.getAttribute("cx"))
+    );
+  const [leading, tail] = endpoints();
+  expect(leading).toBeLessThan(tail);
+  await user.click(dimension);
+  await user.selectOptions(screen.getByLabelText("Measure from"), "gap");
+  const [trailing, sameTail] = endpoints();
+  expect(trailing).toBeGreaterThan(tail);
+  expect(sameTail).toBe(tail);
+  expect(dimension).toHaveTextContent("Clear gap -0.1 m");
+  const input = screen.getByLabelText("Clear gap");
+  await user.clear(input);
+  await user.type(input, "0.3{Enter}");
+  expect(screen.queryByText(/tailplane overlaps the wing/)).toBeNull();
+});

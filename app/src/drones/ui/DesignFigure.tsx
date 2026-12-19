@@ -71,7 +71,7 @@ export function DesignFigure({
   parent?: Geometry;
 }) {
   const { wing } = geometry;
-  const { dimension, editor } = usePlanDimensions(geometry);
+  const { dimension, editor, gapMode } = usePlanDimensions(geometry);
   if (!wing) return null;
   const sizes = [geometry, ...(parent?.wing ? [parent] : [])].map((shape) =>
     extent(shape, view)
@@ -154,6 +154,15 @@ export function DesignFigure({
   const plane = geometry.surfaces.find((part) => !part.vertical);
   const position = plane?.id === FOREPLANE.id ? FOREPLANE : TAILPLANE;
   const { body } = geometry;
+  const root = wing.stations[0];
+  const edge = across(half);
+  const reference = gapMode ? root.chord : 0;
+  const tailRoot = plane?.stations[0];
+  const overlap =
+    tailRoot &&
+    position === TAILPLANE &&
+    tailRoot.x < root.chord &&
+    tailRoot.x + tailRoot.chord > 0;
   return (
     <>
       <svg
@@ -174,20 +183,42 @@ export function DesignFigure({
         {drawing(geometry, false)}
         {view === "plan" ? (
           <>
-            {dimension(SPAN, tip.y * 2, left, right, 30, true)}
+            {overlap && (
+              <path
+                d={planOf(plane)}
+                fill="none"
+                stroke="#777e86"
+                strokeDasharray="5 4"
+                pointerEvents="none"
+              />
+            )}
+            {dimension(
+              SPAN,
+              tip.y * 2,
+              left,
+              right,
+              30,
+              down(tip.x),
+              scale,
+              true
+            )}
             {dimension(
               ROOT_CHORD,
               wing.stations[0].chord,
               down(0),
               down(wing.stations[0].chord),
-              left - 12
+              WIDTH - edge - 24,
+              centre,
+              scale
             )}
             {dimension(
               TIP_CHORD,
               tip.chord,
               down(tip.x),
               down(tip.x + tip.chord),
-              right + 84
+              edge + 34,
+              right,
+              scale
             )}
             {body &&
               dimension(
@@ -195,15 +226,19 @@ export function DesignFigure({
                 body.length,
                 down(body.noseX),
                 down(body.noseX + body.length),
-                left - 68
+                WIDTH - edge - 78,
+                centre,
+                scale
               )}
             {plane &&
               dimension(
                 position.position,
-                plane.stations[0].x * position.side,
-                down(0),
+                (plane.stations[0].x - reference) * position.side,
+                down(reference),
                 down(plane.stations[0].x),
-                right + 24
+                edge + 94,
+                centre,
+                scale * position.side
               )}
           </>
         ) : (
@@ -222,6 +257,12 @@ export function DesignFigure({
         )}
       </svg>
       {view === "plan" && editor}
+      {view === "plan" && overlap && (
+        <p className="mt-2 text-center text-body text-accent-dark">
+          The tailplane overlaps the wing at the centreline. Set a positive
+          clear gap to move it behind the wing.
+        </p>
+      )}
     </>
   );
 }
