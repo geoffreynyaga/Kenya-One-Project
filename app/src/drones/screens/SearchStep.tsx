@@ -25,7 +25,8 @@ import { CompareTable, scoreLabel } from "../ui/CompareTable";
 import { ChoiceRows } from "../ui/ChoiceRows";
 import { Button, ButtonLink, Notice } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
-import { SheetFrame, Unavailable } from "../ui/SheetFrame";
+import { StepFrame } from "../ui/StepFrame";
+import { Unavailable } from "../ui/Unavailable";
 
 /** One find beside the design the search started from, and what to do with it. */
 function CandidateDetail({
@@ -75,7 +76,7 @@ function CandidateDetail({
         </Button>
       </div>
       {full ? (
-        <p className="mb-4 mt-0 text-body text-ink-muted">
+        <p className="mb-4 mt-0 text-copy text-ink-muted">
           All {PIN_LIMIT} pins are in use. Unpin a revision to keep another.
         </p>
       ) : null}
@@ -107,7 +108,7 @@ function MethodComparison({ runs }: { runs: SearchRun[] }) {
   const { draft } = runs[0].spec;
   return (
     <section aria-labelledby="methods">
-      <h3 id="methods" className="m-0 mb-2 text-value text-ink">
+      <h3 id="methods" className="m-0 mb-2 text-copy text-ink">
         Best of each method
       </h3>
       <CompareTable
@@ -180,7 +181,7 @@ export function SearchStep() {
 
   const best = state?.best[0];
   return (
-    <SheetFrame
+    <StepFrame
       step="search"
       title="Search"
       summary={[
@@ -197,14 +198,14 @@ export function SearchStep() {
           <EntryRow field={REACH} />
           <EntryRow field={SEED} />
           {variables.length ? (
-            <dl className="m-0 mt-2 border-t border-rule-mid px-[18px] py-3 text-value">
+            <dl className="m-0 mt-2 border-t border-rule-hair px-[18px] py-3 text-copy">
               {variables.map(({ id, label, unit, low, high }) => (
                 <div
                   key={id}
                   className="flex justify-between gap-3 py-1.5 text-ink-body"
                 >
                   <dt>{label}</dt>
-                  <dd className="m-0 whitespace-nowrap font-mono text-ink">
+                  <dd className="m-0 whitespace-nowrap text-ink">
                     {toText(low, 2)} to {toText(high, 2)} {unit}
                   </dd>
                 </div>
@@ -255,10 +256,10 @@ export function SearchStep() {
                 aria-valuenow={state.tried}
                 aria-valuemin={0}
                 aria-valuemax={run?.spec.budget}
-                className="h-1 min-w-[160px] flex-1 bg-rule"
+                className="h-1 min-w-[160px] flex-1 rounded-full bg-rule"
               >
                 <div
-                  className="h-full bg-accent"
+                  className="h-full rounded-full bg-ink"
                   style={{
                     width: `${(100 * state.tried) / (run?.spec.budget ?? 1)}%`,
                   }}
@@ -302,17 +303,17 @@ export function SearchStep() {
           ) : null}
           {refusals.length ? (
             <section aria-labelledby="left-out" className="max-w-[640px]">
-              <h3 id="left-out" className="m-0 mb-2 text-value text-ink">
+              <h3 id="left-out" className="m-0 mb-2 text-copy text-ink">
                 Why designs were left out
               </h3>
-              <dl className="m-0 text-value">
+              <dl className="m-0 text-copy">
                 {refusals.map(([reason, count]) => (
                   <div
                     key={reason}
                     className="flex justify-between gap-6 border-b border-rule-soft py-2"
                   >
                     <dt className="text-ink-body">{reason}</dt>
-                    <dd className="m-0 font-mono text-ink">{count}</dd>
+                    <dd className="m-0 text-ink">{count}</dd>
                   </div>
                 ))}
               </dl>
@@ -320,6 +321,6 @@ export function SearchStep() {
           ) : null}
         </div>
       )}
-    </SheetFrame>
+    </StepFrame>
   );
 }

@@ -9,78 +9,91 @@ import { ChoiceCards } from "../ui/ChoiceCards";
 import { ComponentTree } from "../ui/ComponentTree";
 import { ButtonLink, Notice } from "../ui/controls";
 import { LayoutDrawing } from "../ui/LayoutDrawing";
-import { StepFrame } from "../ui/StepFrame";
+import { PanelSection, StepFrame } from "../ui/StepFrame";
 
 export function LayoutStep() {
   const { study } = useStudy();
   const { draft } = study;
   const { first, internal, limited } = referenceOptions(draft);
   const chosen = readChoice(draft, LAYOUT);
-  const isVtol = readChoice(study.draft, LAUNCH) === "vtol";
+  const isVtol = readChoice(draft, LAUNCH) === "vtol";
+
+  const conflicts = configurationConflicts(draft);
 
   return (
-    <StepFrame step="layout" title="Aircraft layout">
-      {configurationConflicts(study.draft).map(({ message, step }) => (
-        <Notice
-          key={message}
-          actions={
-            <ButtonLink to={`/drones/${study.id}/${step}`}>
-              Change landing
-            </ButtonLink>
-          }
-        >
-          {message}
-        </Notice>
-      ))}
-      <div className="grid gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1fr)_220px]">
-        <div className="flex min-w-0 flex-col gap-7">
-          {!chosen ? (
-            <p className="m-0 text-value text-ink-label">
-              {first ? (
-                <>
-                  Choose Conventional to start with {first.name} (
-                  {first.span.toFixed(2)} m span).
-                  {limited && " Its span is within your limit."}
-                  {internal && " Check the payload clearance in the 3D view."}
-                </>
-              ) : (
-                "No reference meets the entered dimensions. Start with a mission estimate and adjust the geometry."
-              )}
-              {isVtol ? " Vertical lift still requires separate sizing." : ""}
-            </p>
+    <StepFrame
+      step="layout"
+      title="Aircraft layout"
+      alerts={
+        conflicts.length
+          ? conflicts.map(({ message, step }) => (
+              <Notice
+                key={message}
+                actions={
+                  <ButtonLink to={`/drones/${study.id}/${step}`}>
+                    Change landing
+                  </ButtonLink>
+                }
+              >
+                {message}
+              </Notice>
+            ))
+          : null
+      }
+      rail={chosen === "conventional" ? <ReferencePicker /> : null}
+      after={
+        <>
+          <PanelSection title="Parts">
+            <ComponentTree />
+          </PanelSection>
+          {chosen ? (
+            <PanelSection>
+              <div className="flex flex-col gap-2">
+                <ButtonLink to={`/drones/${study.id}/design`}>
+                  Edit dimensions →
+                </ButtonLink>
+                <ButtonLink to={`/drones/${study.id}/equipment`}>
+                  Place equipment →
+                </ButtonLink>
+              </div>
+            </PanelSection>
           ) : null}
-          <ChoiceCards
-            field={LAYOUT}
-            defaultsFor={(layout): Record<string, string> =>
-              layout === "conventional" &&
-              draft.choices.referenceAirframe === undefined &&
-              !isLocked(draft, "referenceAirframe")
-                ? { referenceAirframe: first?.id ?? "mission" }
-                : {}
-            }
-            drawing={(layout) => <LayoutDrawing layout={layout} />}
-            className="grid grid-cols-2 gap-[14px] xl:grid-cols-4"
-          />
-          <ReferencePicker />
-          {isVtol ? (
-            <ChoiceCards
-              field={LIFT}
-              className="grid gap-[14px] sm:grid-cols-3"
-            />
-          ) : null}
-          {chosen && (
-            <div className="flex flex-wrap gap-3">
-              <ButtonLink to={`/drones/${study.id}/design`}>
-                Edit dimensions →
-              </ButtonLink>
-              <ButtonLink to={`/drones/${study.id}/design?view=xray`}>
-                Equipment and CAD →
-              </ButtonLink>
-            </div>
+        </>
+      }
+    >
+      <ChoiceCards
+        field={LAYOUT}
+        defaultsFor={(layout): Record<string, string> =>
+          layout === "conventional" &&
+          draft.choices.referenceAirframe === undefined &&
+          !isLocked(draft, "referenceAirframe")
+            ? { referenceAirframe: first?.id ?? "mission" }
+            : {}
+        }
+        drawing={(layout) => <LayoutDrawing layout={layout} />}
+        className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3"
+      />
+      {isVtol ? (
+        <ChoiceCards
+          field={LIFT}
+          className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3"
+        />
+      ) : null}
+      {!chosen ? (
+        <p className="m-0 max-w-[80ch] text-ink-muted">
+          {first ? (
+            <>
+              Choose Conventional to start with {first.name} (
+              {first.span.toFixed(2)} m span).
+              {limited && " Its span is within your limit."}
+              {internal && " Check the payload clearance on Equipment."}
+            </>
+          ) : (
+            "No reference meets the entered dimensions. Start with a mission estimate and adjust the geometry."
           )}
-        </div>
-        <ComponentTree />
-      </div>
+          {isVtol ? " Vertical lift still requires separate sizing." : ""}
+        </p>
+      ) : null}
     </StepFrame>
   );
 }

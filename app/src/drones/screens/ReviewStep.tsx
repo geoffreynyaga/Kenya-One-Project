@@ -50,22 +50,35 @@ export function ReviewStep() {
   })).filter((group) => group.rows.length > 0);
 
   return (
-    <StepFrame step="review" title="Mission review">
-      {conflicts.map(({ message, step }) => (
-        <Notice
-          key={message}
-          actions={
-            <ButtonLink to={`/drones/${study.id}/${step}`}>Change</ButtonLink>
-          }
-        >
-          {message}
-        </Notice>
-      ))}
-      <div className="max-w-[760px]">
-        <ConfirmStarts />
-      </div>
-      <table className="w-full max-w-[760px] border-collapse border border-rule bg-field">
-        <caption className="mb-[14px] text-left text-sheet text-ink">
+    <StepFrame
+      step="review"
+      title="Mission review"
+      alerts={
+        open || conflicts.length ? (
+          <>
+            {conflicts.map(({ message, step }) => (
+              <Notice
+                key={message}
+                actions={
+                  <ButtonLink to={`/drones/${study.id}/${step}`}>
+                    Change
+                  </ButtonLink>
+                }
+              >
+                {message}
+              </Notice>
+            ))}
+            <ConfirmStarts />
+          </>
+        ) : null
+      }
+      summary={[
+        { label: "Requirements", value: `${rows.length}` },
+        { label: "Still open", value: `${open}` },
+      ]}
+    >
+      <table className="mx-auto w-full max-w-[720px] border-collapse">
+        <caption className="mb-3 text-left text-lead font-semibold text-ink">
           {open
             ? `${open} of ${rows.length} requirements still open`
             : "All requirements entered"}
@@ -73,33 +86,33 @@ export function ReviewStep() {
         <tbody>
           {byStep.map((group) => (
             <Fragment key={group.path}>
-              <tr className="bg-panel">
+              <tr>
                 <th
                   scope="rowgroup"
                   colSpan={2}
-                  className="border-y border-rule-mid px-[14px] py-2 text-left font-mono text-label font-medium uppercase tracking-tab"
+                  className="border-b border-rule pb-1.5 pt-4 text-left font-semibold"
                 >
                   <Link
                     to={`/drones/${study.id}/${group.path}`}
-                    className="text-ink-label no-underline hover:text-accent"
+                    className="text-ink no-underline hover:underline"
                   >
                     {group.label} →
                   </Link>
                 </th>
               </tr>
               {group.rows.map((row) => (
-                <tr key={row.id} className="border-b border-rule-soft">
+                <tr key={row.id} className="border-b border-rule-hair">
                   {row.getVisibleCells().map((cell, index) => (
                     <td
                       key={cell.id}
-                      className={`px-[14px] py-2 text-value ${
-                        index ? "text-right font-mono text-ink" : "text-ink-body"
+                      className={`py-2 ${
+                        index ? "text-right font-medium text-ink" : "text-ink-body"
                       }`}
                     >
                       {index &&
                       row.original.value &&
                       problemWith(study.draft, row.original.field) ? (
-                        <span className="mr-3 text-micro text-accent-dark">
+                        <span className="mr-3 text-small text-accent-dark">
                           PROVISIONAL
                         </span>
                       ) : null}

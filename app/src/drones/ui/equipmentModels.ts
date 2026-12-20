@@ -240,6 +240,8 @@ function propeller(diameter: number, pitch: number) {
   return group;
 }
 
+export const PROPELLER_NAME = "propeller";
+
 /**
  * A part at true scale about its centre. An unsettled size gets a dashed box.
  * Parts that are only a mass point are drawn `pointSize` metres across.
@@ -259,6 +261,7 @@ export function measuredModel(part: Part, pointSize: number) {
       diameterMm / 1000,
       (part.propPitchMm ?? diameterMm / 2) / 1000
     );
+    blades.name = PROPELLER_NAME;
     blades.position.x = -size[0] / 2;
     asset.add(blades);
   }
@@ -276,7 +279,7 @@ export function measuredModel(part: Part, pointSize: number) {
     box.computeLineDistances();
     asset.add(box);
   }
-  // Drawn after the shell, which would otherwise tint every colour blue.
+  // Drawn after the shell, which would otherwise tint every colour.
   asset.traverse((item) => {
     item.renderOrder = 2;
     if (item instanceof T.Mesh || item instanceof T.Line)

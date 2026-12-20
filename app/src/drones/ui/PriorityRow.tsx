@@ -7,6 +7,7 @@ import {
   type Objective,
 } from "../model/objectives";
 import { useStudy } from "../state/StudyProvider";
+import { Slider } from "./Slider";
 
 /** How much one objective counts. At zero it plays no part. */
 export function PriorityRow({ objective }: { objective: Objective }) {
@@ -14,8 +15,8 @@ export function PriorityRow({ objective }: { objective: Objective }) {
   const id = weightId(objective);
   const weight = weightOf(study.draft, objective);
   return (
-    <div className="px-[18px] py-[9px]">
-      <div className="flex items-center justify-between gap-3 text-value text-ink-body">
+    <div className="px-[18px] py-1.5">
+      <div className="flex items-center justify-between gap-3 text-copy text-ink-body">
         <span className="flex items-center gap-2">
           <label htmlFor={id}>{objective.label}</label>
           <Hint
@@ -24,14 +25,13 @@ export function PriorityRow({ objective }: { objective: Objective }) {
           />
         </span>
         <span
-          className={`font-mono ${weight ? "text-value-lg text-ink" : "text-note text-ink-faint"}`}
+          className={`${weight ? "text-copy text-ink" : "text-small text-ink-muted"}`}
         >
           {weight || "Not used"}
         </span>
       </div>
-      <input
+      <Slider
         id={id}
-        type="range"
         min={0}
         max={WEIGHT_MAX}
         step={5}
@@ -43,7 +43,6 @@ export function PriorityRow({ objective }: { objective: Objective }) {
             draft: writeChoices(current.draft, { [id]: value }),
           }));
         }}
-        className="mt-2 block w-full accent-[#e8452b]"
       />
     </div>
   );

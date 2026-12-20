@@ -22,33 +22,35 @@ export function AirframeDimensions({ hasBody }: { hasBody: boolean }) {
   };
   const depth = ratio === null ? null : ratio / 100;
   return (
-    <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2 text-body text-ink-label">
+    <dl className="m-0 flex flex-col gap-1.5 [&_dd]:m-0 [&_dd]:font-medium [&_dd]:text-ink">
       {hasBody && (
-        <span>
-          Fuselage L × W × H{" "}
-          <span className="font-mono text-ink">
+        <div>
+          <dt>Fuselage length × width × height</dt>
+          <dd>
             {[BODY.length, BODY.width, BODY.height]
               .map((field) => mm(field))
               .join(" × ")}{" "}
             mm
-          </span>
-        </span>
+          </dd>
+        </div>
       )}
-      <span className="flex items-center gap-2">
-        Wing thickness
-        <span className="font-mono text-ink">
+      <div>
+        <dt className="flex items-center gap-2">
+          Wing thickness
+          <Hint
+            inputId="wing-depth"
+            spec={{
+              label: "Wing thickness",
+              body: "Maximum outside depth at each chord. Section thickness applies to all lifting surfaces. Skin and spars reduce the space inside.",
+              formula: "Chord [m] × section thickness [%] × 10 = depth [mm]",
+              cite: "NACA Report 460, thickness-to-chord ratio",
+            }}
+          />
+        </dt>
+        <dd>
           Root {mm(ROOT_CHORD, depth)} mm · Tip {mm(TIP_CHORD, depth)} mm
-        </span>
-        <Hint
-          inputId="wing-depth"
-          spec={{
-            label: "Wing thickness",
-            body: "Maximum outside depth at each chord. Section thickness applies to all lifting surfaces. Skin and spars reduce the space inside.",
-            formula: "Chord [m] × section thickness [%] × 10 = depth [mm]",
-            cite: "NACA Report 460, thickness-to-chord ratio",
-          }}
-        />
-      </span>
-    </div>
+        </dd>
+      </div>
+    </dl>
   );
 }

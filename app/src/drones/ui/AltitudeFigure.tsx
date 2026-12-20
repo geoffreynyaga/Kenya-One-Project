@@ -9,6 +9,7 @@ import {
 import type { PhaseId } from "../model/missionFields";
 import { AltitudeLandscape } from "./AltitudeLandscape";
 import { DragPart, Grip, useHeldScale } from "./DragPart";
+import { ViewBar, ViewChoice } from "./ViewBar";
 
 const SEA = 418;
 const TOP = 36;
@@ -128,29 +129,20 @@ export function AltitudeFigure({
   const limit = ceilingM !== null && ceilingM > 0 ? y(ceilingM) : null;
   const asl = valid && elevationM !== null ? format(elevationM + height) : null;
   return (
-    <div className="mx-auto w-full max-w-[1080px]">
-      <div
-        role="group"
-        aria-label="Flight phase"
-        className="mb-3 flex flex-wrap gap-2"
-      >
-        {profile.phases.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => select(p.id)}
-            aria-pressed={p.id === phase.id}
-            className="border border-rule px-3 py-2 text-body text-ink hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-panel"
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
+    <div className="absolute inset-0 overflow-hidden">
+      <ViewBar>
+        <ViewChoice
+          label="Flight phase"
+          options={profile.phases}
+          value={phase.id}
+          onChange={select}
+        />
+      </ViewBar>
       <svg
         viewBox="0 0 920 500"
         role="group"
         aria-label="Flight altitude above sea level and launch ground"
-        className="block w-full select-none overflow-hidden rounded-lg"
+        className="absolute left-3 top-1/2 w-[calc(100%-24px)] -translate-y-1/2 select-none overflow-visible lg:left-[244px] lg:w-[calc(100%-584px)]"
         fontSize="17"
         fill="#16374a"
       >
@@ -296,7 +288,7 @@ export function AltitudeFigure({
           )}
         </DragPart>
       </svg>
-      <div className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1 text-body sm:hidden">
+      <div className="studio-panel absolute inset-x-3 bottom-2 flex flex-wrap justify-center gap-x-5 gap-y-1 px-3 py-1.5 sm:hidden">
         <span>Launch {elevationM === null ? "—" : format(elevationM)}</span>
         <span>ASL {asl ?? "—"}</span>
         <span>AGL {valid ? format(height) : "—"}</span>

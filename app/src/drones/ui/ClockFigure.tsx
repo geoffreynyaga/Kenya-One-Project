@@ -50,21 +50,21 @@ export function ClockFigure({
       viewBox="140 20 360 345"
       role="group"
       aria-label={`${durationLabel(minutes)}, ${caption}`}
-      className="mx-auto block max-h-[60vh] w-full max-w-[640px] font-mono"
+      className="mx-auto block max-h-[60vh] w-full max-w-[640px]"
       fill="none"
     >
       <circle
         cx={CENTRE.x}
         cy={CENTRE.y}
         r={RADIUS}
-        stroke="#c9ccd0"
+        stroke="#dcdad4"
         strokeWidth="10"
       />
       <circle
         cx={CENTRE.x}
         cy={CENTRE.y}
         r={RADIUS}
-        stroke="#e8452b"
+        stroke="#14171a"
         strokeWidth="10"
         pathLength="1"
         strokeDasharray={`${share} 1`}

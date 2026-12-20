@@ -6,7 +6,7 @@ import { useStudy } from "../state/StudyProvider";
 import { CalculationGate } from "../ui/CalculationGate";
 import { FieldGroups } from "../ui/FieldGroups";
 import { MassFigure } from "../ui/MassFigure";
-import { SheetFrame } from "../ui/SheetFrame";
+import { StepFrame } from "../ui/StepFrame";
 
 export function SizingStep() {
   const { draft } = useStudy().study;
@@ -15,7 +15,7 @@ export function SizingStep() {
   const ok = result.status === "ok" ? result : null;
 
   return (
-    <SheetFrame
+    <StepFrame
       step="sizing"
       title="Sizing"
       summary={[
@@ -42,7 +42,7 @@ export function SizingStep() {
       {result.status === "ok" ? (
         <>
           <MassFigure items={result.items} />
-          <p className="mb-0 mt-6 max-w-[68ch] text-value leading-[1.6] text-ink-muted">
+          <p className="mb-0 mt-6 max-w-[68ch] text-copy leading-[1.6] text-ink-muted">
             {installed ? (
               <>
                 Using {installed.kit.name}. The selected pack and drives have
@@ -61,6 +61,6 @@ export function SizingStep() {
       ) : (
         <CalculationGate result={result} />
       )}
-    </SheetFrame>
+    </StepFrame>
   );
 }

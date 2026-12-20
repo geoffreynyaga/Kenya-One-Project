@@ -49,6 +49,13 @@ const colors = {
     turnAndClimb: "#1c4fa1",
   },
 
+  // The drone workspace floats its panels over a drawing that fills the window.
+  studio: {
+    canvas: "#f1f0ec",
+    panel: "#fdfcfa",
+    fill: "#eceae5",
+  },
+
   // Hairlines.
   rule: {
     DEFAULT: "rgba(20,23,26,0.22)",
@@ -65,6 +72,8 @@ const colors = {
 const fontFamily = {
   sans: ["IBM Plex Sans", "system-ui", "sans-serif"],
   mono: ["IBM Plex Mono", "ui-monospace", "monospace"],
+  // Words and figures in the drone workspace.
+  studio: ["Figtree", "system-ui", "sans-serif"],
 };
 
 const fontSize = {
@@ -80,6 +89,10 @@ const fontSize = {
   // The figure a sheet leads with, in the summary band across its head.
   readout: ["18px", "1"],
   sheet: ["20px", "1.1"],
+  // The only three sizes in the drone workspace.
+  small: ["12px", "1.4"],
+  copy: ["13px", "1.45"],
+  lead: ["18px", "1.3"],
 };
 
 const letterSpacing = {
@@ -104,6 +117,8 @@ const boxShadow = {
   edited: `inset 0 -2px 0 ${colors.accent.DEFAULT}`,
   // Marks the governing row / the value carried forward.
   carried: `inset 2px 0 0 ${colors.accent.DEFAULT}`,
+  // Lifts a floating panel off the drawing behind it.
+  panel: "0 1px 2px rgba(20,23,26,0.08)",
 };
 
 export default {

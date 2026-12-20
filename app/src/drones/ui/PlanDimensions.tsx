@@ -9,6 +9,7 @@ import {
   type NumberField,
 } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
+import { SELECT } from "./controls";
 
 interface Edit {
   field: NumberField;
@@ -37,7 +38,7 @@ export function usePlanDimensions(geometry: Geometry) {
 
   const editor = edit ? (
     <form
-      className="mt-3 flex flex-wrap items-center justify-center gap-3 text-body"
+      className="mt-3 flex flex-wrap items-center justify-center gap-3 text-copy"
       onSubmit={(event) => {
         event.preventDefault();
         if (position === null || locked(edit.field)) return;
@@ -59,7 +60,7 @@ export function usePlanDimensions(geometry: Geometry) {
       {edit.field === TAILPLANE.position && (
         <select
           aria-label="Measure from"
-          className="bg-field p-1"
+          className={SELECT}
           value={edit.gap ? "gap" : "position"}
           onChange={(event) => {
             const gap = event.target.value === "gap";
@@ -87,13 +88,13 @@ export function usePlanDimensions(geometry: Geometry) {
           }}
           aria-label={edit.gap ? "Clear gap" : "Edit " + edit.field.label}
           inputMode="decimal"
-          className="w-24 border-b border-dashed border-ink bg-field p-1 font-mono"
+          className="w-24 border-b border-dashed border-ink bg-transparent p-1 font-medium text-ink outline-none"
           value={edit.text}
           onChange={(event) => setEdit({ ...edit, text: event.target.value })}
         />
       </label>
       <button
-        className="bg-ink px-3 py-1 text-panel disabled:opacity-50"
+        className="rounded-md bg-ink px-3 py-1.5 font-medium text-white disabled:opacity-50"
         disabled={reading?.status !== "ok" || locked(edit.field)}
       >
         Apply
@@ -114,7 +115,7 @@ export function usePlanDimensions(geometry: Geometry) {
       ) : null}
     </form>
   ) : (
-    <p className="m-0 mt-3 text-center text-body text-ink-muted">
+    <p className="m-0 mt-3 text-center text-copy text-ink-muted">
       Click a dimension to type a value or drag its line.
     </p>
   );
@@ -160,7 +161,7 @@ export function usePlanDimensions(geometry: Geometry) {
           "group " +
           (disabled
             ? "text-ink-muted"
-            : "touch-none select-none text-accent-dark hover:text-ink")
+            : "touch-none select-none text-ink-muted hover:text-ink")
         }
         style={{ cursor: disabled ? "not-allowed" : cursor }}
         onKeyDown={(event) => {
@@ -243,7 +244,7 @@ export function usePlanDimensions(geometry: Geometry) {
           fontSize="16"
           textAnchor="middle"
           fill="currentColor"
-          stroke="#fbfaf6"
+          stroke="#f1f0ec"
           strokeWidth="5"
           paintOrder="stroke"
         >

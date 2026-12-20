@@ -17,7 +17,7 @@ test("a blank name is refused and a named study opens", async () => {
   await user.type(screen.getByLabelText("Name this drone study"), "Clinic run");
   await user.click(screen.getByRole("button", { name: /Create study/ }));
   expect(await screen.findByText("Clinic run")).toBeVisible();
-  expect(screen.getByRole("link", { name: /01 Mission/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /^Mission/ })).toHaveAttribute(
     "aria-current",
     "page"
   );

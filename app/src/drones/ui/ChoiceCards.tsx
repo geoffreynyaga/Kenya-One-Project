@@ -24,14 +24,14 @@ export function ChoiceCards({
 
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">
-      <legend className="mb-[14px] flex items-center gap-3 p-0 text-sheet font-normal text-ink">
+      <legend className="mb-[14px] flex items-center gap-3 p-0 text-lead font-normal text-ink">
         {field.label}
         <Hint
           inputId={field.id}
           spec={{ label: field.label, body: field.hint }}
         />
         {selected ? null : (
-          <span className="font-mono text-meta text-accent-dark">
+          <span className="text-small text-accent-dark">
             Choose one
           </span>
         )}
@@ -40,7 +40,7 @@ export function ChoiceCards({
         {field.options.map((option) => (
           <label
             key={option.value}
-            className="relative flex cursor-pointer flex-col border border-rule bg-field px-[14px] pb-[13px] pt-3 transition-[border-color,box-shadow] hover:border-ink has-[:checked]:border-ink has-[:checked]:shadow-[inset_3px_0_0_#e8452b,0_0_0_1px_#14171a] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+            className="relative studio-panel flex cursor-pointer flex-col px-3.5 pb-3 pt-3 hover:bg-white has-[:checked]:bg-white has-[:checked]:ring-2 has-[:checked]:ring-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
           >
             <input
               type="radio"
@@ -59,8 +59,8 @@ export function ChoiceCards({
               }
             />
             {drawing?.(option.value)}
-            <span className="text-[14px] text-ink">{option.label}</span>
-            <span className="mt-1 text-body text-ink-muted">
+            <span className="text-copy font-medium text-ink">{option.label}</span>
+            <span className="mt-0.5 text-small text-ink-muted">
               {option.note}
             </span>
           </label>

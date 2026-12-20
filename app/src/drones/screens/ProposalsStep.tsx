@@ -18,7 +18,7 @@ import { CompareTable } from "../ui/CompareTable";
 import { Button, Notice } from "../ui/controls";
 import { DataTable } from "../ui/DataTable";
 import { downloadJson } from "../ui/download";
-import { StepFrame } from "../ui/StepFrame";
+import { PanelSection, StepFrame } from "../ui/StepFrame";
 
 const column = createColumnHelper<Change>();
 const COLUMNS = [
@@ -50,7 +50,7 @@ function ProposalReview({
       : null;
   return (
     <section aria-label="Proposed changes" className="flex flex-col gap-5">
-      <p className="m-0 max-w-[70ch] whitespace-pre-wrap text-value text-ink">
+      <p className="m-0 max-w-[70ch] whitespace-pre-wrap text-copy text-ink">
         {review.reason}
       </p>
       <DataTable table={table} />
@@ -93,35 +93,44 @@ export function ProposalsStep() {
   });
 
   return (
-    <StepFrame step="proposals" title="Ask an assistant for changes">
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => copy.mutate()}>
-            {copy.isSuccess ? "Brief copied" : "Copy brief"}
-          </Button>
-          <Button
-            onClick={async () =>
-              downloadJson("drone-brief.json", await briefOf(draft))
-            }
-          >
-            Download brief
-          </Button>
-          <span className="text-body text-ink-muted">
-            Give the brief to an assistant and paste its reply below. Nothing is
-            sent from here.
-          </span>
-        </div>
-        {copy.isError ? (
+    <StepFrame
+      step="proposals"
+      title="Ask an assistant for changes"
+      alerts={
+        copy.isError ? (
           <Notice>The browser blocked copying. Download the brief.</Notice>
-        ) : null}
-        <label className="block text-value text-ink">
+        ) : null
+      }
+      after={
+        <PanelSection title="Brief">
+          <p className="mb-3 mt-0">
+            Give the brief to an assistant and paste its reply on the left.
+            Nothing is sent from here.
+          </p>
+          <div className="flex flex-col gap-2">
+            <Button primary onClick={() => copy.mutate()}>
+              {copy.isSuccess ? "Brief copied" : "Copy brief"}
+            </Button>
+            <Button
+              onClick={async () =>
+                downloadJson("drone-brief.json", await briefOf(draft))
+              }
+            >
+              Download brief
+            </Button>
+          </div>
+        </PanelSection>
+      }
+    >
+      <div className="flex flex-col gap-6">
+        <label className="block text-copy text-ink">
           Reply
           <textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
             rows={review?.status === "ok" ? 4 : 12}
             spellCheck={false}
-            className="mt-2 block w-full border border-rule bg-field p-3 font-mono text-body text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+            className="mt-2 block w-full studio-panel p-3.5 text-copy text-ink outline-none focus:ring-2 focus:ring-ink"
           />
         </label>
         {review?.status === "refused" ? (

@@ -406,7 +406,7 @@ export function checkAssembly(
           ". Limits " +
           ready.join(" to ") +
           " mm."
-        : "Confirm positions and enter forward and aft limits in X-ray.",
+        : "Confirm positions and enter forward and aft limits on Equipment.",
       blocksComparison: !ready && cgKeys.some((key) => !!draft.choices[key]),
     });
   }

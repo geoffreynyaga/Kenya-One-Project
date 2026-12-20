@@ -8,7 +8,7 @@ import { Notice } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
 import { EvidenceList } from "../ui/EvidenceList";
 import { MassFigure } from "../ui/MassFigure";
-import { SheetFrame } from "../ui/SheetFrame";
+import { StepFrame } from "../ui/StepFrame";
 
 export function EvidenceStep() {
   const { draft } = useStudy().study;
@@ -17,7 +17,7 @@ export function EvidenceStep() {
   const blocker = ok?.evidence.find((item) => item.blocksComparison);
 
   return (
-    <SheetFrame
+    <StepFrame
       step="evidence"
       title="Evidence"
       summary={[
@@ -45,7 +45,7 @@ export function EvidenceStep() {
           ) : null}
           <EvidenceList items={result.evidence} />
           <MassFigure items={result.items} />
-          <p className="m-0 max-w-[68ch] text-value leading-[1.6] text-ink-muted">
+          <p className="m-0 max-w-[68ch] text-copy leading-[1.6] text-ink-muted">
             {result.rounds === 0 ? (
               <>
                 Using {selectedHardware(draft)?.name}. Installed mass includes
@@ -63,6 +63,6 @@ export function EvidenceStep() {
       ) : (
         <CalculationGate result={result} />
       )}
-    </SheetFrame>
+    </StepFrame>
   );
 }

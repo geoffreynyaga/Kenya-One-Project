@@ -5,7 +5,7 @@ import {
 } from "../model/fields";
 import { confirmStarts, openStarts, type Start } from "../model/starts";
 import { useStudy } from "../state/StudyProvider";
-import { Button } from "./controls";
+import { Todo } from "./controls";
 
 /** The estimate standing in for `field`, and how to accept or restore it. */
 export function useEstimate(field: FieldSpec): {
@@ -53,10 +53,10 @@ export function EstimateNote({
   return (
     <p
       id={id}
-      className="clear-both m-0 mt-2 flex w-full items-baseline justify-between gap-3 border-l-2 border-dashed border-accent pl-2 text-body leading-[1.4] text-ink-body"
+      className="clear-both m-0 mt-2 flex w-full items-baseline justify-between gap-3 text-small text-ink-muted"
     >
       <span>
-        <span className="mr-2 font-mono text-micro text-accent-dark">
+        <span className="mr-2 text-small text-accent-dark">
           PROVISIONAL
         </span>
         {basis}
@@ -65,9 +65,9 @@ export function EstimateNote({
         type="button"
         aria-label={`Confirm ${label.toLowerCase()}`}
         onClick={onConfirm}
-        className="font-mono text-micro text-accent-dark underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="text-small text-accent-dark underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
-        CONFIRM
+        Confirm
       </button>
     </p>
   );
@@ -79,19 +79,20 @@ export function ConfirmStarts({ step }: { step?: string }) {
   const open = openStarts(study.draft, starts, step);
   if (open.length === 0) return null;
   return (
-    <div className="px-[18px] py-3">
-      <Button
-        className="w-full"
-        onClick={() =>
-          update((current) => ({
-            ...current,
-            draft: confirmStarts(current.draft, open),
-          }))
-        }
-      >
-        Confirm {step === undefined ? "all " : ""}
-        {open.length} {open.length === 1 ? "estimate" : "estimates"}
-      </Button>
-    </div>
+    <Todo
+      action={`Confirm ${step === undefined ? "all " : ""}${open.length} ${
+        open.length === 1 ? "estimate" : "estimates"
+      }`}
+      onAction={() =>
+        update((current) => ({
+          ...current,
+          draft: confirmStarts(current.draft, open),
+        }))
+      }
+    >
+      {open.length === 1
+        ? "1 entry is PROVISIONAL"
+        : `${open.length} entries are PROVISIONAL`}
+    </Todo>
   );
 }

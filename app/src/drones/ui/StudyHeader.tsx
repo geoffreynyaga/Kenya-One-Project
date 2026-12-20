@@ -1,28 +1,24 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import OstrichBrand from "../../components/OstrichBrand";
+import mark from "../../../../brand/ostrich-header.svg?inline";
 
+/** The way back to every study, beside what is open now. */
 export function StudyHeader({ children }: { children?: ReactNode }) {
   return (
-    <header className="flex min-h-[52px] flex-none items-center justify-between gap-5 bg-ink px-6 font-mono">
-      <div className="flex items-center gap-7">
-        <Link
-          to="/"
-          className="flex items-center gap-3 text-panel no-underline"
-        >
-          <OstrichBrand dark />
-        </Link>
-        <Link
-          to="/drones"
-          className="text-note text-panel/70 no-underline hover:text-panel"
-        >
-          DRONES
-        </Link>
-      </div>
-      <div className="flex min-w-0 items-center gap-[18px] text-meta text-ink-faint">
-        {children}
-      </div>
+    <header className="flex gap-2">
+      <Link
+        to="/drones"
+        aria-label="All drone studies"
+        className="studio-panel grid h-11 w-11 shrink-0 place-items-center hover:bg-studio-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+      >
+        <span
+          aria-hidden="true"
+          className="h-8 w-8 bg-ink"
+          style={{ mask: `url("${mark}") center / contain no-repeat` }}
+        />
+      </Link>
+      {children}
     </header>
   );
 }

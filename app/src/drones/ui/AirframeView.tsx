@@ -153,7 +153,7 @@ export function AirframeView({
         onPointerMove={onPointerMove}
         onPointerUp={release}
         onPointerCancel={release}
-        className="block w-full cursor-grab touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent active:cursor-grabbing"
+        className="block w-full cursor-grab touch-pan-y focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink active:cursor-grabbing"
       >
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -176,7 +176,7 @@ export function AirframeView({
               key={d}
               d={d}
               fill="none"
-              stroke="#e8452b"
+              stroke="#5a6068"
               strokeDasharray="5 4"
             />
           ))}
@@ -185,7 +185,7 @@ export function AirframeView({
       <button
         type="button"
         onClick={() => setAngle(START)}
-        className="absolute bottom-0 right-0 font-mono text-note uppercase text-ink-label hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="absolute bottom-0 right-0 text-small text-ink-muted hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         Reset view
       </button>

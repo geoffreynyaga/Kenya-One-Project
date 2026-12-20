@@ -34,7 +34,7 @@ export function blockedBy(
   ]).filter((field) => problemWith(draft, field));
   const conflicts = missionConflicts(draft);
   const conflict = powerConflict(draft);
-  if (conflict) conflicts.push({ step: "design", message: conflict });
+  if (conflict) conflicts.push({ step: "equipment", message: conflict });
   return missing.length || conflicts.length
     ? { status: "blocked", missing, conflicts }
     : null;

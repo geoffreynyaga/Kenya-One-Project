@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { useStudy } from "../state/StudyProvider";
-import { Unavailable } from "./SheetFrame";
+import { Unavailable } from "./Unavailable";
 
 export function ChooseProfile() {
   const { study } = useStudy();

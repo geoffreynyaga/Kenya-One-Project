@@ -65,7 +65,7 @@ export function CompareTable({
             return (
               <span
                 className={
-                  weightOf(draft, objective) ? undefined : "text-ink-faint"
+                  weightOf(draft, objective) ? undefined : "text-ink-muted"
                 }
               >
                 {value === null ? "—" : toText(value, objective.decimals)}
@@ -80,7 +80,7 @@ export function CompareTable({
           const { score, judged } = row.original;
           if (judged.refusal)
             return (
-              <span className="font-sans text-body text-accent-dark">
+              <span className="font-sans text-copy text-accent-dark">
                 {judged.refusal}
               </span>
             );

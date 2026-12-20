@@ -136,7 +136,7 @@ export function DesignFigure({
     const { body } = shape;
     const line = ghost
       ? { stroke: "#a6abb1", strokeDasharray: "5 4", fill: "none" }
-      : { stroke: "#14171a", fill: "#f4f3ef" };
+      : { stroke: "#14171a", fill: "#fdfcfa" };
     const thick = ghost ? 1 : 2.4;
     return (
       <g strokeWidth={ghost ? 1 : 1.4} strokeLinejoin="round">
@@ -194,7 +194,7 @@ export function DesignFigure({
         aria-label={`${view === "plan" ? "Plan" : "Front"} view, span ${toText(
           2 * tip.y
         )} m`}
-        className="mx-auto block max-h-[64vh] w-full font-mono"
+        className="mx-auto block max-h-[72vh] w-full"
         fontSize="13"
       >
         <path
@@ -291,9 +291,9 @@ export function DesignFigure({
             )}
             <path
               d={`M${left} 26H${right}M${left} 20v12M${right} 20v12`}
-              stroke="#e8452b"
+              stroke="#14171a"
             />
-            <text x={centre} y="16" textAnchor="middle" fill="#b7361f">
+            <text x={centre} y="16" textAnchor="middle" fill="#14171a">
               {toText(2 * tip.y)} m
             </text>
             <text x={right + 8} y={down(-riseOf(wing)) + 4} fill="#5a6068">
@@ -304,7 +304,7 @@ export function DesignFigure({
       </svg>
       {editor}
       {view === "plan" && overlap && (
-        <p className="mt-2 text-center text-body text-accent-dark">
+        <p className="mt-2 text-center text-copy text-accent-dark">
           The tailplane overlaps the wing at the centreline. Set a positive
           clear gap to move it behind the wing.
         </p>

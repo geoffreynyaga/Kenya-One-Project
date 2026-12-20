@@ -13,6 +13,7 @@ import {
 import { useStudy } from "../state/StudyProvider";
 import { EstimateNote, useEstimate } from "./Estimate";
 import { niceStep } from "./niceStep";
+import { Slider } from "./Slider";
 
 /**
  * One number to enter, with a slider once it has a value. The slider runs from
@@ -50,12 +51,12 @@ export function EntryRow({
   const step = reach ? niceStep(Math.abs(reach) / 100) : 1;
 
   return (
-    <div className="px-[18px] py-[9px]">
+    <div className="px-[18px] py-1.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-value text-ink-body">
+        <span className="flex items-center gap-2 text-copy text-ink-body">
           <label htmlFor={field.id}>
             {field.label}{" "}
-            <span className="font-mono text-meta text-ink-faint">
+            <span className="text-small text-ink-muted">
               {(unit ?? field.unit) ? `[${unit ?? field.unit}]` : null}
             </span>
           </label>
@@ -80,9 +81,9 @@ export function EntryRow({
                 draft: toggleLock(current.draft, field.id),
               }))
             }
-            className="ml-auto font-mono text-micro text-ink-faint hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:text-accent-dark"
+            className="ml-auto text-small text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:text-accent-dark"
           >
-            {locked ? "LOCKED" : "LOCK"}
+            {locked ? "Locked" : "Lock"}
           </button>
         ) : null}
         <input
@@ -94,7 +95,7 @@ export function EntryRow({
           onChange={(event) => write(event.target.value)}
           aria-invalid={unresolved}
           aria-describedby={unresolved ? `${field.id}-status` : undefined}
-          className="w-[92px] border-b border-dashed border-ink-faint bg-transparent pb-1 text-right font-mono text-value-lg text-ink outline-none read-only:border-transparent focus:border-accent aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
+          className="w-[84px] border-b border-dashed border-rule bg-transparent pb-0.5 text-right text-copy font-medium text-ink outline-none read-only:border-transparent focus:border-ink aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
         />
       </div>
       {start || reading.status === "provisional" ? (
@@ -108,7 +109,7 @@ export function EntryRow({
       {unresolved && !start && reading.status !== "provisional" ? (
         <p
           id={`${field.id}-status`}
-          className="m-0 mt-1.5 flex justify-end gap-3 font-mono text-micro text-accent-dark"
+          className="m-0 mt-1.5 flex justify-end gap-3 text-small text-accent-dark"
         >
           {reading.message}
           {restore ? (
@@ -116,16 +117,15 @@ export function EntryRow({
               type="button"
               aria-label={`Use the estimate for ${field.label.toLowerCase()}`}
               onClick={restore}
-              className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              USE ESTIMATE
+              Use estimate
             </button>
           ) : null}
         </p>
       ) : null}
       {reach && reach > 0 && !locked ? (
-        <input
-          type="range"
+        <Slider
           aria-label={`${field.label} slider`}
           min={step}
           max={2 * reach}
@@ -135,7 +135,6 @@ export function EntryRow({
           onPointerUp={() => setGrabbed(null)}
           onPointerCancel={() => setGrabbed(null)}
           onChange={(event) => write(toText(Number(event.target.value)))}
-          className="mt-2 block w-full accent-[#e8452b]"
         />
       ) : null}
     </div>
