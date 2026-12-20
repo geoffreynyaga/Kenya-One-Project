@@ -109,11 +109,11 @@ test("the return marker changes only its leg and the original tabs stay separate
   expect(screen.getByLabelText(/^Return distance \[/)).toHaveValue("12.2");
   expect(screen.getByLabelText(/^Outbound distance \[/)).toHaveValue("10");
   await user.click(screen.getByRole("link", { name: "Altitude →" }));
-  expect(screen.getByRole("link", { name: /05 Altitude/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /03 Altitude/ })).toHaveAttribute(
     "aria-current",
     "page"
   );
-  await user.click(screen.getByRole("link", { name: /06 Time/ }));
+  await user.click(screen.getByRole("link", { name: /04 Time/ }));
   expect(
     screen.getByRole("slider", { name: "Required time on the dial" })
   ).toBeVisible();

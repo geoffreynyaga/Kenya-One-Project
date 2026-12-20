@@ -22,7 +22,7 @@ const columns = [
     cell: ({ row }) => (
       <Link
         className="block px-[14px] py-[18px] text-[15px] leading-[1.2] text-ink no-underline hover:text-accent"
-        to={`/drones/${row.original.id}/launch`}
+        to={`/drones/${row.original.id}/mission`}
       >
         {row.original.name}
       </Link>

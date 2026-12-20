@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useMemo, useState } from "react";
 
 import { designGroups, geometryOf } from "../model/designFields";
@@ -5,6 +6,7 @@ import { readChoice, toText } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
 import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
 import { openStarts } from "../model/starts";
+import { AssemblyRail } from "../ui/AssemblyRail";
 import { ReferencePicker } from "../ui/ReferencePicker";
 import { useStudy } from "../state/StudyProvider";
 import { ButtonLink } from "../ui/controls";
@@ -14,7 +16,11 @@ import { FieldGroups } from "../ui/FieldGroups";
 import { RevisionBar } from "../ui/RevisionBar";
 import { SheetFrame, Unavailable } from "../ui/SheetFrame";
 
-const shown = (value: number | null | undefined, decimals: number, unit = "") =>
+const shown = (
+  value: number | null | undefined,
+  decimals: number,
+  unit = ""
+) =>
   value === null || value === undefined
     ? null
     : `${toText(value, decimals)}${unit}`;
@@ -24,7 +30,10 @@ export function DesignStep() {
   const { draft } = study;
   const geometry = useMemo(() => geometryOf(draft), [draft]);
   const drawn = useMemo(() => geometryOf(starts.preview), [starts]);
-  const [view, setView] = useState<View>("3d");
+  const [params] = useSearchParams();
+  const [view, setView] = useState<View>(
+    params.get("view") === "xray" ? "xray" : "3d"
+  );
   const parent = hasChanges(study)
     ? revisionOf(study, draft.parent)
     : undefined;
@@ -45,10 +54,11 @@ export function DesignStep() {
         </ButtonLink>
       </Unavailable>
     );
-  else if (drawn.wing) figure = (
+  else if (drawn.wing)
+    figure = (
       <>
         <RevisionBar />
-        <ReferencePicker />
+        {view !== "xray" && <ReferencePicker />}
         <DesignViews
           geometry={drawn}
           parent={parent && geometryOf(parent.draft)}
@@ -77,10 +87,13 @@ export function DesignStep() {
         { label: "Wetted area", value: shown(geometry.wettedM2, 3, " m²") },
       ]}
       rail={
-        <FieldGroups
-          groups={designGroups(starts.preview)}
-          onEdit={(id) => setView(viewShowing(id, view))}
-        />
+        <>
+          {view === "xray" && <AssemblyRail />}
+          <FieldGroups
+            groups={designGroups(starts.preview)}
+            onEdit={(id) => setView(viewShowing(id, view))}
+          />
+        </>
       }
     >
       <div className="flex flex-col lg:sticky lg:top-[18px]">{figure}</div>

@@ -1,0 +1,204 @@
+import { sectionDepth } from "./mesh";
+import { z } from "zod";
+import type { Geometry, Body } from "./designFields";
+import { balance, coordinate, setupId, type Part } from "./equipment";
+import { readChoice, readText } from "./fields";
+import { MOUNT } from "./payloadFields";
+import type { Draft } from "./study";
+
+export const pointMass = (p: Part) =>
+  p.kind === "structure" || p.kind === "systems";
+
+export interface Clash {
+  ids: string[];
+  message: string;
+}
+
+// The largest absolute y and z occur at a box corner. Intersect that line
+// with the ellipsoid, then inset each end by half the package length.
+export function bodyRail(body: Body, part: Part): [number, number] | null {
+  if (!part.sizeMm) return null;
+  const [length, width, height] = part.sizeMm;
+  const [, y, z] = part.point;
+  const cross =
+    ((2 * Math.abs(y) + width / 1000) / body.width) ** 2 +
+    ((2 * Math.abs(z) + height / 1000) / body.height) ** 2;
+  if (cross > 1) return null;
+  const travel = body.length * 500 * Math.sqrt(1 - cross) - length / 2;
+  const mid = (body.noseX + body.length / 2) * 1000;
+  return travel >= 0 ? [mid - travel, mid + travel] : null;
+}
+
+export function overlaps(a: Part, b: Part) {
+  if (!a.sizeMm || !b.sizeMm) return false;
+  return a.point.every(
+    (x, i) =>
+      Math.abs(x - b.point[i]) * 2000 + 1e-7 < a.sizeMm![i] + b.sizeMm![i]
+  );
+}
+
+// Test both chordwise ends at each panel boundary and both spanwise
+// ends of the box. In a straight tapered panel each section facet is planar.
+// This is an outer-envelope test, before skin, spar and wiring allowances.
+export function insideWing({ wing, thickness }: Geometry, part: Part) {
+  if (!wing || !thickness || !part.sizeMm) return null;
+  const [x, y, z] = part.point;
+  const [dx, dy, dz] = part.sizeMm.map((n) => n / 2000);
+  const { stations, dihedralDeg } = wing;
+  const inner = Math.max(0, Math.abs(y) - dy);
+  const outer = Math.abs(y) + dy;
+  const cuts = stations
+    .map((s) => s.y)
+    .filter((at) => at > inner && at < outer);
+  return [inner, ...cuts, outer].every((at) => {
+    const index = stations.findIndex((s, i) => i > 0 && s.y >= at);
+    if (index < 1) return false;
+    const a = stations[index - 1],
+      b = stations[index];
+    const t = (at - a.y) / (b.y - a.y);
+    const chord = a.chord + t * (b.chord - a.chord);
+    const edge = a.x + t * (b.x - a.x);
+    const need =
+      2 * (Math.abs(z - at * Math.tan((dihedralDeg * Math.PI) / 180)) + dz);
+    return [x - dx, x + dx].every(
+      (end) => sectionDepth((end - edge) / chord) * chord * thickness >= need
+    );
+  });
+}
+
+// Screen projected swept discs conservatively. Axial staggering requires a
+// separate clearance review, even if ideal zero-thickness discs do not touch.
+export function clashes(
+  draft: Draft,
+  geometry: Geometry,
+  parts: Part[]
+): Clash[] {
+  const issues: Clash[] = [];
+  const known = parts.filter(
+    (p) => !p.invalid && !p.provisional && p.sizeMm && !pointMass(p)
+  );
+  for (const [i, a] of known.entries()) {
+    const internal =
+      ["computer", "receiver", "battery"].includes(a.kind) ||
+      (a.group === "Payload" && readChoice(draft, MOUNT) === "internal");
+    if (internal && geometry.body) {
+      const rail = bodyRail(geometry.body, a);
+      if (!rail || a.point[0] * 1000 < rail[0] || a.point[0] * 1000 > rail[1])
+        issues.push({
+          ids: [a.id],
+          message: a.name + " extends outside the body.",
+        });
+    }
+    const inBody = geometry.body && bodyRail(geometry.body, a);
+    const bodyFits =
+      inBody &&
+      a.point[0] * 1000 >= inBody[0] &&
+      a.point[0] * 1000 <= inBody[1];
+    if (
+      (a.kind === "servo" ||
+        a.kind === "esc" ||
+        (!geometry.body && internal)) &&
+      !bodyFits &&
+      insideWing(geometry, a) === false
+    ) {
+      issues.push({
+        ids: [a.id],
+        message: a.name + " extends outside the wing section.",
+      });
+    }
+    for (const b of known.slice(i + 1)) {
+      if (overlaps(a, b))
+        issues.push({
+          ids: [a.id, b.id],
+          message: a.name + " overlaps " + b.name + ".",
+        });
+      if (
+        a.propDiameterMm &&
+        b.propDiameterMm &&
+        Math.hypot(a.point[1] - b.point[1], a.point[2] - b.point[2]) * 2000 <=
+          a.propDiameterMm + b.propDiameterMm
+      )
+        issues.push({
+          ids: [a.id, b.id],
+          message:
+            a.name +
+            " and " +
+            b.name +
+            " have overlapping propeller discs in front view.",
+        });
+    }
+  }
+  return issues;
+}
+
+export const cgKeys = ["cgForwardMm", "cgAftMm"] as const;
+const limits = z
+  .tuple([coordinate, coordinate])
+  .refine(([forward, aft]) => forward <= aft);
+export function cgLimits(draft: Draft) {
+  const range = limits.safeParse(
+    cgKeys.map((key) => {
+      const value = readText(draft.choices[key] ?? "", coordinate);
+      return value.status === "ok" && !draft.provisional.includes(key)
+        ? value.value
+        : null;
+    })
+  );
+  return range.success ? range.data : null;
+}
+
+type Interval = [number, number];
+// Intersect the physical rail with both linear CG inequalities. Remove any
+// open segment that collides with another known axis-aligned box.
+export function batteryTravel(
+  draft: Draft,
+  geometry: Geometry,
+  loads: Part[][]
+): Interval[] | null {
+  const [launch] = loads;
+  const battery = launch.find((p) => p.kind === "battery");
+  const range = cgLimits(draft);
+  if (
+    !battery?.sizeMm ||
+    !battery.kg ||
+    !geometry.body ||
+    !range ||
+    draft.choices.equipmentSetup !== setupId(draft)
+  )
+    return null;
+  if (loads.some((parts) => !balance(parts))) return null;
+  const rail = bodyRail(geometry.body, battery);
+  if (!rail) return [];
+  let [low, high] = rail;
+  for (const parts of loads) {
+    const mass = parts.reduce((sum, p) => sum + p.kg!, 0);
+    const otherMoment = parts.reduce(
+      (sum, p) => sum + (p.id === battery.id ? 0 : p.kg! * p.point[0] * 1000),
+      0
+    );
+    low = Math.max(low, (range[0] * mass - otherMoment) / battery.kg);
+    high = Math.min(high, (range[1] * mass - otherMoment) / battery.kg);
+  }
+  let segments: Interval[] = low > high ? [] : [[low, high]];
+  for (const other of launch) {
+    if (
+      other === battery ||
+      !other.sizeMm ||
+      !overlaps(
+        {
+          ...battery,
+          point: [other.point[0], battery.point[1], battery.point[2]],
+        },
+        other
+      )
+    )
+      continue;
+    const gap = (battery.sizeMm[0] + other.sizeMm[0]) / 2;
+    const x = other.point[0] * 1000;
+    segments = segments.flatMap(([l, h]): Interval[] => [
+      ...(l <= x - gap ? [[l, Math.min(h, x - gap)] as Interval] : []),
+      ...(h >= x + gap ? [[Math.max(l, x + gap), h] as Interval] : []),
+    ]);
+  }
+  return segments;
+}

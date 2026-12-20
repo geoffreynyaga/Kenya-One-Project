@@ -1,3 +1,5 @@
+import { motorCount } from "../model/powerSystem";
+import { selectedHardware } from "../model/hardware";
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -36,6 +38,24 @@ export function CompareTable({
   const columns = useMemo(
     () => [
       column.accessor("label", { header: "Design" }),
+      ...(rows.some(
+        (r) =>
+          r.judged.draft.choices.motorCount || r.judged.draft.choices.hardwareId
+      )
+        ? [
+            column.accessor(
+              (row) => {
+                const d = row.judged.draft;
+                return (
+                  motorCount(d) +
+                  " × " +
+                  (selectedHardware(d)?.name ?? "Estimated")
+                );
+              },
+              { id: "drives", header: "Drives and battery" }
+            ),
+          ]
+        : []),
       ...OBJECTIVES.map((objective, index) =>
         column.accessor((row) => row.judged.values?.[index] ?? null, {
           id: objective.id,
@@ -68,7 +88,7 @@ export function CompareTable({
         },
       }),
     ],
-    [draft]
+    [draft, rows]
   );
   const table = useReactTable({
     data: rows,

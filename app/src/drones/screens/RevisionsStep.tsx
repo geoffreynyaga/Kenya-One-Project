@@ -1,3 +1,6 @@
+import { motorCount } from "../model/powerSystem";
+import { selectedHardware } from "../model/hardware";
+import { evaluate } from "../model/evaluate";
 import {
   createColumnHelper,
   flexRender,
@@ -31,6 +34,8 @@ interface Row {
   span: string;
   area: string;
   pinned: boolean;
+  power: string;
+  energy: string;
 }
 
 const column = createColumnHelper<Row>();
@@ -46,6 +51,8 @@ const COLUMNS = [
         timeStyle: "short",
       }),
   }),
+  column.accessor("power", { header: "Drives and battery" }),
+  column.accessor("energy", { header: "Mission energy" }),
   column.accessor("span", { header: "Span" }),
   column.accessor("area", { header: "Wing area" }),
 ];
@@ -60,12 +67,23 @@ export function RevisionsStep() {
       study.revisions.map((revision) => {
         const { spanM, areaM2 } = geometryOf(revision.draft);
         const { parent } = revision.draft;
+        const result = evaluate(revision.draft);
+        const kit = selectedHardware(revision.draft);
         return {
           revision,
           label: revisionLabel(study, revision.id),
           from: parent ? revisionLabel(study, parent) : "—",
           span: spanM === null ? "—" : `${toText(spanM, 3)} m`,
           area: areaM2 === null ? "—" : `${toText(areaM2, 3)} m²`,
+          power:
+            motorCount(revision.draft) + " × " + (kit?.name ?? "Estimated"),
+          energy:
+            result.status === "ok"
+              ? toText(
+                  result.energy.packs.reduce((s, p) => s + p.drawnWh, 0),
+                  1
+                ) + " Wh"
+              : "—",
           pinned: study.pins.includes(revision.id),
         };
       }),
@@ -78,9 +96,7 @@ export function RevisionsStep() {
   });
   const pinned = study.pins.flatMap((id) => {
     const revision = revisionOf(study, id);
-    return revision
-      ? [{ id, geometry: geometryOf(revision.draft) }]
-      : [];
+    return revision ? [{ id, geometry: geometryOf(revision.draft) }] : [];
   });
   const reach = Math.max(
     ...pinned
@@ -148,9 +164,7 @@ export function RevisionsStep() {
                           className={`${LINK} ml-5`}
                           aria-label={`Pin ${label}`}
                           aria-pressed={isPinned}
-                          disabled={
-                            !isPinned && study.pins.length >= PIN_LIMIT
-                          }
+                          disabled={!isPinned && study.pins.length >= PIN_LIMIT}
                           onClick={() => update(togglePin(revision.id))}
                         >
                           {isPinned ? "Unpin" : "Pin"}

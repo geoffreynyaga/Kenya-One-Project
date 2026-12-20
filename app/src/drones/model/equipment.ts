@@ -3,9 +3,23 @@ import type { Geometry } from "./designFields";
 import type { Evaluation } from "./evaluate";
 import { readText, toText } from "./fields";
 import type { Point } from "./mesh";
-import { payloadPlan } from "./payloadFields";
+import { envelopeMm, payloadPlan } from "./payloadFields";
 import type { Draft } from "./study";
 
+import { selectedHardware } from "./hardware";
+import { motorCount } from "./powerSystem";
+export { motorCount } from "./powerSystem";
+
+export const dimensions = ["length", "width", "height"] as const;
+export const positiveMm = z.number().positive();
+export const setupId = (draft: Draft) =>
+  [
+    motorCount(draft),
+    draft.choices.payloadShape ?? "cargo",
+    draft.choices.hardwareId,
+  ]
+    .filter(Boolean)
+    .join("-");
 export type Kind =
   | "battery"
   | "motor"
@@ -24,6 +38,8 @@ export interface Part {
   group: string;
   point: Point;
   kg: number | null;
+  sizeMm: Point | null;
+  propDiameterMm: number | null;
   provisional: boolean;
   invalid: boolean;
 }
@@ -63,10 +79,10 @@ export function equipment(
   const root = wing.stations[0].chord;
   const half = wing.stations[wing.stations.length - 1].y;
   const nose = body?.noseX ?? 0;
-  const bay = root - nose;
+  const bay = body ? body.length : root;
   const plan = payloadPlan(draft);
-  const count = Number(draft.choices.motorCount);
-  const motors = [1, 2, 4].includes(count) ? count : 2;
+  const motors = motorCount(draft);
+  const kit = selectedHardware(draft);
   const budgets = new Map(result?.items.map((item) => [item.label, item.kg]));
   const payload = landing ? plan.landingKg : plan.phases[0]?.massKg;
   if (result && payload != null) budgets.set("Payload", payload);
@@ -91,13 +107,30 @@ export function equipment(
       return preview[i];
     }) as Point;
     const mass = budgets.get(group);
+    const hardware =
+      kind === "motor" || kind === "esc" || kind === "battery"
+        ? kit?.[kind]
+        : null;
+    const size = dimensions.map((dim) => {
+      const key = keyFor(id, dim);
+      const reading = readText(draft.choices[key] ?? "", positiveMm);
+      return reading.status === "ok" && !draft.provisional.includes(key)
+        ? reading.value
+        : null;
+    });
+    const sizeMm =
+      group === "Payload"
+        ? envelopeMm(draft)
+        : (hardware?.sizeMm ?? (size.includes(null) ? null : (size as Point)));
     parts.push({
       id,
       name,
       kind,
       group,
       point,
-      kg: mass === undefined ? null : mass * share,
+      kg: mass === undefined ? null : (hardware?.kg ?? mass * share),
+      sizeMm,
+      propDiameterMm: kind === "motor" ? (kit?.propDiameterMm ?? null) : null,
       provisional,
       invalid,
     });
@@ -105,13 +138,14 @@ export function equipment(
   const centre = (fraction: number): Point => [nose + fraction * bay, 0, 0];
   add("battery", "Main battery", "battery", "Battery", centre(0.49));
   const camera = draft.choices.payloadShape === "camera";
-  add(
-    "payload",
-    camera ? "Camera payload" : "Payload",
-    camera ? "camera" : "cargo",
-    "Payload",
-    centre(0.22)
-  );
+  if (plan.carriesLoad)
+    add(
+      "payload",
+      camera ? "Camera payload" : "Payload",
+      camera ? "camera" : "cargo",
+      "Payload",
+      centre(0.22)
+    );
   add(
     "computer",
     "Flight computer + GPS",
@@ -143,10 +177,11 @@ export function equipment(
     ];
   };
   for (let i = 0; i < motors; i++) {
-    const y =
-      motors === 1 ? 0 : (i % 2 ? 1 : -1) * half * (i < 2 ? 0.32 : 0.68);
+    const centreline = motors === 1 || (motors === 3 && i === 2);
+    const y = centreline ? 0 : (i % 2 ? 1 : -1) * half * (i < 2 ? 0.32 : 0.68);
     const suffix = motors === 1 ? "" : " " + (i + 1);
-    const mount: Point = motors === 1 ? [nose, 0, 0] : wingAt(y, 0);
+    const mount: Point = centreline ? [nose, 0, 0] : wingAt(y, 0);
+    if (kit) mount[0] -= kit.motor.sizeMm[0] / 2000;
     add(
       "motor" + i,
       "Motor + propeller" + suffix,
@@ -160,7 +195,7 @@ export function equipment(
       "ESC" + suffix,
       "esc",
       "Propulsion",
-      motors === 1 ? centre(0.35) : wingAt(y, 0.4),
+      centreline ? centre(0.35) : wingAt(y, 0.4),
       359 / 1201 / motors
     );
   }

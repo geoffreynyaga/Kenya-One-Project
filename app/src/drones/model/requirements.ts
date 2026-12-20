@@ -1,3 +1,4 @@
+import { powerFields } from "./powerSystem";
 import {
   ALTITUDE_UNIT,
   altitudeProfile,
@@ -12,12 +13,7 @@ import { configurationConflicts, type Conflict } from "./components";
 import { designFields } from "./designFields";
 import { ENERGY_FIELDS } from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
-import {
-  optionLabel,
-  readChoice,
-  readNumber,
-  type FieldSpec,
-} from "./fields";
+import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
 import { landingField, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT } from "./layoutFields";
 import { LIMITS } from "./limitFields";
@@ -127,8 +123,8 @@ export function missionConflicts(draft: Draft): Conflict[] {
 export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...requiredFields(draft),
   ...designFields(draft),
-  ...SIZING_FIELDS,
-  ...ENERGY_FIELDS,
+  ...powerFields(draft, SIZING_FIELDS),
+  ...powerFields(draft, ENERGY_FIELDS),
   ...evidenceFields(draft),
   ...LIMITS,
 ];

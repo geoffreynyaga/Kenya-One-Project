@@ -62,7 +62,7 @@ function StudyScreens() {
         <Route path="search" element={<SearchStep />} />
         <Route path="proposals" element={<ProposalsStep />} />
         <Route path="name" element={<RenameStudy />} />
-        <Route path="*" element={<Navigate to="../launch" replace />} />
+        <Route path="*" element={<Navigate to="../mission" replace />} />
       </Routes>
     </>
   );

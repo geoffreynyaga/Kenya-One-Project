@@ -1,3 +1,4 @@
+import { powerConflict, powerFields } from "./powerSystem";
 import { geometryOf, type Geometry } from "./designFields";
 import { readNumber, type FieldSpec, type NumberField } from "./fields";
 import { payloadPlan } from "./payloadFields";
@@ -25,13 +26,15 @@ export function blockedBy(
   draft: Draft,
   extra: FieldSpec[] = []
 ): Blocked | null {
-  const missing = [
+  const missing = powerFields(draft, [
     ...requiredFields(draft),
     ...designFields(draft),
     ...SIZING_FIELDS,
     ...extra,
-  ].filter((field) => problemWith(draft, field));
+  ]).filter((field) => problemWith(draft, field));
   const conflicts = missionConflicts(draft);
+  const conflict = powerConflict(draft);
+  if (conflict) conflicts.push({ step: "design", message: conflict });
   return missing.length || conflicts.length
     ? { status: "blocked", missing, conflicts }
     : null;

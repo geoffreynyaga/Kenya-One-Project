@@ -15,7 +15,7 @@ export function CreateStudy() {
     mutationFn: (name: string) => getStudyStore().save(createStudy(name)),
     onSuccess: (study) => {
       queryClient.setQueryData(studyKeys.detail(study.id), study);
-      navigate(`/drones/${study.id}/launch`);
+      navigate(`/drones/${study.id}/mission`);
     },
   });
 

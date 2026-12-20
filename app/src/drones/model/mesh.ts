@@ -12,17 +12,32 @@ const SPAN_STEPS = 10;
 const RING = 20;
 const LENGTHWISE = 18;
 
+// Retain the thickest point when sampling the symmetric NACA section so
+// CAD, the front view and equipment checks all have the specified depth.
+const { upperX, upperY } = nacaSection("0010").coordinates;
+const peak = Math.max(...upperY);
+const samples = Array.from({ length: SECTION_STEPS + 1 }, (_, i) =>
+  Math.round((i * (upperX.length - 1)) / SECTION_STEPS)
+);
+const indices = [...new Set([...samples, upperY.indexOf(peak)])].sort(
+  (a, b) => a - b
+);
+const profile = indices.map((i) => [
+  upperX[i],
+  Math.max(0, upperY[i]) / (2 * peak),
+]);
+
+export function sectionDepth(fraction: number) {
+  if (fraction <= 0 || fraction >= 1) return 0;
+  const index = profile.findIndex(([x]) => x >= fraction);
+  const [a, za] = profile[index - 1];
+  const [b, zb] = profile[index];
+  return 2 * (za + ((fraction - a) / (b - a)) * (zb - za));
+}
+
 /** A symmetric section, as x and z shares of the chord. */
 function sectionLoop(thickness: number): [number, number][] {
-  // Every section of this family is one shape scaled by its thickness.
-  const { upperX, upperY } = nacaSection("0010").coordinates;
-  const upper = Array.from({ length: SECTION_STEPS + 1 }, (_, step) => {
-    const index = Math.round((step / SECTION_STEPS) * (upperX.length - 1));
-    return [upperX[index], (upperY[index] * thickness) / 0.1] as [
-      number,
-      number,
-    ];
-  });
+  const upper = profile.map(([x, z]): [number, number] => [x, z * thickness]);
   const lower = upper.slice(1, -1).map(([x, z]) => [x, -z] as [number, number]);
   return [...upper, ...lower.reverse()];
 }
@@ -38,7 +53,8 @@ export const dot = (a: Point, b: Point): number =>
 
 const average = (points: Point[]): Point =>
   [0, 1, 2].map(
-    (axis) => points.reduce((sum, point) => sum + point[axis], 0) / points.length
+    (axis) =>
+      points.reduce((sum, point) => sum + point[axis], 0) / points.length
   ) as Point;
 
 /** Newell's sum: along the normal, with a length of twice the face's area. */
@@ -102,10 +118,11 @@ function surfaceFaces(
 
   const half = (side: 1 | -1): Face[] => {
     const rings = sections.map(({ x, y, chord }) =>
-      loop.map(([along, out]): Point =>
-        vertical
-          ? [x + along * chord, out * chord, top + y]
-          : [x + along * chord, side * y, y * slope + out * chord]
+      loop.map(
+        ([along, out]): Point =>
+          vertical
+            ? [x + along * chord, out * chord, top + y]
+            : [x + along * chord, side * y, y * slope + out * chord]
       )
     );
     const last = rings[rings.length - 1];

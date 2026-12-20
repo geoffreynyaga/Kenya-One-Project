@@ -1,3 +1,5 @@
+import { selectAtom } from "jotai/utils";
+import { evaluateFlight, checkAssembly, flightInputs } from "../model/evaluate";
 import { atom, createStore } from "jotai";
 
 import { startsOf } from "../model/starts";
@@ -23,7 +25,16 @@ export const studyAtom = atom((get) => {
   return study;
 });
 export const draftAtom = atom<Draft>((get) => get(studyAtom).draft);
-export const startsAtom = atom((get) => startsOf(get(draftAtom)));
+export const flightDraftAtom = selectAtom(
+  draftAtom,
+  flightInputs,
+  (a, b) => JSON.stringify(a) === JSON.stringify(b)
+);
+export const startsAtom = atom((get) => startsOf(get(flightDraftAtom)));
+const flightAtom = atom((get) => evaluateFlight(get(flightDraftAtom)));
+export const assemblyAtom = atom((get) =>
+  checkAssembly(get(draftAtom), get(flightAtom))
+);
 export const saveStateAtom = atom<SaveState>("saved");
 
 interface PastDraft {
@@ -93,7 +104,10 @@ export function openStudySession(
     const changed = changedChoices(from, to);
     const at = Date.now();
     const continues =
-      last && changed && last.changed === changed && at - last.at < SAME_EDIT_MS;
+      last &&
+      changed &&
+      last.changed === changed &&
+      at - last.at < SAME_EDIT_MS;
     store.set(
       pastAtom,
       continues

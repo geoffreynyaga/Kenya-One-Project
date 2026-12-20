@@ -101,9 +101,9 @@ test("the review names what is open and links to its step", async () => {
     within(screen.getByRole("table")).getByRole("link", { name: "Payload →" })
   );
   await user.click(screen.getByRole("radio", { name: /Inside the airframe/ }));
-  await user.click(screen.getByRole("link", { name: "Review →" }));
+  await user.click(screen.getByRole("link", { name: "08 Review" }));
   expect(screen.getByText("All requirements entered")).toBeVisible();
   expect(
-    screen.getByRole("link", { name: "07 Payload" })
+    screen.getByRole("link", { name: "05 Payload" })
   ).toBeVisible();
 });
