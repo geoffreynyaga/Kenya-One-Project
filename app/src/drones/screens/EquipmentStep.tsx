@@ -21,6 +21,7 @@ import {
   writeChoices,
   type ChoiceField,
 } from "../model/fields";
+import { roughMasses } from "../model/starts";
 import { clashes, pointMass } from "../model/packaging";
 import { counts, changeDriveCount } from "../model/powerSystem";
 import { hasChanges, saveRevision } from "../model/revisions";
@@ -89,7 +90,7 @@ export function EquipmentStep() {
 
   const ok = result.status === "ok" ? result : null;
   const loads = [false, true].map((end) =>
-    equipment(draft, geometry, ok, end, starts.preview)
+    equipment(draft, geometry, ok, end, starts.preview, roughMasses(starts))
   );
   const parts = loads[landing ? 1 : 0];
   const selected: Part | undefined =

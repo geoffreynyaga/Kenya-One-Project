@@ -150,7 +150,9 @@ export function equipment(
   result: Evaluation | null,
   landing = false,
   /** The draft with its starting values filled in, for drawing only. */
-  preview = draft
+  preview = draft,
+  /** Mass of the sized power parts, for drawing only, until it is worked out. */
+  roughKg: Partial<Record<string, number>> = {}
 ) {
   const { wing, body } = geometry;
   const parts: Part[] = [];
@@ -212,7 +214,13 @@ export function equipment(
       point,
       kg,
       sizeMm,
-      estimate: sizeMm ? null : estimate(kind, group, kg),
+      estimate: sizeMm
+        ? null
+        : estimate(
+            kind,
+            group,
+            kg ?? (group in roughKg ? roughKg[group]! * share : null)
+          ),
       propDiameterMm: kind === "motor" ? (kit?.propDiameterMm ?? null) : null,
       propPitchMm: kind === "motor" ? kit?.propPitchMm : null,
       provisional,

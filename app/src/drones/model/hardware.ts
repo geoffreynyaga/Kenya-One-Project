@@ -16,6 +16,7 @@ export interface Hardware {
   name: string;
   motor: Component & {
     /** Final static test row for this specific voltage and prop size. */
+    testV: number;
     testA: number;
     testW: number;
     testThrustG: number;
@@ -27,11 +28,40 @@ export interface Hardware {
   battery: Component & { volts: number; wh: number; maxA: number };
 }
 
-// Matched 4S reference options for the offline drone workspace. Store one ID
+interface Pack {
+  mAh: number;
+  c: number;
+  grams: number;
+  sizeMm: Point;
+  source: string;
+}
+
+interface Drive {
+  kv: number;
+  prop: { diameter: number; pitch: number; oz: number; source: string };
+  /** Bus voltage at the highest test point. Nominal when only that is given. */
+  testV: number;
+  testA: number;
+  testThrustG: number;
+}
+
+/** Packs, drives and a controller of one cell count that work together. */
+interface Family {
+  cells: number;
+  /** Starts every ID, which a saved study stores. Never change one. */
+  id: string;
+  motor: Omit<Component, "name"> & { brand: string; model: string };
+  esc: Hardware["esc"];
+  packs: Pack[];
+  drives: Drive[];
+}
+
+const CELL_V = 3.7;
+
+// Matched reference options for the offline drone workspace. Store one ID
 // per design so a saved study cannot combine unrelated test points and props.
 // Keep IDs versioned if a manufacturer's specifications change.
-const volts = 14.8;
-const packs = [
+const smallPacks: Pack[] = [
   {
     mAh: 3700,
     c: 45,
@@ -56,15 +86,9 @@ const packs = [
     source:
       "https://genstattu.com/tattu-16000mah-30c-14-8v-4s-lipo-battery-pack-with-xt90s-f-plug/",
   },
-] satisfies {
-  mAh: number;
-  c: number;
-  grams: number;
-  sizeMm: Point;
-  source: string;
-}[];
+];
 
-const esc: Hardware["esc"] = {
+const skywalker60: Hardware["esc"] = {
   name: "Hobbywing Skywalker 60A V2",
   kg: 0.068,
   sizeMm: [73, 30, 12],
@@ -87,46 +111,136 @@ const large = {
   oz: 0.95,
   source: "https://www.apcprop.com/product/12x6e/",
 };
-const drives = [
-  { kv: 920, prop: small, testA: 37.3, testThrustG: 2360 },
-  { kv: 800, prop: large, testA: 32.7, testThrustG: 2240 },
-  { kv: 920, prop: large, testA: 48.4, testThrustG: 2860 },
+const eighteen = {
+  diameter: 18,
+  pitch: 8,
+  oz: 2.57,
+  source: "https://www.apcprop.com/product/18x8e/",
+};
+/** Length includes the long shaft. */
+const at5220 = {
+  brand: "T-MOTOR",
+  model: "AT5220-A",
+  sizeMm: [107.3, 60, 60] as Point,
+  source: "https://store.tmotor.com/product/at5220-a-fixed-wing-motor.html",
+};
+
+const FAMILIES: Family[] = [
+  {
+    cells: 4,
+    id: "x2820",
+    motor: {
+      brand: "SunnySky",
+      model: "X2820",
+      kg: 0.138,
+      // The per-KV drawing table gives 61 mm including shaft (42 mm body).
+      // The family summary lists 59 mm. Use the longer published envelope.
+      sizeMm: [61, 35, 35],
+      source: "https://en.rcsunnysky.com/x-fixedwingseries/1104.html",
+    },
+    esc: skywalker60,
+    packs: smallPacks,
+    drives: [
+      { kv: 920, prop: small, testV: 14.8, testA: 37.3, testThrustG: 2360 },
+      { kv: 800, prop: large, testV: 14.8, testA: 32.7, testThrustG: 2240 },
+      { kv: 920, prop: large, testV: 14.8, testA: 48.4, testThrustG: 2860 },
+    ],
+  },
+  {
+    cells: 6,
+    id: "at5220-6s",
+    motor: { ...at5220, kg: 0.465 },
+    esc: {
+      name: "Hobbywing Skywalker 100A V2",
+      kg: 0.092,
+      sizeMm: [85, 36, 9],
+      maxA: 100,
+      source: "https://www.hobbywing.com/en/products/skywalker-v2-series",
+    },
+    packs: [
+      {
+        mAh: 16000,
+        c: 30,
+        grams: 1988,
+        sizeMm: [192, 76, 65],
+        source: "https://genstattu.com/ta-30c-16000-6s1p-xt90.html",
+      },
+    ],
+    drives: [
+      { kv: 380, prop: eighteen, testV: 20.43, testA: 82.27, testThrustG: 6733 },
+    ],
+  },
+  {
+    cells: 12,
+    id: "at5220-12s",
+    motor: { ...at5220, kg: 0.45 },
+    esc: {
+      name: "Hobbywing Skywalker HV 130A OPTO V2",
+      kg: 0.2532,
+      sizeMm: [104, 48, 29],
+      maxA: 130,
+      source: "https://www.hobbywing.com/en/products/hobbywing-skywalkerv2",
+    },
+    packs: [
+      {
+        mAh: 16000,
+        c: 15,
+        grams: 4141,
+        sizeMm: [217, 150, 80],
+        source:
+          "https://www.batteryspace.com/Tattu-Plus-1.0-44.4V-16000mAh-15C-Smart-Battery-Pack.aspx",
+      },
+      {
+        mAh: 22000,
+        c: 25,
+        grams: 5800,
+        sizeMm: [235, 172, 116],
+        source:
+          "https://genstattu.com/tattu-plus-22000mah-44-4v-25c-12s1p-lipo-smart-battery-pack-with-as150-plug/",
+      },
+    ],
+    drives: [
+      { kv: 220, prop: eighteen, testV: 43.33, testA: 48.86, testThrustG: 8185 },
+    ],
+  },
 ];
 const mmPerInch = (M_PER_FT * 1000) / 12;
 
-export const HARDWARE: Hardware[] = packs.flatMap(
-  ({ mAh, c, grams, sizeMm, source }) =>
-    drives.map(
-      ({ kv, prop, testA, testThrustG }): Hardware => ({
-        id: `x2820-${kv}-${prop.diameter}-${mAh}`,
-        name: `X2820 ${kv} KV · APC ${prop.diameter}×${prop.pitch}E · ${mAh} mAh`,
-        motor: {
-          name: `SunnySky X2820 ${kv} KV`,
-          kg: 0.138 + (prop.oz * KG_PER_LB) / 16,
-          // The per-KV drawing table gives 61 mm including shaft (42 mm body).
-          // The family summary lists 59 mm. Use the longer published envelope.
-          sizeMm: [61, 35, 35],
-          testA,
-          testW: volts * testA,
-          testThrustG,
-          source: "https://en.rcsunnysky.com/x-fixedwingseries/1104.html",
-        },
-        prop: {
-          name: `APC ${prop.diameter}×${prop.pitch}E`,
-          source: prop.source,
-        },
-        propDiameterMm: prop.diameter * mmPerInch,
-        propPitchMm: prop.pitch * mmPerInch,
-        esc,
-        battery: {
-          name: `Tattu 4S ${mAh} mAh ${c}C`,
-          kg: grams / 1000,
-          volts,
-          wh: (volts * mAh) / 1000,
-          maxA: (c * mAh) / 1000,
-          sizeMm,
-          source,
-        },
+export const HARDWARE: Hardware[] = FAMILIES.flatMap(
+  ({ cells, id, motor, esc, packs, drives }) =>
+    packs.flatMap(({ mAh, c, grams, sizeMm, source }) =>
+      drives.map(({ kv, prop, testV, testA, testThrustG }): Hardware => {
+        const volts = cells * CELL_V;
+        return {
+          id: `${id}-${kv}-${prop.diameter}-${mAh}`,
+          name: `${motor.model} ${kv} KV · APC ${prop.diameter}×${prop.pitch}E · ${cells}S ${mAh} mAh`,
+          motor: {
+            name: `${motor.brand} ${motor.model} ${kv} KV`,
+            kg: motor.kg + (prop.oz * KG_PER_LB) / 16,
+            sizeMm: motor.sizeMm,
+            testV,
+            testA,
+            testW: testV * testA,
+            testThrustG,
+            source: motor.source,
+          },
+          prop: {
+            name: `APC ${prop.diameter}×${prop.pitch}E`,
+            source: prop.source,
+          },
+          propDiameterMm: prop.diameter * mmPerInch,
+          propPitchMm: prop.pitch * mmPerInch,
+          esc,
+          battery: {
+            name: `Tattu ${cells}S ${mAh} mAh ${c}C`,
+            kg: grams / 1000,
+            volts,
+            wh: (volts * mAh) / 1000,
+            maxA: (c * mAh) / 1000,
+            sizeMm,
+            source,
+          },
+        };
       })
     )
 );

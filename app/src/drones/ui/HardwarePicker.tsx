@@ -142,7 +142,7 @@ export function HardwarePicker({
         {kit && (
           <>
             <p>
-              At {kit.battery.volts} V the highest static test point per motor
+              At {kit.motor.testV} V the highest static test point per motor
               was {kit.motor.testThrustG} gf at {kit.motor.testA} A (
               {toText(kit.motor.testW, 2)} W). This is a bench measurement.
               Verify continuous operation in flight separately.

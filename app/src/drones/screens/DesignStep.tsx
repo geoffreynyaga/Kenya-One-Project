@@ -18,6 +18,7 @@ import {
 import { FigureNote } from "../ui/DragPart";
 import { FieldGroups } from "../ui/FieldGroups";
 import { ReferencePicker } from "../ui/ReferencePicker";
+import { ResizeWing } from "../ui/ResizeWing";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 
@@ -90,6 +91,9 @@ export function DesignStep() {
       rail={
         <>
           <ReferencePicker />
+          {drawable ? (
+            <ResizeWing onResize={() => setView({ name: view.name })} />
+          ) : null}
           <FieldGroups
             groups={designGroups(starts.preview)}
             onEdit={(id) => {

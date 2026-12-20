@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 
 import type { Geometry } from "../model/designFields";
 import { equipment } from "../model/equipment";
+import { roughMasses } from "../model/starts";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "./AirframeView";
@@ -57,7 +58,8 @@ export function DesignViews({
         geometry,
         result.status === "ok" ? result : null,
         false,
-        starts.preview
+        starts.preview,
+        roughMasses(starts)
       ).filter(({ kind }) => kind === "motor"),
     [study.draft, geometry, result, starts]
   );
