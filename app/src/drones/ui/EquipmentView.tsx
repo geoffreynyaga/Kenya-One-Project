@@ -11,6 +11,11 @@ import { useAtomValue } from "jotai";
 import { assemblyAtom } from "../state/studySession";
 import {
   axisKeys,
+  dimensions,
+  fittedKey,
+  isFitted,
+  OPTIONAL_PARTS,
+  optionalParts,
   setupId,
   balance,
   coordinate,
@@ -21,10 +26,12 @@ import {
 import { readText, toText, writeChoices } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
 import { CalculationGate } from "./CalculationGate";
+import { LegendPanel, Swatch } from "./LegendPanel";
+import { LEGEND } from "./equipmentLegend";
 const Scene = lazy(() => import("./EquipmentScene"));
 
 export function EquipmentView({ geometry }: { geometry: Geometry }) {
-  const { study, update } = useStudy();
+  const { study, starts, update } = useStudy();
   const { draft } = study;
   const result = useAtomValue(assemblyAtom);
   const [id, select] = useState("battery");
@@ -32,13 +39,26 @@ export function EquipmentView({ geometry }: { geometry: Geometry }) {
   const [rail, setRail] = useState(true);
   const [changing, setChanging] = useState(false);
   const ok = result.status === "ok" ? result : null;
-  const loads = [false, true].map((end) => equipment(draft, geometry, ok, end));
+  const loads = [false, true].map((end) =>
+    equipment(draft, geometry, ok, end, starts.preview)
+  );
   const parts = loads[landing ? 1 : 0];
   const kit = selectedHardware(draft);
   const exact = geometryOf(draft);
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
   const unmeasured = parts.filter((p) => !p.sizeMm && !pointMass(p));
+  const referenceSizes = Object.fromEntries(
+    unmeasured
+      .filter((p) => p.estimate?.confirmable)
+      .flatMap((p) =>
+        dimensions.map((dim, i) => [
+          keyFor(p.id, dim),
+          toText(p.estimate!.sizeMm[i], 2),
+        ])
+      )
+      .filter(([key]) => !draft.choices[key]?.trim())
+  );
   const selected = parts.find((p) => p.id === id) ?? parts[0];
   const write = (changes: Record<string, string>) =>
     update((current) => {
@@ -117,6 +137,20 @@ export function EquipmentView({ geometry }: { geometry: Geometry }) {
           />
           Slide battery along X
         </label>
+        {optionalParts.map((part) => (
+          <label key={part} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={isFitted(draft, part)}
+              disabled={draft.locked.includes(fittedKey(part))}
+              onChange={(e) => {
+                write({ [fittedKey(part)]: e.target.checked ? "yes" : "no" });
+                select(e.target.checked ? part : "battery");
+              }}
+            />
+            {OPTIONAL_PARTS[part]}
+          </label>
+        ))}
         {(!confirmed || pending.length > 0) && (
           <span className="font-mono text-accent-dark">PROVISIONAL</span>
         )}
@@ -134,6 +168,14 @@ export function EquipmentView({ geometry }: { geometry: Geometry }) {
                 selected={selected.id}
                 cg={ready}
                 onSelect={select}
+                legend={
+                  <LegendPanel
+                    parts={parts}
+                    selected={selected.id}
+                    cg={ready !== null}
+                    onSelect={select}
+                  />
+                }
                 onMove={(name, point) => write(placement(name, point))}
               />
             </Suspense>
@@ -145,8 +187,7 @@ export function EquipmentView({ geometry }: { geometry: Geometry }) {
           )}
           <p className="my-2 text-body text-ink-muted">
             Drag a part to move it. Drag the shell to rotate. Use Side for
-            height and Detail to zoom in. Components without dimensions are
-            symbols.
+            height and Detail to zoom in. Parts are drawn at true scale.
           </p>
           <div className="flex flex-wrap items-center gap-3 border-y border-rule py-3">
             <strong className="text-body">
@@ -190,11 +231,14 @@ export function EquipmentView({ geometry }: { geometry: Geometry }) {
               onClick={() => select(p.id)}
               className="flex items-center justify-between gap-1 border-t border-rule px-2 py-2 text-left hover:bg-panel aria-pressed:bg-ink aria-pressed:text-panel"
             >
-              <span>
-                {p.name}
-                {p.invalid && " · Invalid"}
-                {hits.some((h) => h.ids.includes(p.id)) && " · Check"}
-                {!p.sizeMm && !pointMass(p) && " · Symbol"}
+              <span className="flex items-center gap-2">
+                <Swatch color={LEGEND[p.kind].color} />
+                <span>
+                  {p.name}
+                  {p.invalid && " · Invalid"}
+                  {hits.some((h) => h.ids.includes(p.id)) && " · Check"}
+                  {!p.sizeMm && !pointMass(p) && " · PROVISIONAL size"}
+                </span>
               </span>
               <span className="whitespace-nowrap font-mono text-note">
                 {fmt(p.kg)}
@@ -237,12 +281,21 @@ export function EquipmentView({ geometry }: { geometry: Geometry }) {
         <p className="my-1 text-ink-muted">
           {pending.length > 0 ? "Confirm positions to check placement. " : ""}
           {unmeasured.length > 0
-            ? unmeasured.length + " unmeasured components. "
+            ? `Parts with a provisional size: ${unmeasured.length}. `
             : ""}
           Checks cover measured boxes, the outer wing and body envelopes and
           front-view propeller spacing. Allow extra room for skins, spars,
           mounts and wiring.
         </p>
+        {Object.keys(referenceSizes).length > 0 && (
+          <button
+            type="button"
+            className="my-1 border border-ink px-3 py-2 hover:bg-panel"
+            onClick={() => write(referenceSizes)}
+          >
+            Confirm reference sizes
+          </button>
+        )}
         <BalanceLimits
           loads={loads}
           geometry={exact}
@@ -252,7 +305,7 @@ export function EquipmentView({ geometry }: { geometry: Geometry }) {
 
         {ready ? (
           <p>
-            Pink marker ·{" "}
+            Centre of gravity ·{" "}
             {axisKeys
               .map(
                 (axis, i) =>
@@ -270,7 +323,9 @@ export function EquipmentView({ geometry }: { geometry: Geometry }) {
           {kit
             ? "Motor, propeller, controller and pack masses come from the selected system."
             : "Propulsion uses a mass share."}{" "}
-          Avionics and systems use reference proportions. Positions are
+          Avionics and systems use reference proportions. Adding a companion
+          computer or power board divides the same total among more parts, so
+          raise the total if it left them out. Positions are
           suggested from the wing and body geometry. The camera replaces cargo.
         </p>
         <details className="mb-2 text-ink-muted">
@@ -280,9 +335,11 @@ export function EquipmentView({ geometry }: { geometry: Geometry }) {
           <p>
             Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1.
             Reference masses in grams give the proportions for motors with
-            propellers and controllers (842 to 359), computer and receiver (414
-            to 35), servos and remaining systems (116 to 342). Each motor gets
-            an equal share. Structure is one movable mass point. CG on each axis
+            propellers and controllers (842 to 359), flight controller and
+            receiver (414 to 35), servos and remaining systems (116 to 342). A
+            companion computer takes a 28.5 g share of avionics and a power
+            board 36 g of the remaining systems, from their data sheets. Each
+            motor gets an equal share. Structure is one movable mass point. CG on each axis
             is the sum of mass × position divided by total mass. This does not
             establish flight stability.
           </p>

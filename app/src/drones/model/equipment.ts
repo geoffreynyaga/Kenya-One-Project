@@ -3,20 +3,37 @@ import type { Geometry } from "./designFields";
 import type { Evaluation } from "./evaluate";
 import { readText, toText } from "./fields";
 import type { Point } from "./mesh";
-import { envelopeMm, payloadPlan } from "./payloadFields";
+import { ENVELOPE, envelopeMm, payloadPlan } from "./payloadFields";
 import type { Draft } from "./study";
 
 import { selectedHardware } from "./hardware";
+import {
+  AVIONICS_PARTS,
+  estimateSize,
+  type SizeEstimate,
+} from "./referenceParts";
 import { motorCount } from "./powerSystem";
 export { motorCount } from "./powerSystem";
 
 export const dimensions = ["length", "width", "height"] as const;
 export const positiveMm = z.number().positive();
+/** Parts a design can go without, by the ID of the part. */
+export const OPTIONAL_PARTS = {
+  companion: "Companion computer",
+  powerboard: "Power distribution board",
+} as const;
+export type OptionalPart = keyof typeof OPTIONAL_PARTS;
+export const optionalParts = Object.keys(OPTIONAL_PARTS) as OptionalPart[];
+export const fittedKey = (id: OptionalPart) => `equipment.${id}.fitted`;
+export const isFitted = (draft: Draft, id: OptionalPart) =>
+  draft.choices[fittedKey(id)] === "yes" &&
+  !draft.provisional.includes(fittedKey(id));
 export const setupId = (draft: Draft) =>
   [
     motorCount(draft),
     draft.choices.payloadShape ?? "cargo",
     draft.choices.hardwareId,
+    ...optionalParts.filter((id) => isFitted(draft, id)),
   ]
     .filter(Boolean)
     .join("-");
@@ -25,6 +42,8 @@ export type Kind =
   | "motor"
   | "esc"
   | "computer"
+  | "companion"
+  | "powerboard"
   | "receiver"
   | "servo"
   | "camera"
@@ -39,7 +58,10 @@ export interface Part {
   point: Point;
   kg: number | null;
   sizeMm: Point | null;
+  /** What to draw while `sizeMm` is unknown. Never used in a check. */
+  estimate?: SizeEstimate | null;
   propDiameterMm: number | null;
+  propPitchMm?: number | null;
   provisional: boolean;
   invalid: boolean;
 }
@@ -64,6 +86,61 @@ export function balance(parts: Part[]): Point | null {
   ) as Point;
 }
 
+/** The size to draw in mm, whether or not a person has settled it. */
+export const drawnSize = (part: Part) =>
+  part.sizeMm ?? part.estimate?.sizeMm ?? null;
+
+export function overlaps(a: Part, b: Part) {
+  if (!a.sizeMm || !b.sizeMm) return false;
+  return a.point.every(
+    (x, i) =>
+      Math.abs(x - b.point[i]) * 2000 + 1e-7 < a.sizeMm![i] + b.sizeMm![i]
+  );
+}
+
+const SPREAD_STEP = 0.005;
+const SPREAD_TRIES = 200;
+
+/**
+ * Moves each suggested centreline position clear of the parts before it, along
+ * a body or across a wing without one. Positions a person set never move.
+ */
+function spread(parts: Part[], axis: 0 | 1) {
+  const drawn = (part: Part) => ({ ...part, sizeMm: drawnSize(part) });
+  const settled = parts.filter((part) => !part.provisional).map(drawn);
+  for (const part of parts) {
+    if (!part.provisional || part.kind === "systems") continue;
+    if (part.kind === "structure") continue;
+    const trial = drawn(part);
+    if (part.point[1] === 0)
+      for (let i = 0; i < SPREAD_TRIES; i++) {
+        trial.point = [...part.point];
+        trial.point[axis] += (i % 2 ? 1 : -1) * Math.ceil(i / 2) * SPREAD_STEP;
+        if (!settled.some((other) => overlaps(trial, other))) {
+          part.point = trial.point;
+          break;
+        }
+      }
+    settled.push({ ...trial, point: part.point });
+  }
+}
+
+function startingEnvelope(preview: Draft): SizeEstimate | null {
+  const sides = Object.values(ENVELOPE).map(({ id, schema }) => {
+    const reading = readText(preview.choices[id] ?? "", schema);
+    return reading.status === "ok" ? reading.value : null;
+  });
+  return sides.includes(null)
+    ? null
+    : {
+        name: "Starting payload size",
+        sizeMm: sides as Point,
+        source: "",
+        propDiameterMm: null,
+        confirmable: false,
+      };
+}
+
 // Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1.
 // Reference grams are ratios within each budget, never additional aircraft mass.
 // Component centres are editable layout suggestions, not installation clearances.
@@ -71,7 +148,9 @@ export function equipment(
   draft: Draft,
   geometry: Geometry,
   result: Evaluation | null,
-  landing = false
+  landing = false,
+  /** The draft with its starting values filled in, for drawing only. */
+  preview = draft
 ) {
   const { wing, body } = geometry;
   const parts: Part[] = [];
@@ -86,12 +165,14 @@ export function equipment(
   const budgets = new Map(result?.items.map((item) => [item.label, item.kg]));
   const payload = landing ? plan.landingKg : plan.phases[0]?.massKg;
   if (result && payload != null) budgets.set("Payload", payload);
+  const estimate = (kind: Kind, group: string, kg: number | null) =>
+    group === "Payload" ? startingEnvelope(preview) : estimateSize(kind, kg);
   const add = (
     id: string,
     name: string,
     kind: Kind,
     group: string,
-    preview: Point,
+    suggested: Point,
     share = 1
   ) => {
     let provisional = false;
@@ -104,7 +185,7 @@ export function equipment(
       const reading = readText(text ?? "", coordinate);
       if (reading.status === "ok") return reading.value / 1000;
       if (text !== undefined) invalid = true;
-      return preview[i];
+      return suggested[i];
     }) as Point;
     const mass = budgets.get(group);
     const hardware =
@@ -122,15 +203,18 @@ export function equipment(
       group === "Payload"
         ? envelopeMm(draft)
         : (hardware?.sizeMm ?? (size.includes(null) ? null : (size as Point)));
+    const kg = mass === undefined ? null : (hardware?.kg ?? mass * share);
     parts.push({
       id,
       name,
       kind,
       group,
       point,
-      kg: mass === undefined ? null : (hardware?.kg ?? mass * share),
+      kg,
       sizeMm,
+      estimate: sizeMm ? null : estimate(kind, group, kg),
       propDiameterMm: kind === "motor" ? (kit?.propDiameterMm ?? null) : null,
+      propPitchMm: kind === "motor" ? kit?.propPitchMm : null,
       provisional,
       invalid,
     });
@@ -146,21 +230,33 @@ export function equipment(
       "Payload",
       centre(0.22)
     );
+  const companion = isFitted(draft, "companion");
+  const companionG = companion ? 1000 * AVIONICS_PARTS.companion.kg : 0;
+  const avionicsG = 414 + 35 + companionG;
   add(
     "computer",
-    "Flight computer + GPS",
+    "Flight controller + GPS",
     "computer",
     "Avionics",
     centre(0.68),
-    414 / (414 + 35)
+    414 / avionicsG
   );
+  if (companion)
+    add(
+      "companion",
+      OPTIONAL_PARTS.companion,
+      "companion",
+      "Avionics",
+      centre(0.585),
+      companionG / avionicsG
+    );
   add(
     "receiver",
     "Radio receiver",
     "receiver",
     "Avionics",
     centre(0.81),
-    35 / (414 + 35)
+    35 / avionicsG
   );
   const wingAt = (y: number, fraction: number): Point => {
     const out =
@@ -209,18 +305,30 @@ export function equipment(
       58 / (116 + 300 + 42)
     );
   }
+  const powerboard = isFitted(draft, "powerboard");
+  const powerboardG = powerboard ? 1000 * AVIONICS_PARTS.powerboard.kg : 0;
+  if (powerboard)
+    add(
+      "powerboard",
+      OPTIONAL_PARTS.powerboard,
+      "powerboard",
+      "Subsystems",
+      centre(0.42),
+      powerboardG / (116 + 300 + 42)
+    );
   add(
     "systems",
     "Wiring + other systems",
     "systems",
     "Subsystems",
     centre(0.94),
-    (300 + 42) / (116 + 300 + 42)
+    (300 + 42 - powerboardG) / (116 + 300 + 42)
   );
   add("structure", "Airframe mass centre", "structure", "Structure", [
     root / 4,
     0,
     0,
   ]);
+  spread(parts, body ? 0 : 1);
   return parts;
 }

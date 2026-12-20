@@ -1,7 +1,15 @@
 import { counts, changeDriveCount } from "./powerSystem";
 import { HARDWARE } from "./hardware";
 import { geometryOf } from "./designFields";
-import { equipment, keyFor, axisKeys, coordinate } from "./equipment";
+import {
+  axisKeys,
+  coordinate,
+  equipment,
+  fittedKey,
+  keyFor,
+  OPTIONAL_PARTS,
+  optionalParts,
+} from "./equipment";
 import { z } from "zod";
 
 import { optionLabel, writeChoices, type FieldSpec } from "./fields";
@@ -78,6 +86,19 @@ function proposalFields(draft: Draft): FieldSpec[] {
         note: kit.battery.name,
       })),
     },
+    ...optionalParts.map(
+      (id): FieldSpec => ({
+        id: fittedKey(id),
+        kind: "choice",
+        step: "design",
+        label: OPTIONAL_PARTS[id],
+        hint: "Whether this part is fitted. Its mass comes out of the existing mass total.",
+        options: [
+          { value: "yes", label: "Fitted", note: "Needs a position" },
+          { value: "no", label: "Not fitted", note: "Left out" },
+        ],
+      })
+    ),
     ...positions,
   ];
 }
