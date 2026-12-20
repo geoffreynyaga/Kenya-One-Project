@@ -459,10 +459,12 @@ function createScene(host: HTMLDivElement, props: Props) {
     let hit = ray.intersectObject(gear, true)[0]?.object;
     if (!hit) return;
     while (hit.parent && hit.parent !== gear) hit = hit.parent;
-    const normal =
-      Math.abs(camera.getWorldDirection(new T.Vector3()).z) < 0.15
-        ? new T.Vector3(0, 1, 0)
-        : new T.Vector3(0, 0, 1);
+    // The plane must face the camera, or a small drag moves the part metres.
+    const facing = camera.getWorldDirection(new T.Vector3());
+    const normal = new T.Vector3(0, 0, 1);
+    if (Math.abs(facing.z) < 0.15)
+      if (Math.abs(facing.x) > Math.abs(facing.y)) normal.set(1, 0, 0);
+      else normal.set(0, 1, 0);
     plane.setFromNormalAndCoplanarPoint(normal, hit.position);
     if (!ray.ray.intersectPlane(plane, offset)) return;
     offset.sub(hit.position);
