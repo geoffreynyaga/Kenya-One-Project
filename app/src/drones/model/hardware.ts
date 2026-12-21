@@ -56,7 +56,8 @@ interface Family {
   drives: Drive[];
 }
 
-const CELL_V = 3.7;
+/** Nominal cell voltage in millivolts, so that a pack voltage is exact. */
+const CELL_MV = 3700;
 
 // Matched reference options for the offline drone workspace. Store one ID
 // per design so a saved study cannot combine unrelated test points and props.
@@ -210,7 +211,7 @@ export const HARDWARE: Hardware[] = FAMILIES.flatMap(
   ({ cells, id, motor, esc, packs, drives }) =>
     packs.flatMap(({ mAh, c, grams, sizeMm, source }) =>
       drives.map(({ kv, prop, testV, testA, testThrustG }): Hardware => {
-        const volts = cells * CELL_V;
+        const volts = (cells * CELL_MV) / 1000;
         return {
           id: `${id}-${kv}-${prop.diameter}-${mAh}`,
           name: `${motor.model} ${kv} KV · APC ${prop.diameter}×${prop.pitch}E · ${cells}S ${mAh} mAh`,
