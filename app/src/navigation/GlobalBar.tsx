@@ -58,6 +58,13 @@ export default function GlobalBar() {
         >
           DRONES
         </NavLink>
+        <a
+          href="/agents/drone-study.md"
+          title="How an agent writes a drone study file"
+          className={`${tab} text-ink-faint hover:text-accent`}
+        >
+          AGENTS
+        </a>
         <div className="flex-1" />
         {pathname === "/" ? (
           <div className="flex items-center border-l border-rule-mid px-[22px] font-mono text-meta tracking-tab text-ink-faint">

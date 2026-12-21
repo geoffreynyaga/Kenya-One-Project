@@ -1,0 +1,25 @@
+{
+  "format": "ostrich-drone-study",
+  "study": {
+    "schema": 1,
+    "id": "wingtra-one",
+    "name": "WingtraOne GEN II",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "updatedAt": "2026-12-21T00:00:00.000Z",
+    "version": 0,
+    "draft": {
+      "choices": {
+        "launch": "vtol",
+        "layout": "flying-wing",
+        "lift": "tail-sitter",
+        "motorCount": "2",
+        "referenceAirframe": "wingtra-one"
+      },
+      "provisional": [],
+      "locked": [],
+      "parent": null
+    },
+    "revisions": [],
+    "pins": []
+  }
+}

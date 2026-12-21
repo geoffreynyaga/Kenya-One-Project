@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 
+import { GUIDE_PATH } from "../guide/guidePath";
 import type { StudyRecord } from "../model/study";
 import { studyKeys } from "../state/studyKeys";
 import { getStudyStore } from "../storage/studyStore";
@@ -149,7 +150,12 @@ export function StudyList() {
             </table>
             <p className="m-0 -mt-2 text-small text-ink-muted">
               Stored in this browser, apart from general aviation projects. To
-              import a study, drop its file anywhere on this page.
+              import a study, drop its file anywhere on this page. To have an
+              agent write one, send it the{" "}
+              <a className="text-ink" href={GUIDE_PATH}>
+                guide for agents
+              </a>
+              , which explains every entry and has example files.
             </p>
           </>
         ) : null}

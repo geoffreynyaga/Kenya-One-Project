@@ -10,6 +10,7 @@ export function NameForm({
   initial = "",
   submitLabel,
   pending = false,
+  wide = false,
   onSubmit,
   children,
 }: {
@@ -17,6 +18,8 @@ export function NameForm({
   initial?: string;
   submitLabel: string;
   pending?: boolean;
+  /** Room for a list beside the name. */
+  wide?: boolean;
   onSubmit: (name: string) => void;
   children?: ReactNode;
 }) {
@@ -32,7 +35,7 @@ export function NameForm({
 
   return (
     <main className="flex flex-1 items-center justify-center px-5 py-10">
-      <form noValidate onSubmit={submit} className="studio-panel w-full max-w-[440px] p-6">
+      <form noValidate onSubmit={submit} className={`studio-panel w-full p-6 ${wide ? "max-w-[1080px]" : "max-w-[440px]"}`}>
         <h1 className="m-0 mb-4 text-lead font-semibold text-ink">
           <label htmlFor="study-name">{title}</label>
         </h1>
@@ -58,12 +61,12 @@ export function NameForm({
             {error}
           </p>
         ) : null}
+        {children}
         <div className="mt-5">
           <Button primary type="submit" disabled={pending}>
             {submitLabel}
           </Button>
         </div>
-        {children}
       </form>
     </main>
   );

@@ -1,0 +1,523 @@
+# How to write a drone study file for Ostrich
+
+Ostrich is a browser app for the early design of a fixed-wing or VTOL drone. A study is one JSON file. You write the file, a person imports it, and the app does the calculations and draws the aircraft. There is no API and nothing to log in to. Studies stay in the person's browser.
+
+Links here are relative to the site that served this file.
+
+## Steps
+
+1. Ask the person for the mission: what it carries, how far, how long, how high, and how it launches and lands.
+2. Pick the closest file under [Existing designs](#existing-designs), or start from the [annotated file](#annotated-file).
+3. Change its entries. Follow the rules below.
+4. Save it as a .json file without comments and give it to the person.
+5. The person opens /drones on this site and drops the file anywhere on the page. It opens on the 3D design.
+6. Steps with something missing or wrong are marked in red. Ask the person what they show, correct the file, and give it a new id.
+
+## Rules
+
+1. Every value in choices is text, including numbers: "15", not 15. Use the unit in the comment. Leave out thousands separators and units.
+2. Leave out what you do not know. The app marks a missing entry in red, or suggests a value with its source and marks it PROVISIONAL. Both are better than a guess.
+3. If you suggest a value yourself, put it in choices and put its id in provisional. The app shows it as PROVISIONAL and calculates nothing from it until the person confirms it. Tell the person where each one came from.
+4. Never put a calculated result in the file. Mass, wing area, energy and balance are worked out by the app and have no entry.
+5. Give every file a new id. If the browser already holds a study with that id, the import keeps the person's own entries and ignores yours.
+6. Spell ids and options exactly as shown. An unknown id is ignored without a message, and an unknown option counts as not chosen.
+7. Leave revisions and pins empty and parent null. A saved version whose checksum does not match makes the app refuse the whole file.
+
+## What the app does not work out
+
+- Fuel. Only battery flight is calculated.
+- Energy used in hover and in the change to forward flight. A VTOL needs more battery than the result shows.
+- Materials. Structure is a share of take-off mass, so a foam or carbon airframe differs only in the structureShare you give it.
+- More or fewer than four separate lift rotors, or the third motor of a tilting tricopter.
+- Stability. Balance limits have to come from the person.
+
+## Smallest useful file
+
+The app opens this on Design with a full set of suggested dimensions to confirm.
+
+```json
+{
+  "format": "ostrich-drone-study",
+  "study": {
+    "schema": 1,
+    "id": "replace-with-a-new-uuid",
+    "name": "Hand-launched mapper",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "updatedAt": "2026-12-21T00:00:00.000Z",
+    "version": 0,
+    "draft": {
+      "choices": {
+        "launch": "hand",
+        "layout": "conventional",
+        "role": "survey",
+        "profile": "overhead",
+        "payloadMass": "0.45"
+      },
+      "provisional": [],
+      "locked": [],
+      "parent": null
+    },
+    "revisions": [],
+    "pins": []
+  }
+}
+```
+
+## Annotated file
+
+Every entry the app reads, with what it is, its unit, its limits and when it is needed. Values are from the Standard VTOL survey design. An entry that design does not use is commented out. JSON has no comments, so remove them all before saving.
+
+```jsonc
+{
+  "format": "ostrich-drone-study",
+  "study": {
+    "schema": 1,
+    // Any text no other study uses, such as a new UUID. See rule 5.
+    "id": "replace-with-a-new-uuid",
+    // 1 to 80 characters, shown in the list of studies.
+    "name": "Standard VTOL survey",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "updatedAt": "2026-12-21T00:00:00.000Z",
+    "version": 0,
+    "draft": {
+      "choices": {
+        // ----- Launch and layout. Settle these first, they decide what else is asked -----
+        // Launch method. How the aircraft goes from standing still to flying.
+        //   hand: Hand launch. Thrown by one person.
+        //   catapult: Catapult. Accelerated along a rail.
+        //   wheels: Wheeled takeoff. Rolls on landing gear.
+        //   vtol: VTOL. Lifts vertically, then cruises.
+        "launch": "vtol",
+        // Landing method. Needed when launch is catapult, and then only net or parachute. How the aircraft comes to rest. Choose the recovery equipment available at the landing site.
+        //   skid: Belly or skid. Slides on the airframe.
+        //   wheels: Wheels. Rolls to a stop.
+        //   vertical: Vertical. Descends onto a pad.
+        //   net: Net. Caught by a net or line.
+        //   parachute: Parachute. Descends under canopy.
+        // "landing": "skid | wheels | vertical | net | parachute",
+        // Aircraft layout. Which lifting surfaces the aircraft has and how they are arranged. Dimensions come later.
+        //   flying-wing: Flying wing. One wing, no separate tail.
+        //   canard: Canard. Small wing ahead of the main wing.
+        //   bwb: Blended wing body. Wide centre section that also lifts.
+        //   conventional: Conventional. Main wing, body and aft tail.
+        "layout": "conventional",
+        // Vertical lift arrangement. Needed when launch is vtol. What holds the aircraft up before the wing does. VTOL alone does not say this, and each arrangement passes through a different transition to cruise.
+        //   separate: Separate lift rotors. Lift rotors stop in cruise.
+        //   tilt: Tilting rotors. The same rotors lift and push.
+        //   tail-sitter: Tail-sitter. The whole aircraft pitches over.
+        "lift": "separate",
+        // A real aircraft to size from. Optional. Its published figures become estimates for entries left out.
+        //   Use the id of a design listed under Existing designs, or mission to size from the mission alone.
+        "referenceAirframe": "decode1",
+
+        // ----- Mission -----
+        // The person's own words. Optional. Kept for reading, never calculated from.
+        "brief": "Survey a site 15 km away with a 1 kg camera for 20 minutes and return. Separate lift rotors take off and land vertically.",
+        // Mission role. What the flight is for. The role describes the job and does not change the layout.
+        //   delivery: Delivery. Carries a load to a site.
+        //   survey: Survey. Covers an area with a sensor.
+        //   inspection: Inspection. Looks closely at one place.
+        //   interceptor: Interceptor. Reaches a moving target quickly.
+        //   custom: Custom. Described in the brief.
+        "role": "survey",
+        // Flight profile. The order of the flight phases. It decides which distances, altitudes and times are asked for next.
+        //   return: Out and back. Reach the site, then return to launch.
+        //   station-return: Out, stay, back. Work on station before returning.
+        //   one-way: One way. Land at the site.
+        //   overhead: Stay near launch. Work around the launch point.
+        "profile": "station-return",
+        // Outbound distance, km (above 0). Needed when profile is return, station-return or one-way. Distance flown over the ground from launch to the site, along the route you expect to fly.
+        "outboundKm": "15",
+        // Return distance, km (above 0). Needed when profile is return or station-return. Distance flown over the ground from the site back to launch. It can differ from the outbound distance when the route differs.
+        "returnKm": "15",
+        // Energy for the return. Needed when profile is return or station-return. Whether the energy loaded at launch has to cover both legs.
+        //   same: Same pack or tank. One load covers the whole flight.
+        //   replenished: Swapped or recharged at the site. Each leg starts full.
+        "pack": "same",
+        // Where the map starts, as JSON text with name, latitude and longitude. Optional. It changes no result.
+        // "mapOrigin": "",
+
+        // ----- Altitude, all in altitudeUnit -----
+        // Altitude unit. Optional. Switching converts the heights already entered. One foot is 0.3048 m.
+        //   m: m. Metres.
+        //   ft: ft. Feet.
+        // "altitudeUnit": "m | ft",
+        // Launch elevation, m. Height of the launch point above mean sea level. Sea level is 0, and places below it are negative.
+        "launchElevation": "0",
+        // Maximum altitude, m. The highest the aircraft may fly on this mission. It is a limit, so it does not set the cruise altitude.
+        "ceiling": "120",
+        // Maximum measured. Local airspace limits are usually given above the ground, and charted ones above sea level.
+        //   launch: Above launch. Measured from the launch point.
+        //   sea: Above sea level. Measured from mean sea level.
+        "ceilingDatum": "launch",
+        // Flight altitudes measured. The reference for every level height below.
+        //   launch: Above launch. Measured from the launch point.
+        //   sea: Above sea level. Measured from mean sea level.
+        "cruiseDatum": "launch",
+        // Outbound altitude, m. Needed when profile is return, station-return or one-way. The level height held on the way to the site.
+        "outboundAltitude": "120",
+        // On-station altitude, m. Needed when profile is station-return or overhead. The level height held while working on station.
+        "stationAltitude": "120",
+        // Return altitude, m. Needed when profile is return or station-return. The level height held on the way back. With the load gone it may differ from the outbound height.
+        "returnAltitude": "120",
+
+        // ----- Time, all in timeUnit -----
+        // Time unit. Optional. Switching converts the times already entered.
+        //   min: min. Minutes.
+        //   h: h. Hours.
+        // "timeUnit": "min | h",
+        // What the time limits. The same two hours is a different requirement in each case. Airborne time and time on station are minimums. A deadline is a maximum.
+        //   endurance: Time airborne, at least. From launch to landing.
+        //   station: Time on station, at least. Travel to and from the site is extra.
+        //   deadline: Whole flight, at most. Landed before the time runs out.
+        "timeMeasure": "station",
+        // Required time, min (above 0). The time the choice below refers to.
+        "requiredTime": "20",
+        // Time on station, min (above 0). Needed when profile is station-return and timeMeasure is not station. How long the aircraft works at the site between the outbound and return legs.
+        // "stationTime": "min",
+
+        // ----- Payload -----
+        // Payload at launch, kg (0 or more). Everything carried for the mission rather than for flying, such as a parcel with its packaging or a camera. Enter 0 to launch empty.
+        "payloadMass": "1",
+        // What happens to it. The change is taken at the end of the first flight phase. On a flight to a site, that is on arrival.
+        //   retain: Kept on board. Comes back unchanged.
+        //   deliver: Delivered. Some or all is left.
+        //   collect: Collected. More is picked up.
+        //   exchange: Exchanged. One load is left and another picked up.
+        "payloadEvent": "retain",
+        // Mass delivered, kg (above 0). Needed when payloadEvent is deliver or exchange. How much of the launch payload is left at the site. Packaging or a holder that comes back is not delivered.
+        // "deliveredMass": "kg",
+        // Mass collected, kg (above 0). Needed when payloadEvent is collect or exchange. What the aircraft picks up at the site and carries from then on.
+        // "collectedMass": "kg",
+        // Length, mm (above 0). Needed when the aircraft carries a load at any point. Longest size along the flight direction, with packaging and any space the load needs around it.
+        "payloadLength": "140",
+        // Width, mm (above 0). Needed when the aircraft carries a load at any point. Largest size across the span, with packaging.
+        "payloadWidth": "90",
+        // Height, mm (above 0). Needed when the aircraft carries a load at any point. Largest vertical size, with packaging.
+        "payloadHeight": "90",
+        // Where it is carried. Needed when the aircraft carries a load at any point. An internal load sets the size of the body. An external one adds drag.
+        //   internal: Inside the airframe. In a bay.
+        //   belly: Under the body. Out in the airflow.
+        //   wing: Under the wings. Out in the airflow.
+        "mount": "internal",
+
+        // ----- Shape. The app can suggest all of these, so leave out what is not known -----
+        // Wing outline. Needed when layout is not bwb. A break lets the inner and outer parts of each half taper and sweep differently.
+        //   straight: One panel a side. Root to tip.
+        //   cranked: Two panels a side. With a break.
+        "outline": "straight",
+        // Span, m (above 0). Tip to tip, measured flat as seen from above.
+        "span": "2.9483",
+        // Root chord, m (above 0). Wing depth from leading to trailing edge on the centreline, including any part hidden by the body.
+        "rootChord": "0.3276",
+        // Break position, % (above 0, below 100). Needed when outline is cranked, or layout is bwb. Where the inner panel ends, as a share of the half-span. On a blended wing body this is the edge of the centre body.
+        // "breakShare": "%",
+        // Break chord, m (above 0). Needed when outline is cranked, or layout is bwb. Wing depth at the break.
+        // "breakChord": "m",
+        // Tip chord, m (above 0). Wing depth at the tip.
+        //   Usual: 0.4 to 0.5 of the root chord with little sweep, 0.2 to 0.3 when swept.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 4.3, taper ratio.
+        "tipChord": "0.3276",
+        // Leading-edge sweep, degrees (above -90, below 90). Angle of the leading edge behind a line straight out from the side. Negative sweeps forward. With a break, this is the inner panel.
+        "sweep": "0",
+        // Outer sweep, degrees (above -90, below 90). Needed when outline is cranked, or layout is bwb. Leading-edge sweep from the break to the tip.
+        // "outerSweep": "degrees",
+        // Dihedral, degrees (above -90, below 90). Upward tilt of each half from level. Negative droops the tips.
+        //   Usual: Unswept: 5 to 7 for a low wing, 0 to 2 for a high one. Swept: 3 to 7 low, -5 to -2 high.
+        //   Source: Raymer, Aircraft Design, 6th ed., Table 4.2.
+        "dihedral": "2",
+        // Section thickness, % (above 0, below 100). Greatest thickness of the airfoil as a share of its chord. One value serves every wing and tail surface.
+        "thickness": "15",
+        // Body length, m (above 0). Needed when layout is conventional or canard. Nose to tail of the body, without tail surfaces. It is drawn and measured as an ellipse.
+        "bodyLength": "1.934475",
+        // Body width, m (above 0). Needed when layout is conventional or canard. At the widest point.
+        "bodyWidth": "0.15",
+        // Body height, m (above 0). Needed when layout is conventional or canard. At the tallest point.
+        "bodyHeight": "0.2",
+        // Nose ahead of wing, m. Needed when layout is conventional or canard. Distance from the nose back to the wing root leading edge.
+        "bodyNose": "0.7081",
+        // Tailplane span, m (above 0). Needed when layout is conventional. Tip to tip.
+        "tailplaneSpan": "0.7974",
+        // Tailplane root chord, m (above 0). Needed when layout is conventional. At the base.
+        "tailplaneRoot": "0.1993",
+        // Tailplane tip chord, m (above 0). Needed when layout is conventional. At the tip.
+        "tailplaneTip": "0.1993",
+        // Tailplane sweep, degrees (above -90, below 90). Needed when layout is conventional. Leading-edge sweep, positive backwards.
+        "tailplaneSweep": "0",
+        // Tailplane position, m. Needed when layout is conventional. How far its root leading edge is behind the wing root leading edge.
+        "tailplanePosition": "1.027075",
+        // Foreplane span, m (above 0). Needed when layout is canard. Tip to tip.
+        // "foreplaneSpan": "m",
+        // Foreplane root chord, m (above 0). Needed when layout is canard. At the base.
+        // "foreplaneRoot": "m",
+        // Foreplane tip chord, m (above 0). Needed when layout is canard. At the tip.
+        // "foreplaneTip": "m",
+        // Foreplane sweep, degrees (above -90, below 90). Needed when layout is canard. Leading-edge sweep, positive backwards.
+        // "foreplaneSweep": "degrees",
+        // Foreplane position, m. Needed when layout is canard. How far its root leading edge is ahead of the wing root leading edge.
+        // "foreplanePosition": "m",
+        // Fin height, m (above 0). Needed when layout is conventional or canard. From the top of the body to the tip.
+        "finSpan": "0.586",
+        // Fin root chord, m (above 0). Needed when layout is conventional or canard. At the base.
+        "finRoot": "0.1953",
+        // Fin tip chord, m (above 0). Needed when layout is conventional or canard. At the tip.
+        "finTip": "0.1953",
+        // Fin sweep, degrees (above -90, below 90). Needed when layout is conventional or canard. Leading-edge sweep, positive backwards.
+        "finSweep": "0",
+        // Fin position, m. Needed when layout is conventional or canard. How far its root leading edge is behind the wing root leading edge.
+        "finPosition": "1.028075",
+
+        // ----- Motors, battery and equipment -----
+        // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2. One goes on the nose, two or more along the wing.
+        "motorCount": "1",
+        // Matched motor, propeller, controller and battery, from the table under Power systems.
+        //   Leave out to size the battery from its specific energy instead.
+        "hardwareId": "at5220-6s-380-18-16000",
+        // Motor, propeller and controller of the four lift rotors, from the table under Lift motors.
+        //   Needed when lift is separate. Its voltage has to match the battery.
+        "liftSystemId": "mn5008-340-18-6s",
+        // How the load is drawn: cargo or camera. Optional, taken as cargo.
+        // "payloadShape": "cargo | camera",
+        // Companion computer. Optional.
+        // "equipment.companion.fitted": "yes",
+        // Power distribution board. Optional.
+        // "equipment.powerboard.fitted": "yes",
+        // Position of a part's centre in mm, from the leading edge of the wing root: x backwards, y to the right, z up.
+        //   The same three entries exist for battery, payload, computer, receiver, companion, powerboard, systems,
+        //   structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3.
+        //   Leave them all out unless the person gave positions. The app suggests a layout to confirm.
+        "equipment.battery.x": "60",
+        // Size of a part in mm, with .width and .height, for computer, receiver, companion, powerboard, left and right.
+        //   Leave out to use a named reference product.
+        "equipment.computer.length": "84.8",
+        // Foremost balance point allowed, mm behind the leading edge of the wing root. Optional.
+        //   Only from a stability analysis. Never estimate it.
+        // "cgForwardMm": "mm",
+        // Rearmost balance point allowed, in the same way.
+        // "cgAftMm": "mm",
+
+        // ----- Flight, mass and efficiency -----
+        // Cruise airspeed, km/h (above 0). True airspeed held in level flight, on every phase. In still air it is also the speed over the ground.
+        "cruiseSpeed": "90",
+        // Avionics, kg (0 or more). Autopilot, radio, navigation and wiring. It does not grow with the aircraft.
+        "avionicsMass": "1.3",
+        // Structure, % (0 or more, below 100). Airframe mass as a share of loaded mass. It is held fixed, so a longer wing does not get heavier here.
+        //   The app suggests 25.
+        //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, Example 3.1.
+        "structureShare": "25",
+        // Subsystems, % (0 or more, below 100). Actuators, landing gear and similar parts that grow with the aircraft, as a share of loaded mass.
+        //   The app suggests 5.
+        //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, Example 3.1.
+        "subsystemsShare": "5",
+        // Propulsion, % (0 or more, below 100). Needed when hardwareId is left out. Motor, controller and propeller as a share of loaded mass, without the battery.
+        //   The app suggests 10.
+        //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, Example 3.2.
+        "propulsionShare": "10",
+        // Friction coefficient (above 0). Drag that does not come from lift, per unit of wetted area. It covers friction and a usual amount of separation.
+        //   Usual: 0.0045 to 0.0055 for light propeller aircraft.
+        //   The app suggests 0.0055.
+        //   Source: Raymer, Aircraft Design, 6th ed., Table 12.3.
+        "friction": "0.0055",
+        // Oswald efficiency (above 0, up to 1). How close the drag due to lift comes to the least possible for this aspect ratio.
+        //   Usual: 0.7 to 0.85.
+        //   The app suggests 0.8.
+        //   Source: Raymer, Aircraft Design, 6th ed., p. 444.
+        "spanEfficiency": "0.8",
+        // Battery specific energy, Wh/kg (above 0). Needed when hardwareId is left out. Energy stored per kilogram of complete pack, with its casing and wiring. A bare cell stores more.
+        //   The app suggests 130.
+        //   Source: Gudmundsson, General Aviation Aircraft Design, Example 20-4.
+        "specificEnergy": "130",
+        // Usable charge, % (above 0, up to 100). Share of the stored energy you are willing to draw before the pack counts as empty. Take it from the cell maker's discharge limit.
+        "usableShare": "80",
+        // Discharge efficiency, % (above 0, up to 100). Share of the drawn energy that reaches the pack terminals rather than heating the pack. Take it from the pack's test data.
+        "packEfficiency": "95",
+        // Controller efficiency, % (above 0, up to 100). Electrical power out of the speed controller over power in.
+        //   The app suggests 98.
+        //   Source: Raymer, Aircraft Design, 6th ed., p. 756.
+        "controllerEfficiency": "98",
+        // Motor efficiency, % (above 0, up to 100). Shaft power out over electrical power in, at the cruise setting.
+        //   The app suggests 95.
+        //   Source: Raymer, Aircraft Design, 6th ed., p. 756.
+        "motorEfficiency": "95",
+        // Propeller efficiency, % (above 0, up to 100). Thrust times airspeed over shaft power, at cruise.
+        //   The app suggests 80.
+        //   Source: Raymer, Aircraft Design, 6th ed., p. 756.
+        "propellerEfficiency": "80",
+
+        // ----- Energy -----
+        // Climb rate, m/s (above 0). Vertical speed held in every climb, flown at the cruise airspeed. A faster climb needs more power for less time.
+        "climbRate": "5",
+        // Electronics power, W (0 or more). Average draw of the autopilot, radio, payload and anything else on the main battery, for the whole flight.
+        "auxiliaryPower": "43",
+        // Headwind, km/h (0 or more). Wind against the aircraft, taken on the way out and on the way back. Enter 0 for still air.
+        "headwind": "0",
+        // Reserve, % (0 or more, below 100). Share of the usable battery energy that must be left at landing.
+        "reserveShare": "10",
+        // Battery power limit, W/kg (above 0). Needed when hardwareId is left out. The most power the pack can give continuously, per kilogram of pack. From the cell maker: rated continuous current times voltage, over pack mass.
+        "packPower": "600",
+
+        // ----- Evidence -----
+        // Maximum lift coefficient (above 0). The most lift the whole wing gives before it stalls, per unit of wing area and dynamic pressure. Take it from tests of your section at this size. A finite wing gives less than its section does.
+        "maxLift": "1.3",
+        // Launch airspeed, km/h (above 0). Needed when launch is not vtol. Airspeed as the aircraft leaves the hand, the rail or the ground. It has to be safely above the stalling speed.
+        // "launchSpeed": "km/h",
+
+        // ----- Limits, priorities and search -----
+        // Widest span allowed, m (above 0). Needed because the mass model charges nothing for a longer wing. Set it from the launcher, transport or storage.
+        "spanLimit": "3.54",
+        // Heaviest take-off allowed, kg (above 0). Optional. From the launcher, the operating rules or who has to lift it. Leave blank for no limit.
+        // "massLimit": "kg",
+        // Low take-off mass, 0 to 100. Optional, taken as 0. Mass as it leaves the ground, with payload and battery.
+        "weight.mass": "100",
+        // Low energy use, 0 to 100. Optional, taken as 0. Energy drawn from the battery over the whole flight.
+        "weight.energy": "100",
+        // Endurance, 0 to 100. Optional, taken as 0. Judged by average power in flight. The battery is sized to the mission, so a design that draws less power is the one that would stay up longer on the same battery.
+        // "weight.power": "0 to 100",
+        // Lift-to-drag ratio, 0 to 100. Optional, taken as 0. The lowest value over the flight phases, at the cruise airspeed.
+        // "weight.glide": "0 to 100",
+        // Compact span, 0 to 100. Optional, taken as 0. Tip to tip.
+        // "weight.span": "0 to 100",
+        // Method. Optional. Both try the same number of designs between the same bounds. Neither can prove that nothing better exists.
+        //   random: Random. Covers the whole range evenly..
+        //   evolution: Evolution. Breeds new designs from the better ones found so far..
+        "searchMethod": "evolution",
+        // How far to look, +/- % (above 0, below 100). Optional. How far each wing dimension may move from the current design, either way.
+        "searchReach": "20",
+        // Repeat number (whole number, 0 or more). Optional. The same number on the same design always gives the same search. Change it to try other shapes. Blank counts as 0.
+        // "searchSeed": "number",
+      },
+      // Ids of entries in choices that you suggested and the person has not agreed to. See rule 3.
+      "provisional": [],
+      // Ids of entries the app must not change.
+      "locked": [],
+      "parent": null
+    },
+    // Saved versions. Each carries a checksum, so leave this empty and let the app fill it.
+    "revisions": [],
+    "pins": []
+  }
+}
+```
+
+## Existing designs
+
+Each file imports as it is. The person can also pick one in the app at /drones/create, under Start from. The first 3 are complete studies with every entry filled in. The rest name a real aircraft in referenceAirframe, and the app fills in its published figures as PROVISIONAL.
+
+| File | Design | What it holds |
+| --- | --- | --- |
+| [vtol-survey.json](/agents/designs/vtol-survey.json) | Standard VTOL survey | Complete study. 2.95 m span - 1 kg payload - 15 km each way, 20 min on station |
+| [tail-sitter-inspection.json](/agents/designs/tail-sitter-inspection.json) | Tail-sitter inspection | Complete study. 2 m span - 0.5 kg payload - 8 km each way, 10 min on station |
+| [hand-launched-survey.json](/agents/designs/hand-launched-survey.json) | Hand-launched survey | Complete study. 2.26 m span - 0.45 kg payload - 45 min near launch |
+| [decode1.json](/agents/designs/decode1.json) | University of Southampton Decode-1 | 2.95 m span |
+| [decode2.json](/agents/designs/decode2.json) | University of Southampton Decode-2 | 3.94 m span |
+| [spotter.json](/agents/designs/spotter.json) | University of Southampton SPOTTER | 4.20 m span |
+| [mugin-ev350.json](/agents/designs/mugin-ev350.json) | Mugin EV350 | 3.5 m span - 23 kg take-off - 2 kg payload - up to 3 h - carbon fibre |
+| [mugin-ev460.json](/agents/designs/mugin-ev460.json) | Mugin EV460 | 4.6 m span - 42 kg take-off - 8 kg payload - 1.5 to 2 h - carbon fibre |
+| [yangda-fw250.json](/agents/designs/yangda-fw250.json) | Yangda FW250 | 2.5 m span - 12 kg take-off - 1.5 to 2.5 h |
+| [yangda-sky-fury.json](/agents/designs/yangda-sky-fury.json) | Yangda Sky Fury | 2.506 m span - 13.75 kg take-off - 1.8 to 2.6 h - carbon fibre |
+| [yangda-fw320.json](/agents/designs/yangda-fw320.json) | Yangda FW320 | 3.2 m span - 23 kg take-off - 1.2 to 2.6 h |
+| [yangda-fw320-pro.json](/agents/designs/yangda-fw320-pro.json) | Yangda FW320 Pro | 3.2 m span - 24.8 kg take-off - 1.5 to 2.6 h - carbon fibre |
+| [yangda-sky-whale-mini.json](/agents/designs/yangda-sky-whale-mini.json) | Yangda Sky Whale Mini | 3.375 m span - 18.5 kg take-off - 1.7 to 2.5 h |
+| [yangda-sky-fury-pro.json](/agents/designs/yangda-sky-fury-pro.json) | Yangda Sky Fury Pro | 3.5 m span - 35 kg take-off - 10 kg payload - 2.8 h empty |
+| [yangda-sky-whale.json](/agents/designs/yangda-sky-whale.json) | Yangda Sky Whale | 3.914 m span - 34 kg take-off - 1.5 to 2.7 h |
+| [yangda-sky-fury-max.json](/agents/designs/yangda-sky-fury-max.json) | Yangda Sky Fury Max | 3.95 m span - 31 kg take-off - 5 kg payload - 2.8 h empty |
+| [yangda-sky-fury-max-hybrid.json](/agents/designs/yangda-sky-fury-max-hybrid.json) | Yangda Sky Fury Max Hybrid | 4.42 m span - 40 kg take-off - 10 kg payload - 6 h or more empty |
+| [mugin-gv293.json](/agents/designs/mugin-gv293.json) | Mugin GV293 | 2.93 m span - 23 kg take-off - 3 kg payload - up to 5 h - carbon fibre |
+| [mugin-gv360.json](/agents/designs/mugin-gv360.json) | Mugin GV360 | 3.6 m span - 40 kg take-off - 6 kg payload - up to 4 h - carbon fibre |
+| [mugin-gv400.json](/agents/designs/mugin-gv400.json) | Mugin GV400 | 4 m span - 25 kg take-off - 4 kg payload - up to 5 h - carbon fibre |
+| [mugin-gv472.json](/agents/designs/mugin-gv472.json) | Mugin GV472 | 4.72 m span - 42 kg take-off - 8 kg payload - up to 5 h - carbon fibre |
+| [mugin-gv500.json](/agents/designs/mugin-gv500.json) | Mugin GV500 | 5 m span - 100 kg take-off - 20 kg payload - up to 5 h - carbon fibre |
+| [mugin-gv600.json](/agents/designs/mugin-gv600.json) | Mugin GV600 | 6 m span - 110 kg take-off - 25 kg payload - up to 5 h - carbon fibre |
+| [foxtech-baby-shark.json](/agents/designs/foxtech-baby-shark.json) | Foxtech Baby Shark 260 | 2.5 m span - 13 kg take-off - composite |
+| [foxtech-great-shark.json](/agents/designs/foxtech-great-shark.json) | Foxtech Great Shark 330 | 3.3 m span - 20 kg take-off - Kevlar |
+| [foxtech-nimbus.json](/agents/designs/foxtech-nimbus.json) | Foxtech Nimbus | 1.8 m span - 5 kg take-off - 0.7 kg payload - EPO foam |
+| [heewing-t2-cruza.json](/agents/designs/heewing-t2-cruza.json) | HeeWing T2 Cruza VTOL | 1.22 m span - 3.5 kg take-off - EPP foam |
+| [heewing-t1-ranger.json](/agents/designs/heewing-t1-ranger.json) | HeeWing T1 Ranger VTOL | 0.73 m span - 0.75 kg take-off - up to 35 min - EPP foam |
+| [wingtra-one.json](/agents/designs/wingtra-one.json) | WingtraOne GEN II | 1.25 m span - 4.5 kg take-off - 0.8 kg payload - up to 59 min |
+| [aerovironment-quantix.json](/agents/designs/aerovironment-quantix.json) | AeroVironment Quantix Recon | 0.975 m span - 2.27 kg take-off |
+| [shield-ai-v-bat.json](/agents/designs/shield-ai-v-bat.json) | Shield AI V-BAT | 3.8 m span - 75 kg take-off - 18.1 kg payload - more than 12 h |
+| [sensefly-ebee-x.json](/agents/designs/sensefly-ebee-x.json) | senseFly eBee X | 1.16 m span - 1.6 kg take-off - up to 90 min - EPP foam |
+| [aerovironment-raven.json](/agents/designs/aerovironment-raven.json) | AeroVironment Raven RQ-11B | 1.4 m span - 2.2 kg take-off - 60 to 90 min |
+| [aerovironment-puma.json](/agents/designs/aerovironment-puma.json) | AeroVironment Puma 3 AE | 2.8 m span - 7 kg take-off - up to 3 h |
+| [trimble-ux5.json](/agents/designs/trimble-ux5.json) | Trimble UX5 | 1 m span - 2.5 kg take-off - up to 50 min - EPP foam on a carbon frame |
+| [eflite-apprentice.json](/agents/designs/eflite-apprentice.json) | E-flite Apprentice STS trainer | 1.5 m span - 2 kg take-off |
+
+## Published figures
+
+Figures from the maker or seller linked in each row, for judging whether a new design is reasonable. An estimated wing area is worked out from the take-off mass and stall speed where both are published, and otherwise from a usual aspect ratio. A dash means not published.
+
+| referenceAirframe | Aircraft | Launch, layout, lift | Span m | Length m | Wing area m^2 | Take-off kg | Payload kg | Cruise m/s | Stall m/s | Endurance | Material |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| mugin-ev350 | [Mugin EV350](https://www.muginuav.com/product/mugin-ev350-carbon-fiber-full-electric-vtol-uav-platform/) | vtol, conventional, separate | 3.5 | 1.86 | 1 | 23 | 2 | 21 to 24 | 16 | up to 3 h | carbon fibre |
+| mugin-ev460 | [Mugin EV460](https://www.muginuav.com/product/mugin-ev460-full-electric-carbon-fiber-uav-platform-10kg-payload/) | vtol, conventional, separate | 4.6 | 2.18 | 1.6 | 42 | 8 | 21 to 24 | 18 | 1.5 to 2 h | carbon fibre |
+| yangda-fw250 | [Yangda FW250](https://www.yangdaonline.com/yangda-fw-250-fixed-wing-vtol-plane/) | vtol, conventional, separate | 2.5 | 1.4 | 0.58 estimated | 12 | - | 19 to 25 | 16 | 1.5 to 2.5 h | - |
+| yangda-sky-fury | [Yangda Sky Fury](https://www.yangdaonline.com/yangda-sky-fury-electric-long-endurance-vtol-drone/) | vtol, conventional, separate | 2.506 | 1.46 | 0.66 estimated | 13.75 | - | 19 to 28 | 16 | 1.8 to 2.6 h | carbon fibre |
+| yangda-fw320 | [Yangda FW320](https://www.yangdaonline.com/yangda-fw-320-fixed-wing-vtol-plane/) | vtol, conventional, separate | 3.2 | 1.2 | 1.11 estimated | 23 | - | 19 to 28 | 16 | 1.2 to 2.6 h | - |
+| yangda-fw320-pro | [Yangda FW320 Pro](https://www.yangdaonline.com/yangda-fw-320-pro-fixed-wing-vtol-plane/) | vtol, conventional, separate | 3.2 | 1.26 | 1.19 estimated | 24.8 | - | 19 to 28 | 16 | 1.5 to 2.6 h | carbon fibre |
+| yangda-sky-whale-mini | [Yangda Sky Whale Mini](https://www.yangdaonline.com/yangda-sky-whale-mini-electric-long-endurance-vtol-drone/) | vtol, conventional, separate | 3.375 | 1.73 | 0.89 estimated | 18.5 | - | 19 to 28 | 16 | 1.7 to 2.5 h | - |
+| yangda-sky-fury-pro | [Yangda Sky Fury Pro](https://www.yangdaonline.com/yangda-fw320-pro-vtol-drone-airframe-1788157251913889.html) | vtol, conventional, separate | 3.5 | 1.88 | 1.36 estimated | 35 | 10 | 21 | - | 2.8 h empty | - |
+| yangda-sky-whale | [Yangda Sky Whale](https://www.yangdaonline.com/yangda-sky-whale-heavy-lift-long-endurance-electric-vtol-drone/) | vtol, conventional, separate | 3.914 | 1.933 | 1.64 estimated | 34 | - | 19 to 28 | 16 | 1.5 to 2.7 h | - |
+| yangda-sky-fury-max | [Yangda Sky Fury Max](https://www.yangdaonline.com/yangda-sky-fury-max-vtol-drone-airframe.html) | vtol, conventional, separate | 3.95 | 1.83 | 1.73 estimated | 31 | 5 | 21 | - | 2.8 h empty | - |
+| yangda-sky-fury-max-hybrid | [Yangda Sky Fury Max Hybrid](https://www.yangdaonline.com/yangda-sky-fury-max-hybrid-vtol-drone-airframe.html), engine in cruise | vtol, conventional, separate | 4.42 | 2.075 | 2.17 estimated | 40 | 10 | 20 | - | 6 h or more empty | - |
+| mugin-gv293 | [Mugin GV293](https://www.muginuav.com/product/mugin-2-pro-2930mm-h-tail-full-carbon-fiber-vtol-uav-platform/), engine in cruise | vtol, conventional, separate | 2.93 | 2.021 | 0.97 | 23 | 3 | 21 to 23 | 18 | up to 5 h | carbon fibre |
+| mugin-gv360 | [Mugin GV360](https://www.muginuav.com/product/mugin-3-pro-3600mm-carbon-fiber-vtol-uav/), engine in cruise | vtol, conventional, separate | 3.6 | 2.42 | 1.32 | 40 | 6 | 30 to 32 | 24 | up to 4 h | carbon fibre |
+| mugin-gv400 | [Mugin GV400](https://www.muginuav.com/product/mugin-4-pro-4000mm-h-tail-full-carbon-fiber-vtol-uav-platform/), engine in cruise | vtol, conventional, separate | 4 | 2.021 | 1.22 | 25 | 4 | 21 to 24 | 18 | up to 5 h | carbon fibre |
+| mugin-gv472 | [Mugin GV472](https://www.muginuav.com/product/mugin-4720mm-h-tail-pro-carbon-fiber/), engine in cruise | vtol, conventional, separate | 4.72 | 2.45 | 1.66 | 42 | 8 | 28 to 32 | 24 | up to 5 h | carbon fibre |
+| mugin-gv500 | [Mugin GV500](https://www.muginuav.com/product/mugin-5-pro-5000mm-super-large-vtol-uav-platform/), engine in cruise | vtol, conventional, separate | 5 | 3.5 | 2.6 | 100 | 20 | 30 to 35 | 25 | up to 5 h | carbon fibre |
+| mugin-gv600 | [Mugin GV600](https://www.muginuav.com/product/mugin-6000mm-extra-large-huge-vtol-uav-platform/), engine in cruise | vtol, conventional, separate | 6 | 3.5 | 3.12 | 110 | 25 | 30 to 35 | 25 | up to 5 h | carbon fibre |
+| foxtech-baby-shark | [Foxtech Baby Shark 260](https://store.foxtech.com/baby-shark-260-vtol-new-folding-version) | vtol, conventional, separate | 2.5 | 1.4 | 0.63 estimated | 13 | - | 21 to 22 | 16 | - | composite |
+| foxtech-great-shark | [Foxtech Great Shark 330](https://f.foxtech.com/manual/greatshark-manual-240113.pdf) | vtol, conventional, separate | 3.3 | 1.75 | 1.21 estimated | 20 | - | 22 to 23 | - | - | Kevlar |
+| foxtech-nimbus | [Foxtech Nimbus](https://suasnews.com/2018/01/foxtech-nimbus-vtol) | vtol, conventional, tilt | 1.8 | 1.3 | 0.36 estimated | 5 | 0.7 | - | - | - | EPO foam |
+| heewing-t2-cruza | [HeeWing T2 Cruza VTOL](https://www.rotorama.com/product/heewing-t2-cruza-vtol-pnp) | vtol, conventional, tilt | 1.22 | 1.11 | 0.17 estimated | 3.5 | - | - | - | - | EPP foam |
+| heewing-t1-ranger | [HeeWing T1 Ranger VTOL](https://kiwiquads.co.nz/product/hee-wing-t1-ranger-vtol-fixed-wing-730mm-pnp) | vtol, conventional, tilt | 0.73 | 0.645 | 0.06 estimated | 0.75 | - | - | - | up to 35 min | EPP foam |
+| wingtra-one | [WingtraOne GEN II](https://www.korecgroup.com/wp-content/uploads/2023/12/Wingtra-Technical-Specifications.pdf) | vtol, flying-wing, tail-sitter | 1.25 | - | 0.26 estimated | 4.5 | 0.8 | 16 | - | up to 59 min | - |
+| aerovironment-quantix | [AeroVironment Quantix Recon](https://www.janes.com/defence-intelligence-insights/defence-news/aerovironment-introduces-quantix-recon-vtol-uav) | vtol, flying-wing, tail-sitter | 0.975 | - | 0.16 estimated | 2.27 | - | - | - | - | - |
+| shield-ai-v-bat | [Shield AI V-BAT](https://shield.ai/v-bat/), engine in cruise | vtol, conventional, tail-sitter | 3.8 | 2.9 | 1.60 estimated | 75 | 18.1 | - | - | more than 12 h | - |
+| sensefly-ebee-x | [senseFly eBee X](https://ageagle.com/wp-content/uploads/2025/05/eBee-X-2025-brochure-US-LETTER.pdf) | hand, flying-wing | 1.16 | - | 0.22 estimated | 1.6 | - | 11 to 30 | - | up to 90 min | EPP foam |
+| aerovironment-raven | [AeroVironment Raven RQ-11B](https://www.avinc.com/solution/raven-b/) | hand, conventional | 1.4 | 0.9 | 0.22 estimated | 2.2 | - | - | - | 60 to 90 min | - |
+| aerovironment-puma | [AeroVironment Puma 3 AE](https://www.avinc.com/solution/puma-3-ae/) | hand, conventional | 2.8 | 1.4 | 0.87 estimated | 7 | - | - | - | up to 3 h | - |
+| trimble-ux5 | [Trimble UX5](https://delair.aero/wp-content/uploads/2018/01/Delair-datasheet-UX5-WEB-Oct2017vA.pdf) | catapult, flying-wing | 1 | - | 0.17 estimated | 2.5 | - | 22.2 | - | up to 50 min | EPP foam on a carbon frame |
+| eflite-apprentice | [E-flite Apprentice STS trainer](https://www.amainhobbies.com/eflite-apprentice-sts-1.5m-rtf-basic-smart-trainer-electric-airplane-1500mm-efl370001/p1465508) | wheels, conventional | 1.5 | 1.08 | 0.25 estimated | 2 | - | - | - | - | - |
+
+### Ranges across the VTOL aircraft with separate lift rotors
+
+Use these to check a design. They are not limits.
+
+| Figure | Range | From |
+| --- | --- | --- |
+| Take-off mass over wing area, kg/m^2 | 20 to 38 | 8 with a published wing area |
+| Aspect ratio, span^2 over wing area | 8.9 to 13.4 | 8 with a published wing area |
+| Overall length over span | 0.37 to 0.70 | 19 aircraft |
+| Slowest cruise over stall speed | 1.17 to 1.31 | 15 with both speeds |
+| Heaviest payload, % of take-off mass | 9 to 29 | 11 with a payload that excludes the battery |
+| Mass without battery or load, % of take-off mass | 38 to 59 | 8 with a published empty mass |
+
+## Power systems
+
+For hardwareId. Thrust is on a test stand at full throttle, for one motor.
+
+| hardwareId | Motor, propeller and battery | Battery V | Battery Wh | Battery kg | Thrust kg |
+| --- | --- | --- | --- | --- | --- |
+| x2820-920-11-3700 | X2820 920 KV - APC 11x5.5E - 4S 3700 mAh | 14.8 | 55 | 0.361 | 2.36 |
+| x2820-800-12-3700 | X2820 800 KV - APC 12x6E - 4S 3700 mAh | 14.8 | 55 | 0.361 | 2.24 |
+| x2820-920-12-3700 | X2820 920 KV - APC 12x6E - 4S 3700 mAh | 14.8 | 55 | 0.361 | 2.86 |
+| x2820-920-11-5200 | X2820 920 KV - APC 11x5.5E - 4S 5200 mAh | 14.8 | 77 | 0.4365 | 2.36 |
+| x2820-800-12-5200 | X2820 800 KV - APC 12x6E - 4S 5200 mAh | 14.8 | 77 | 0.4365 | 2.24 |
+| x2820-920-12-5200 | X2820 920 KV - APC 12x6E - 4S 5200 mAh | 14.8 | 77 | 0.4365 | 2.86 |
+| x2820-920-11-16000 | X2820 920 KV - APC 11x5.5E - 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.36 |
+| x2820-800-12-16000 | X2820 800 KV - APC 12x6E - 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.24 |
+| x2820-920-12-16000 | X2820 920 KV - APC 12x6E - 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.86 |
+| at5220-6s-380-18-16000 | AT5220-A 380 KV - APC 18x8E - 6S 16000 mAh | 22.2 | 355 | 1.988 | 6.73 |
+| at5220-12s-220-18-16000 | AT5220-A 220 KV - APC 18x8E - 12S 16000 mAh | 44.4 | 710 | 4.141 | 8.19 |
+| at5220-12s-220-18-22000 | AT5220-A 220 KV - APC 18x8E - 12S 22000 mAh | 44.4 | 977 | 5.8 | 8.19 |
+
+## Lift motors
+
+For liftSystemId. Four are fitted. Together they have to lift more than the take-off mass.
+
+| liftSystemId | Motor and propeller | Battery V | Thrust of four, kg |
+| --- | --- | --- | --- |
+| mn3508-580-14-4s | MN3508 580 KV - P14x4.8 - 4S | 14.8 | 6.1 |
+| mn3508-380-15-6s | MN3508 380 KV - P15x5 - 6S | 22.2 | 7.5 |
+| mn5008-340-18-6s | MN5008 340 KV - P18x6.1 - 6S | 22.2 | 16.9 |
+| mn601-170-21-12s | MN601-S 170 KV - P21x6.3 - 12S | 44.4 | 26.4 |

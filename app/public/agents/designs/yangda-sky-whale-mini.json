@@ -1,0 +1,25 @@
+{
+  "format": "ostrich-drone-study",
+  "study": {
+    "schema": 1,
+    "id": "yangda-sky-whale-mini",
+    "name": "Yangda Sky Whale Mini",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "updatedAt": "2026-12-21T00:00:00.000Z",
+    "version": 0,
+    "draft": {
+      "choices": {
+        "launch": "vtol",
+        "layout": "conventional",
+        "lift": "separate",
+        "motorCount": "1",
+        "referenceAirframe": "yangda-sky-whale-mini"
+      },
+      "provisional": [],
+      "locked": [],
+      "parent": null
+    },
+    "revisions": [],
+    "pins": []
+  }
+}

@@ -51,7 +51,7 @@ import {
 } from "./fields";
 import { meanChord, stationsOf } from "./geometry";
 import { LAUNCH } from "./launchFields";
-import { referenceDimensions } from "./referenceAirframes";
+import { referenceDimensions, startingTaper } from "./referenceAirframes";
 import { LAYOUT } from "./layoutFields";
 import { SPAN_LIMIT } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
@@ -342,7 +342,7 @@ function startShape(fill: Filler, massKg: number) {
       ? `Aspect ratio 9, ${KEANE} Table 11.1`
       : `Aspect ratio 6, low end in ${KEANE} section 3.1`
   );
-  const taper = tailless ? 0.3 : 0.45;
+  const taper = startingTaper(tailless);
   const broken = hasBreak(fill.draft);
   const share = broken
     ? fill.put(BREAK_SHARE, 50, `Midspan, ${GUNDLACH} problem 4.2`) / 100

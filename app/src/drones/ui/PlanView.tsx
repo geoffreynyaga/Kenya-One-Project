@@ -1,8 +1,10 @@
 import type { Geometry } from "../model/designFields";
 
 const PADDING = 1.06;
+/** Height of the drawing over its width. */
+const PROPORTION = 0.75;
 
-/** Half of the square, in metres, that `geometry` fits inside. */
+/** Half of the drawing width, in metres, that `geometry` fits inside. */
 export function planReach({ wing, surfaces, body }: Geometry): number {
   const parts = [wing, ...surfaces].filter((part) => part !== null);
   const xs = parts.flatMap(({ stations }) =>
@@ -13,12 +15,16 @@ export function planReach({ wing, surfaces, body }: Geometry): number {
     .filter(({ vertical }) => !vertical)
     .flatMap(({ stations }) => stations.map(({ y }) => y));
   return (
-    Math.max(...ys, (Math.max(...xs) - Math.min(...xs)) / 2, 0) * PADDING
+    Math.max(
+      ...ys,
+      (Math.max(...xs) - Math.min(...xs)) / 2 / PROPORTION,
+      0
+    ) * PADDING
   );
 }
 
 /**
- * The aircraft from above in a square of half-width `reach` metres. Give
+ * The aircraft from above in a drawing of half-width `reach` metres. Give
  * several views the same reach to compare their sizes.
  */
 export function PlanView({
@@ -43,7 +49,7 @@ export function PlanView({
   );
   if (body) xs.push(body.noseX, body.noseX + body.length);
   const middle = (Math.max(...xs) + Math.min(...xs)) / 2;
-  const height = reach * 0.75;
+  const height = reach * PROPORTION;
   return (
     <svg
       viewBox={`${-reach} ${middle - height} ${2 * reach} ${2 * height}`}

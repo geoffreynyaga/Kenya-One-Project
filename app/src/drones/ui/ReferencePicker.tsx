@@ -1,7 +1,7 @@
 import { isLocked, readChoice, writeChoices } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
 import { referenceOptions } from "../model/onboarding";
-import { referenceOf } from "../model/referenceAirframes";
+import { commercialOf, referenceOf } from "../model/referenceAirframes";
 import { useStudy } from "../state/StudyProvider";
 import { SELECT } from "./controls";
 
@@ -12,6 +12,7 @@ export function ReferencePicker() {
   } = useStudy();
   if (readChoice(draft, LAYOUT) !== "conventional") return null;
   const selected = referenceOf(draft);
+  const craft = commercialOf(draft);
   const { options, first } = referenceOptions(draft);
   const conflicts = options.find(
     ({ frame }) => frame.id === selected?.id
@@ -23,7 +24,7 @@ export function ReferencePicker() {
         <select
           className={`w-full ${SELECT}`}
           disabled={isLocked(draft, "referenceAirframe")}
-          value={selected?.id ?? "mission"}
+          value={selected?.id ?? craft?.id ?? "mission"}
           onChange={(event) => {
             const referenceAirframe = event.target.value;
             update((current) => ({
@@ -32,6 +33,11 @@ export function ReferencePicker() {
             }));
           }}
         >
+          {craft ? (
+            <option value={craft.id}>
+              {craft.name} · {craft.spanM.toFixed(2)} m span
+            </option>
+          ) : null}
           {options.map(({ frame: a, reasons }) => (
             <option key={a.id} value={a.id}>
               {a.name} · {a.span.toFixed(2)} m span
@@ -55,6 +61,7 @@ export function ReferencePicker() {
             Keane et al., Tables {selected.tables}.
           </>
         )}
+        {craft?.drawn}
       </p>
     </div>
   );
