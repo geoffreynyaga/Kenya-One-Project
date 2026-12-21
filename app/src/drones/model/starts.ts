@@ -626,6 +626,7 @@ export function roughMasses({ preview, loadedKg }: Starts) {
   if (loadedKg === null) return {};
   const propulsion = readNumber(preview, PROPULSION_SHARE);
   return {
+    Loaded: loadedKg,
     Battery: BATTERY_SHARE * loadedKg,
     ...(propulsion.status === "ok" && {
       Propulsion: (propulsion.value / 100) * loadedKg,

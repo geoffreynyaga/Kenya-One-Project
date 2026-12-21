@@ -64,6 +64,24 @@ export function insideWing({ wing, thickness }: Geometry, part: Part) {
   });
 }
 
+/** Where the swept discs of two propellers meet, as the end of a sentence. */
+function discsMeet(a: Part, b: Part): string | null {
+  if (!a.propDiameterMm || !b.propDiameterMm) return null;
+  const reach = (a.propDiameterMm + b.propDiameterMm) / 2000;
+  const [x, y, z] = a.point.map((at, i) => Math.abs(at - b.point[i]));
+  if (a.kind === "lift" && b.kind === "lift")
+    return Math.hypot(x, y) <= reach ? " from above" : null;
+  if (a.kind !== "lift" && b.kind !== "lift")
+    return Math.hypot(y, z) <= reach ? " in front view" : null;
+  // One disc lies flat and the other stands up, so compare the boxes they fill.
+  const [flat, upright] = a.kind === "lift" ? [a, b] : [b, a];
+  return y <= reach &&
+    x <= flat.propDiameterMm! / 2000 &&
+    z <= upright.propDiameterMm! / 2000
+    ? ""
+    : null;
+}
+
 // Screen projected swept discs conservatively. Axial staggering requires a
 // separate clearance review, even if ideal zero-thickness discs do not touch.
 export function clashes(
@@ -112,19 +130,11 @@ export function clashes(
           ids: [a.id, b.id],
           message: a.name + " overlaps " + b.name + ".",
         });
-      if (
-        a.propDiameterMm &&
-        b.propDiameterMm &&
-        Math.hypot(a.point[1] - b.point[1], a.point[2] - b.point[2]) * 2000 <=
-          a.propDiameterMm + b.propDiameterMm
-      )
+      const view = discsMeet(a, b);
+      if (view !== null)
         issues.push({
           ids: [a.id, b.id],
-          message:
-            a.name +
-            " and " +
-            b.name +
-            " have overlapping propeller discs in front view.",
+          message: `${a.name} and ${b.name} have overlapping propeller discs${view}.`,
         });
     }
   }

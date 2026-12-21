@@ -25,11 +25,13 @@ export function cadDrawing(geometry: Geometry, { components }: CadAssembly) {
     centreMm: c,
     sizeMm: s,
     propDiameterMm: d,
+    kind,
     omitted,
   } of components) {
     if (omitted || !c || !s) continue;
-    lo = Math.min(lo, c[0] - s[0] / 2);
-    hi = Math.max(hi, c[0] + s[0] / 2);
+    const reach = Math.max(s[0], kind === "lift" ? (d ?? 0) : 0) / 2;
+    lo = Math.min(lo, c[0] - reach);
+    hi = Math.max(hi, c[0] + reach);
     half = Math.max(half, Math.abs(c[1]) + Math.max(s[1], d ?? 0) / 2);
   }
   const scale = Math.min(440 / half, 525 / (hi - lo));
@@ -56,6 +58,7 @@ export function cadDrawing(geometry: Geometry, { components }: CadAssembly) {
     centreMm: c,
     sizeMm: s,
     propDiameterMm: d,
+    kind,
     omitted,
   } of components) {
     if (omitted || !c || !s) continue;
@@ -63,7 +66,11 @@ export function cadDrawing(geometry: Geometry, { components }: CadAssembly) {
     drawing.push(
       `<rect x="${x(c[1] - s[1] / 2)}" y="${front}" width="${s[1] * scale}" height="${s[0] * scale}" fill="#73d3bd" stroke="#00695c"/>`
     );
-    if (d)
+    if (d && kind === "lift")
+      drawing.push(
+        `<circle cx="${x(c[1])}" cy="${y(c[0])}" r="${(d / 2) * scale}" fill="none" stroke="#c34f16" stroke-width="3"/>`
+      );
+    else if (d)
       drawing.push(
         `<path stroke="#c34f16" stroke-width="3" d="M${x(c[1] - d / 2)} ${front}h${d * scale}"/>`
       );

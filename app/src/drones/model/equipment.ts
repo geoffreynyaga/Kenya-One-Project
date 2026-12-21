@@ -8,6 +8,13 @@ import type { Draft } from "./study";
 
 import { selectedHardware } from "./hardware";
 import {
+  drawnLift,
+  hasLiftRotors,
+  LIFT_ID,
+  LIFT_ROTORS,
+  selectedLift,
+} from "./liftSystem";
+import {
   AVIONICS_PARTS,
   estimateSize,
   type SizeEstimate,
@@ -33,6 +40,7 @@ export const setupId = (draft: Draft) =>
     motorCount(draft),
     draft.choices.payloadShape ?? "cargo",
     draft.choices.hardwareId,
+    hasLiftRotors(draft) && draft.choices[LIFT_ID],
     ...optionalParts.filter((id) => isFitted(draft, id)),
   ]
     .filter(Boolean)
@@ -40,6 +48,7 @@ export const setupId = (draft: Draft) =>
 export type Kind =
   | "battery"
   | "motor"
+  | "lift"
   | "esc"
   | "computer"
   | "companion"
@@ -97,6 +106,11 @@ export function overlaps(a: Part, b: Part) {
       Math.abs(x - b.point[i]) * 2000 + 1e-7 < a.sizeMm![i] + b.sizeMm![i]
   );
 }
+
+/** Tube under each pair of lift rotors. For drawing only. */
+export const BOOM_MM = 25;
+/** Space from a lift rotor tip to the wing, as a share of its radius. */
+const ROTOR_GAP = 0.1;
 
 const SPREAD_STEP = 0.005;
 const SPREAD_TRIES = 200;
@@ -164,11 +178,28 @@ export function equipment(
   const plan = payloadPlan(draft);
   const motors = motorCount(draft);
   const kit = selectedHardware(draft);
+  const lift = selectedLift(draft);
+  const liftShown =
+    lift ?? drawnLift(kit, result?.loadedKg ?? roughKg.Loaded ?? null);
+  const products: Partial<
+    Record<Kind, { kg: number; sizeMm: Point } | null>
+  > = { ...(kit && { motor: kit.motor, esc: kit.esc, battery: kit.battery }), lift };
+  const drives: Partial<
+    Record<Kind, { propDiameterMm: number; propPitchMm: number } | null>
+  > = { motor: kit, lift };
   const budgets = new Map(result?.items.map((item) => [item.label, item.kg]));
   const payload = landing ? plan.landingKg : plan.phases[0]?.massKg;
   if (result && payload != null) budgets.set("Payload", payload);
-  const estimate = (kind: Kind, group: string, kg: number | null) =>
-    group === "Payload" ? startingEnvelope(preview) : estimateSize(kind, kg);
+  const estimate = (
+    kind: Kind,
+    group: string,
+    kg: number | null
+  ): SizeEstimate | null => {
+    if (group === "Payload") return startingEnvelope(preview);
+    if (kind === "lift")
+      return { ...liftShown, source: "", confirmable: false };
+    return estimateSize(kind, kg);
+  };
   const add = (
     id: string,
     name: string,
@@ -190,10 +221,8 @@ export function equipment(
       return suggested[i];
     }) as Point;
     const mass = budgets.get(group);
-    const hardware =
-      kind === "motor" || kind === "esc" || kind === "battery"
-        ? kit?.[kind]
-        : null;
+    const drive = drives[kind];
+    const hardware = products[kind];
     const size = dimensions.map((dim) => {
       const key = keyFor(id, dim);
       const reading = readText(draft.choices[key] ?? "", positiveMm);
@@ -221,8 +250,8 @@ export function equipment(
             group,
             kg ?? (group in roughKg ? roughKg[group]! * share : null)
           ),
-      propDiameterMm: kind === "motor" ? (kit?.propDiameterMm ?? null) : null,
-      propPitchMm: kind === "motor" ? kit?.propPitchMm : null,
+      propDiameterMm: drive?.propDiameterMm ?? null,
+      propPitchMm: drive?.propPitchMm ?? null,
       provisional,
       invalid,
     });
@@ -302,6 +331,34 @@ export function equipment(
       centreline ? centre(0.35) : wingAt(y, 0.4),
       359 / 1201 / motors
     );
+  }
+  if (hasLiftRotors(draft)) {
+    const radius = liftShown.propDiameterMm / 2000;
+    const reach = radius * (1 + ROTOR_GAP);
+    // Clear of the drives, which take the first station out along the wing.
+    const out = Math.min(
+      half,
+      Math.max(half * (motors === 1 ? 0.32 : 0.5), (body?.width ?? 0) / 2 + reach)
+    );
+    for (let i = 0; i < LIFT_ROTORS; i++) {
+      const side = i < 2 ? -1 : 1;
+      const ahead = i % 2 === 0;
+      const edges = [out - radius, out + radius].map(
+        (y) => wingAt(Math.min(half, Math.max(0, y)), ahead ? 0 : 1)[0]
+      );
+      add(
+        "lift" + i,
+        `Lift motor, ${ahead ? "front" : "rear"} ${side < 0 ? "left" : "right"}`,
+        "lift",
+        "Lift rotors",
+        [
+          ahead ? Math.min(...edges) - reach : Math.max(...edges) + reach,
+          side * out,
+          wingAt(out, 0)[2] + (BOOM_MM + liftShown.sizeMm[2]) / 2000,
+        ],
+        1 / LIFT_ROTORS
+      );
+    }
   }
   for (const side of [-1, 1]) {
     add(

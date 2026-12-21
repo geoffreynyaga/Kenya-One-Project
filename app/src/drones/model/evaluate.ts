@@ -1,6 +1,12 @@
 import { balance, equipment, setupId } from "./equipment";
 import { cgLimits, cgKeys, clashes } from "./packaging";
 import { installedPower } from "./powerSystem";
+import {
+  hasLiftRotors,
+  LIFT_ROTORS,
+  liftChecks,
+  selectedLift,
+} from "./liftSystem";
 import { GRAVITY_MPS2, SECONDS_PER_HOUR } from "../../domain/constants";
 import { altitudeProfile } from "./altitudeFields";
 import { densityKgM3, flightModel, type EnergyResult } from "./energy";
@@ -193,6 +199,15 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
           ),
         ]
       : []),
+    ...(hasLiftRotors(draft) && !selectedLift(draft)
+      ? [
+          item(
+            "lift-motors",
+            "Lift motors",
+            "Choose them on Equipment. Until then the take-off mass leaves them out"
+          ),
+        ]
+      : []),
     ...(gaps.includes("Take-off run")
       ? [
           item(
@@ -243,7 +258,10 @@ export function evaluateFlight(
   const installed = installedPower(draft);
   const propulsion = installed ? 0 : needShare(draft, PROPULSION_SHARE);
   const free = 1 - structure - subsystems - propulsion;
-  const fixedKg = payloadKg + avionicsKg + (installed?.driveKg ?? 0);
+  const lift = selectedLift(draft);
+  const liftKg = lift ? LIFT_ROTORS * lift.kg : 0;
+  const fixedKg =
+    payloadKg + avionicsKg + (installed?.driveKg ?? 0) + liftKg;
   const tooHeavy: Failed = {
     status: "failed",
     message:
@@ -318,6 +336,14 @@ export function evaluateFlight(
       })
     ),
     ...liftEvidence(draft, energy, stallKmh),
+    ...(lift
+      ? liftChecks(lift, installed?.kit ?? null, takeoffKg).map(
+          ({ passed, ...check }): EvidenceItem => ({
+            ...check,
+            finding: passed ? "met" : "not-met",
+          })
+        )
+      : []),
     ...(fit ? [fit] : []),
     ...unchecked(draft, energy.gaps),
   ];
@@ -338,6 +364,7 @@ export function evaluateFlight(
       { label: "Battery", kg: batteryKg },
       { label: "Structure", kg: structure * loadedKg },
       { label: "Propulsion", kg: installed?.driveKg ?? propulsion * loadedKg },
+      ...(lift ? [{ label: "Lift rotors", kg: liftKg }] : []),
       { label: "Subsystems", kg: subsystems * loadedKg },
       { label: "Avionics", kg: avionicsKg },
     ],

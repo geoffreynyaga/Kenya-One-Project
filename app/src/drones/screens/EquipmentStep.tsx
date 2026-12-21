@@ -21,6 +21,7 @@ import {
   writeChoices,
   type ChoiceField,
 } from "../model/fields";
+import { hasLiftRotors, selectedLift } from "../model/liftSystem";
 import { roughMasses } from "../model/starts";
 import { clashes, pointMass } from "../model/packaging";
 import { counts, changeDriveCount } from "../model/powerSystem";
@@ -31,6 +32,7 @@ import type { SceneView } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { ButtonLink, SELECT, Todo } from "../ui/controls";
 import { HardwarePicker } from "../ui/HardwarePicker";
+import { LiftPicker } from "../ui/LiftPicker";
 import { BalanceLimits, PartSize } from "../ui/PackagingControls";
 import { PartPosition } from "../ui/PartPosition";
 import { massLabel, PartsList } from "../ui/PartsList";
@@ -140,7 +142,15 @@ export function EquipmentStep() {
     }
   };
 
+  const lifted = hasLiftRotors(draft);
   const alerts: ReactNode[] = [];
+  if (lifted && !selectedLift(draft))
+    alerts.push(
+      <Todo key="lift">
+        Choose the lift motors under Fitted equipment. Their mass is not counted
+        yet.
+      </Todo>
+    );
   if (parts.some((part) => part.invalid))
     alerts.push(
       <Todo key="invalid">Enter a number for each invalid position.</Todo>
@@ -277,6 +287,9 @@ export function EquipmentStep() {
                   ))}
                 </select>
               </label>
+              {lifted ? (
+                <LiftPicker draft={draft} result={ok} write={write} />
+              ) : null}
               {parts.some((part) => part.group === "Payload") ? (
                 <label className="flex items-center justify-between gap-3 py-1">
                   Payload

@@ -11,6 +11,7 @@ const PAYLOAD = { label: "Payload", color: "#3f9c7c" };
 
 export const LEGEND: Record<Kind, LegendEntry> = {
   motor: { label: "Motor", color: "#c8503c" },
+  lift: { label: "Lift motor", color: "#2a9db0" },
   esc: { label: "ESC", color: "#8a6cc2" },
   battery: { label: "Battery", color: "#dc8a1f" },
   powerboard: { label: "Power board", color: "#c9b22e" },

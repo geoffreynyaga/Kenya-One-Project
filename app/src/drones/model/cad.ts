@@ -110,7 +110,7 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
   const bodies = airframe(geometry);
   const checks = [...issues];
   const components = parts.map((p) => {
-    const { id, name, sizeMm, propDiameterMm, kg } = p;
+    const { id, name, kind, sizeMm, propDiameterMm, kg } = p;
     const centreMm = p.invalid || p.provisional ? null : mm(p.point);
     const reason = cadOmission(draft, p);
     if (!reason && centreMm && sizeMm) {
@@ -123,8 +123,19 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
     } else if (!pointMass(p)) {
       checks.push(name + " omitted from CAD. " + reason + ".");
     }
-    return { id, name, centreMm, sizeMm, propDiameterMm, kg, omitted: reason };
+    return {
+      id,
+      name,
+      kind,
+      centreMm,
+      sizeMm,
+      propDiameterMm,
+      kg,
+      omitted: reason,
+    };
   });
+  if (parts.some(({ kind }) => kind === "lift"))
+    checks.push("Lift booms omitted from CAD. No solid dimensions.");
   return { bodies, components, checks };
 }
 

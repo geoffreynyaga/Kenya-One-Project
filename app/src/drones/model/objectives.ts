@@ -3,6 +3,7 @@ import { evaluate, type Evaluation, type EvaluationResult } from "./evaluate";
 import { readNumber, writeChoices, type NumberField } from "./fields";
 import { LAYOUT } from "./layoutFields";
 import { LIMITS, MASS_LIMIT, SPAN_LIMIT } from "./limitFields";
+import { LIFT_ID } from "./liftSystem";
 import type { Draft } from "./study";
 
 export interface Objective {
@@ -194,9 +195,13 @@ export function withAssemblyOf(draft: Draft, other: Draft): Draft {
   const shape = withShapeOf(draft, other);
   const physical = (key: string) =>
     key.startsWith("equipment.") ||
-    ["motorCount", "equipmentSetup", "hardwareId", "payloadShape"].includes(
-      key
-    );
+    [
+      "motorCount",
+      "equipmentSetup",
+      "hardwareId",
+      LIFT_ID,
+      "payloadShape",
+    ].includes(key);
   const choices = Object.fromEntries([
     ...Object.entries(shape.choices).filter(([key]) => !physical(key)),
     ...Object.entries(other.choices).filter(([key]) => physical(key)),

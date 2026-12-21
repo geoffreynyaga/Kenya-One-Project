@@ -1,5 +1,6 @@
 import { counts, changeDriveCount } from "./powerSystem";
 import { HARDWARE } from "./hardware";
+import { hasLiftRotors, LIFT_ID, LIFT_SYSTEMS } from "./liftSystem";
 import { geometryOf } from "./designFields";
 import {
   axisKeys,
@@ -86,6 +87,22 @@ function proposalFields(draft: Draft): FieldSpec[] {
         note: kit.battery.name,
       })),
     },
+    ...(hasLiftRotors(draft)
+      ? [
+          {
+            id: LIFT_ID,
+            kind: "choice" as const,
+            step: "equipment" as const,
+            label: "Lift motors",
+            hint: "Motor, propeller and controller at each of the four lift positions. They share the battery of the power system.",
+            options: LIFT_SYSTEMS.map(({ id, name, test }) => ({
+              value: id,
+              label: name,
+              note: `${test.thrustKg} kg static thrust each`,
+            })),
+          },
+        ]
+      : []),
     ...optionalParts.map(
       (id): FieldSpec => ({
         id: fittedKey(id),

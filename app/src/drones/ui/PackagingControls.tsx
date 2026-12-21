@@ -79,6 +79,7 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
   const payload = part.group === "Payload";
   const fixed =
     payload ||
+    part.kind === "lift" ||
     (selectedHardware(draft) &&
       ["motor", "esc", "battery"].includes(part.kind));
   return (

@@ -1,4 +1,5 @@
 import { installedPower } from "./powerSystem";
+import { LIFT_ROTORS, selectedLift } from "./liftSystem";
 import { calculateUasSizing } from "../../compute/uasSizing";
 import { UasSizingError, type UasSizingResult } from "../../api/uasSizing";
 import { KG_PER_LB } from "../../domain/constants";
@@ -88,6 +89,9 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
   );
   const distanceKm = batteryDistanceKm(draft, need(draft, CRUISE_SPEED));
 
+  const lift = selectedLift(draft);
+  const liftKg = lift ? LIFT_ROTORS * lift.kg : 0;
+  const lifted = lift ? [{ label: "Lift rotors", kg: liftKg }] : [];
   const installed = installedPower(draft);
   if (installed) {
     const payload = heaviestPayload(draft);
@@ -102,7 +106,7 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
       };
     const batteryKg = installed.kit.battery.kg;
     const loadedKg =
-      (payload + avionics + installed.driveKg + batteryKg) / fraction;
+      (payload + avionics + installed.driveKg + liftKg + batteryKg) / fraction;
     return {
       status: "ok",
       loadedKg,
@@ -115,6 +119,7 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
         { label: "Battery", kg: batteryKg },
         { label: "Structure", kg: structure * loadedKg },
         { label: "Propulsion", kg: installed.driveKg },
+        ...lifted,
         { label: "Subsystems", kg: systems * loadedKg },
         { label: "Avionics", kg: avionics },
       ],
@@ -127,7 +132,7 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
       fixed_weights: {
         payload_lb: heaviestPayload(draft) / KG_PER_LB,
         avionics_lb: need(draft, AVIONICS_MASS) / KG_PER_LB,
-        other_lb: 0,
+        other_lb: liftKg / KG_PER_LB,
       },
       fractions: {
         structure: needShare(draft, STRUCTURE_SHARE),
@@ -175,6 +180,7 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
       { label: "Battery", kg: inKg(weights.energy_lb) },
       { label: "Structure", kg: inKg(weights.structure_lb) },
       { label: "Propulsion", kg: inKg(weights.propulsion_lb) },
+      ...lifted,
       { label: "Subsystems", kg: inKg(weights.subsystems_lb) },
       { label: "Avionics", kg: inKg(weights.avionics_lb) },
     ],
