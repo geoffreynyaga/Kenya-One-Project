@@ -105,7 +105,7 @@ function StudyScreens() {
         <Route path="search" element={<SearchStep />} />
         <Route path="proposals" element={<ProposalsStep />} />
         <Route path="name" element={<RenameStudy />} />
-        <Route path="*" element={<Navigate to="../mission" replace />} />
+        <Route path="*" element={<Navigate to="../design" replace />} />
       </Routes>
     </StudioShell>
   );

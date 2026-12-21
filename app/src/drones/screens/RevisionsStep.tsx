@@ -19,6 +19,7 @@ import {
 } from "../model/revisions";
 import type { Revision } from "../model/study";
 import { useStudy } from "../state/StudyProvider";
+import { ButtonLink } from "../ui/controls";
 import { StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 
@@ -91,6 +92,11 @@ export function RevisionsStep() {
   });
   return (
     <StepFrame step="revisions" title="Revisions">
+      <div className="mb-4 flex justify-end">
+        <ButtonLink primary to={`/drones/${study.id}/design`}>
+          Show the 3D design
+        </ButtonLink>
+      </div>
       {rows.length ? (
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse">

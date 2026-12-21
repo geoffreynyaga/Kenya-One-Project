@@ -22,7 +22,7 @@ const columns = [
     cell: ({ row }) => (
       <Link
         className="block px-[14px] py-[18px] font-medium text-ink no-underline"
-        to={`/drones/${row.original.id}/mission`}
+        to={`/drones/${row.original.id}/design`}
       >
         {row.original.name}
       </Link>
@@ -148,7 +148,8 @@ export function StudyList() {
               </tbody>
             </table>
             <p className="m-0 -mt-2 text-small text-ink-muted">
-              Stored in this browser, apart from general aviation projects
+              Stored in this browser, apart from general aviation projects. To
+              import a study, drop its file anywhere on this page.
             </p>
           </>
         ) : null}
