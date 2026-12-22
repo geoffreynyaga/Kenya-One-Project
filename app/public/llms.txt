@@ -1,0 +1,5 @@
+# Ostrich
+
+> Browser app for the early design of aircraft and drones. It has no API. An agent helps by writing a drone study as a JSON file, which a person drops on /drones.
+
+- [How to write a drone study file](/agents/drone-study.md): every entry, what it is for, an annotated sample, and example files for existing aircraft

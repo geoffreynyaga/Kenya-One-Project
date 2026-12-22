@@ -45,7 +45,11 @@ export const studyNameSchema = z
   .min(1, "Enter a name for this study.")
   .max(80, "Keep the name to 80 characters.");
 
-export function createStudy(name: string, now = new Date()): StudyRecord {
+export function createStudy(
+  name: string,
+  choices: Draft["choices"] = {},
+  now = new Date()
+): StudyRecord {
   const stamp = now.toISOString();
   return {
     schema: 1,
@@ -54,7 +58,7 @@ export function createStudy(name: string, now = new Date()): StudyRecord {
     createdAt: stamp,
     updatedAt: stamp,
     version: 0,
-    draft: { choices: {}, provisional: [], locked: [], parent: null },
+    draft: { choices, provisional: [], locked: [], parent: null },
     revisions: [],
     pins: [],
   };

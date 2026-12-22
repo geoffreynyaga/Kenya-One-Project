@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { writeChoices } from "../model/fields";
@@ -84,6 +84,52 @@ test("an altered file is refused", async () => {
     readStudyFile(text.replace('"span":"2"', '"span":"9"'))
   ).rejects.toThrow("does not match its contents");
   await expect(readStudyFile("{}")).rejects.toThrow("not a drone study");
+});
+
+const dropped = (...texts: string[]) => ({
+  dataTransfer: {
+    types: ["Files"],
+    files: texts.map((text) => ({ text: async () => text })),
+  },
+});
+
+test("a study file dropped on the page is imported and opened", async () => {
+  const study = await branched();
+  const file = dropped(JSON.stringify(exportStudy(study)));
+  const { rows } = renderDrones();
+  await screen.findByText("No studies yet");
+
+  fireEvent.dragOver(document.body, { dataTransfer: { types: ["text/plain"] } });
+  expect(screen.queryByText(/Drop the study file/)).toBeNull();
+  fireEvent.dragOver(document.body, file);
+  screen.getByText(/Drop the study file/);
+  fireEvent.dragLeave(document.body);
+  expect(screen.queryByText(/Drop the study file/)).toBeNull();
+
+  fireEvent.drop(document.body, file);
+  await screen.findByRole("heading", { name: "Design", level: 1 });
+  expect(rows.has(study.id)).toBe(true);
+});
+
+test("a study opens on its design", async () => {
+  const study = await branched();
+  const user = userEvent.setup();
+  renderDrones("", study);
+  await screen.findByRole("heading", { name: "Design", level: 1 });
+  await user.click(screen.getByRole("link", { name: "Revisions" }));
+  await user.click(
+    await screen.findByRole("link", { name: "Show the 3D design" })
+  );
+  await screen.findByRole("heading", { name: "Design", level: 1 });
+});
+
+test("a drop that is not one study export is refused", async () => {
+  renderDrones();
+  await screen.findByText("No studies yet");
+  fireEvent.drop(document.body, dropped("{}", "{}"));
+  await screen.findByText("Import one study file at a time.");
+  fireEvent.drop(document.body, dropped("{}"));
+  await screen.findByText("This file is not a drone study export.");
 });
 
 test("a study saved before revisions existed still opens", () => {

@@ -1,0 +1,25 @@
+{
+  "format": "ostrich-drone-study",
+  "study": {
+    "schema": 1,
+    "id": "mugin-gv360",
+    "name": "Mugin GV360",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "updatedAt": "2026-12-21T00:00:00.000Z",
+    "version": 0,
+    "draft": {
+      "choices": {
+        "launch": "vtol",
+        "layout": "conventional",
+        "lift": "separate",
+        "motorCount": "1",
+        "referenceAirframe": "mugin-gv360"
+      },
+      "provisional": [],
+      "locked": [],
+      "parent": null
+    },
+    "revisions": [],
+    "pins": []
+  }
+}

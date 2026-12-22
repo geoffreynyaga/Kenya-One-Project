@@ -60,7 +60,7 @@ export function DesignViews({
         false,
         starts.preview,
         roughMasses(starts)
-      ).filter(({ kind }) => kind === "motor"),
+      ).filter(({ kind }) => kind === "motor" || kind === "lift"),
     [study.draft, geometry, result, starts]
   );
   const { thickness } = geometry;

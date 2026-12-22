@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Geometry } from "../model/designFields";
 import { meshOf, outlinesOf, type Point } from "../model/mesh";
-import type { Part } from "../model/equipment";
+import { BOOM_MM, drawnSize, type Part } from "../model/equipment";
 import { toText } from "../model/fields";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
 
@@ -164,8 +164,9 @@ function createScene(host: HTMLDivElement, props: Props) {
   sun.position.set(-3, -4, 7);
   scene.add(fill, sun);
   const shell = new T.Group(),
-    gear = new T.Group();
-  scene.add(shell, gear);
+    gear = new T.Group(),
+    booms = new T.Group();
+  scene.add(shell, gear, booms);
   const halo = new T.Box3Helper(new T.Box3(), 0x14171a);
   const cg = cgMarker();
   scene.add(halo, cg);
@@ -319,6 +320,34 @@ function createScene(host: HTMLDivElement, props: Props) {
     });
     obj.clear();
   }
+  /** A tube under each pair of lift motors, from the front one to the rear. */
+  function layBooms() {
+    dispose(booms);
+    const lifts = current.parts.filter(({ kind }) => kind === "lift");
+    for (let i = 0; i + 1 < lifts.length; i += 2) {
+      const [from, to] = lifts.slice(i, i + 2).map((part) => {
+        const drop = ((drawnSize(part)?.[2] ?? 0) + BOOM_MM) / 2000;
+        const at = gear.getObjectByName(part.id)!.position.clone();
+        return at.setZ(at.z - drop);
+      });
+      const along = to.clone().sub(from);
+      const tube = new T.Mesh(
+        new T.CylinderGeometry(
+          BOOM_MM / 2000,
+          BOOM_MM / 2000,
+          along.length(),
+          20
+        ),
+        new T.MeshStandardMaterial({ color: 0x3a4148, roughness: 0.6 })
+      );
+      tube.position.copy(from).addScaledVector(along, 0.5);
+      tube.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        along.normalize()
+      );
+      booms.add(tube);
+    }
+  }
   function update(next: Props, initial = false) {
     const aimed = current.view !== next.view;
     if (
@@ -421,6 +450,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       if (part.id === next.selected)
         halo.box.setFromObject(asset.children[0]).expandByScalar(unit * 0.12);
     }
+    layBooms();
     halo.visible = !!next.selected;
     shell.children[0].visible = next.solid || next.shell !== false;
     cg.visible = !!next.cg;
@@ -484,6 +514,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       if (current.rail && drag.name === "battery") drag.position.x = point.x;
       else drag.position.copy(point);
       drag.updateMatrixWorld(true);
+      layBooms();
       halo.box.setFromObject(drag.children[0]).expandByScalar(unit * 0.12);
       draw();
     }

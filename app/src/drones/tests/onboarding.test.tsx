@@ -10,7 +10,7 @@ afterEach(() => setStudyStore(null));
 test("a brief stays a note until the proposed choices are confirmed", async () => {
   const user = userEvent.setup();
   const study = testStudy();
-  const { rows } = renderDrones("", study);
+  const { rows } = renderDrones("/mission", study);
   const note =
     "Carry 5 kg, fly 20 km each way on the same battery. Hand launch.";
   await user.type(await screen.findByLabelText("Brief"), note);

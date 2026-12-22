@@ -1,4 +1,12 @@
 import {
+  GRAVITY_MPS2,
+  SEA_LEVEL_DENSITY_KG_M3,
+} from "../../domain/constants";
+import {
+  COMMERCIAL_AIRCRAFT,
+  type CommercialAircraft,
+} from "./commercialAircraft";
+import {
   BODY,
   FIN,
   ROOT_CHORD,
@@ -9,6 +17,8 @@ import {
 } from "./designFields";
 import { readChoice, type NumberField } from "./fields";
 import { LAYOUT } from "./layoutFields";
+import { PAYLOAD_MASS } from "./payloadFields";
+import { CRUISE_SPEED } from "./sizingFields";
 import type { Draft } from "./study";
 
 // Keane, Sóbester & Scanlan, Small Unmanned Fixed-wing Aircraft Design,
@@ -69,14 +79,94 @@ export function referenceOf(draft: Draft) {
   return AIRFRAMES.find((a) => a.id === draft.choices.referenceAirframe);
 }
 
-export function referenceDimensions(draft: Draft) {
+export const commercialOf = (draft: Draft) =>
+  COMMERCIAL_AIRCRAFT.find(
+    ({ id, layout }) =>
+      id === draft.choices.referenceAirframe &&
+      layout === readChoice(draft, LAYOUT)
+  );
+
+type Dimensions = Map<NumberField, { value: number; basis: string }>;
+
+const KMH_PER_MPS = 3.6;
+/** Tip chord over root chord to begin with, from Raymer section 4.3. */
+export const startingTaper = (tailless: boolean) => (tailless ? 0.3 : 0.45);
+/** Without flaps, from Keane et al. Table 11.2. */
+const MAX_LIFT_PLAIN = 1.3;
+
+/** The published wing area, or one that fits the other published figures. */
+export function commercialWing(craft: CommercialAircraft) {
+  const { spanM, wingAreaM2, stallMps, takeoffKg, layout } = craft;
+  if (wingAreaM2) return { areaM2: wingAreaM2, basis: "Published wing area" };
+  if (stallMps)
+    return {
+      areaM2:
+        (2 * takeoffKg * GRAVITY_MPS2) /
+        (SEA_LEVEL_DENSITY_KG_M3 * stallMps ** 2 * MAX_LIFT_PLAIN),
+      basis: `Lifts ${takeoffKg} kg at the published ${stallMps} m/s stall, with a lift coefficient of ${MAX_LIFT_PLAIN} from Keane et al. Table 11.2`,
+    };
+  return layout === "flying-wing"
+    ? {
+        areaM2: spanM ** 2 / 6,
+        basis: "Aspect ratio 6, low end in Keane et al. section 3.1",
+      }
+    : {
+        areaM2: spanM ** 2 / 9,
+        basis: "Aspect ratio 9, Keane et al. Table 11.1",
+      };
+}
+
+/** Middle payload share of take-off mass among aircraft that publish both. */
+const PAYLOAD_SHARE = (() => {
+  const shares = COMMERCIAL_AIRCRAFT.flatMap(({ payloadKg, takeoffKg }) =>
+    payloadKg ? [payloadKg / takeoffKg] : []
+  ).sort((a, b) => a - b);
+  return shares[Math.floor(shares.length / 2)];
+})();
+
+function commercialDimensions(craft: CommercialAircraft): Dimensions {
+  const { name, spanM, lengthM, takeoffKg, cruiseMps, payloadKg, layout } =
+    craft;
+  const { areaM2, basis } = commercialWing(craft);
+  const taper = startingTaper(layout === "flying-wing");
+  const root = (2 * areaM2) / (spanM * (1 + taper));
+  const published = `Published for the ${name}`;
+  const values: Dimensions = new Map([
+    [SPAN, { value: spanM, basis: published }],
+    [ROOT_CHORD, { value: Number(root.toPrecision(3)), basis }],
+  ]);
+  if (lengthM && layout === "conventional")
+    values.set(BODY.length, { value: lengthM, basis: published });
+  if (cruiseMps)
+    values.set(CRUISE_SPEED, {
+      value: Number((cruiseMps[0] * KMH_PER_MPS).toFixed(1)),
+      basis: `Slowest cruise published for the ${name}`,
+    });
+  values.set(
+    PAYLOAD_MASS,
+    payloadKg
+      ? {
+          value: payloadKg,
+          basis: `Heaviest payload published for the ${name}`,
+        }
+      : {
+          value: Number((PAYLOAD_SHARE * takeoffKg).toPrecision(2)),
+          basis: `${Math.round(100 * PAYLOAD_SHARE)}% of its ${takeoffKg} kg take-off mass, the middle of the aircraft here that publish a payload`,
+        }
+  );
+  return values;
+}
+
+export function referenceDimensions(draft: Draft): Dimensions | undefined {
+  const craft = commercialOf(draft);
+  if (craft) return commercialDimensions(craft);
   const a = referenceOf(draft);
   if (!a) return undefined;
   const source =
     a.name +
     " · Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables " +
     a.tables;
-  const values = new Map<NumberField, { value: number; basis: string }>();
+  const values: Dimensions = new Map();
   const add = (field: NumberField, value: number, note = "") =>
     values.set(field, { value, basis: note ? note + ". " + source : source });
   add(SPAN, a.span);

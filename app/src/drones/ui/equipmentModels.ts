@@ -73,7 +73,7 @@ export function partModel(kind: Kind, size: Point) {
     block(DARK, [0.46, 0, 0], [0.08, 0.96, 0.92]);
     block(0xe2382c, [0.485, -0.18, 0.1], [0.03, 0.16, 0.3]);
     block(GOLD, [0.485, 0.18, 0.1], [0.03, 0.16, 0.3]);
-  } else if (kind === "motor") {
+  } else if (kind === "motor" || kind === "lift") {
     const r = Math.min(w, h) / 2;
     barrel(SILVER, [0.4, 0.5], r * 0.72);
     barrel(DARK, [0.2, 0.4], r * 0.9);
@@ -254,7 +254,15 @@ export function measuredModel(part: Part, pointSize: number) {
     pointSize,
     pointSize,
   ]) as Point;
-  asset.add(partModel(part.kind, size));
+  // Motors are modelled facing forward, so a lift motor is turned to face up.
+  const upright = part.kind === "lift";
+  const [length, width, height] = size;
+  const model = partModel(
+    part.kind,
+    upright ? [height, width, length] : size
+  );
+  if (upright) model.rotation.y = Math.PI / 2;
+  asset.add(model);
   const diameterMm = part.propDiameterMm ?? part.estimate?.propDiameterMm;
   if (diameterMm) {
     const blades = propeller(
@@ -262,7 +270,10 @@ export function measuredModel(part: Part, pointSize: number) {
       (part.propPitchMm ?? diameterMm / 2) / 1000
     );
     blades.name = PROPELLER_NAME;
-    blades.position.x = -size[0] / 2;
+    if (upright) {
+      blades.rotation.y = Math.PI / 2;
+      blades.position.z = height / 2;
+    } else blades.position.x = -length / 2;
     asset.add(blades);
   }
   if (!part.sizeMm && sizeMm) {
