@@ -1,0 +1,44 @@
+import { Link } from "react-router-dom";
+
+import type { Blocked, Failed } from "../model/inputs";
+import { useStudy } from "../state/StudyProvider";
+import { STEPS } from "../steps";
+import { Notice } from "./controls";
+import { Unavailable } from "./SheetFrame";
+
+/** Says what a result is waiting for and links to each step that owns it. */
+export function CalculationGate({ result }: { result: Blocked | Failed }) {
+  const { study } = useStudy();
+  if (result.status === "failed") return <Notice>{result.message}</Notice>;
+  const waiting = STEPS.map((step) => ({
+    ...step,
+    labels: [
+      ...result.missing
+        .filter((field) => field.step === step.path)
+        .map((field) => field.label),
+      ...result.conflicts
+        .filter((conflict) => conflict.step === step.path)
+        .map((conflict) => conflict.message),
+    ],
+  })).filter(({ labels }) => labels.length > 0);
+  return (
+    <Unavailable>
+      <p className="m-0 mb-4">This result waits for:</p>
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-left">
+        {waiting.map(({ path, label, labels }) => (
+          <div key={path} className="contents">
+            <dt>
+              <Link
+                to={`/drones/${study.id}/${path}`}
+                className="text-accent-dark"
+              >
+                {label}
+              </Link>
+            </dt>
+            <dd className="m-0 text-ink-body">{labels.join(", ")}</dd>
+          </div>
+        ))}
+      </dl>
+    </Unavailable>
+  );
+}

@@ -10,4 +10,5 @@ export const STEPS = [
   { path: "review", label: "Review" },
   { path: "design", label: "Design" },
   { path: "revisions", label: "Revisions" },
+  { path: "sizing", label: "Sizing" },
 ];

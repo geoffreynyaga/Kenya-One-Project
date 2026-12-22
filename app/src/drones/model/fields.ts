@@ -30,6 +30,8 @@ export interface NumberField extends FieldBase {
   /** Advice on usual values, from the source in `cite`. Never a limit. */
   typical?: string;
   cite?: string;
+  /** A published value from `cite` to begin with, as typed text. */
+  start?: string;
 }
 
 export type FieldSpec = ChoiceField | NumberField;
@@ -97,3 +99,18 @@ export function writeChoices(
     provisional: draft.provisional.filter((id) => !(id in changes)),
   };
 }
+
+/** Enters each field's published value, marked as not confirmed. */
+export const writeStarts = (draft: Draft, fields: NumberField[]): Draft => {
+  const started = fields.filter(({ start }) => start !== undefined);
+  return {
+    ...draft,
+    choices: {
+      ...draft.choices,
+      ...Object.fromEntries(started.map(({ id, start }) => [id, start ?? ""])),
+    },
+    provisional: [
+      ...new Set([...draft.provisional, ...started.map(({ id }) => id)]),
+    ],
+  };
+};

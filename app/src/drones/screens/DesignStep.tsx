@@ -1,16 +1,13 @@
 import { useMemo, useState } from "react";
 
-import { InputSection } from "../../components/sheet/InputSection";
 import { designGroups, geometryOf } from "../model/designFields";
 import { readChoice, toText } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
-import { problemWith } from "../model/requirements";
 import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
 import { useStudy } from "../state/StudyProvider";
-import { ChoiceRows } from "../ui/ChoiceRows";
 import { ButtonLink } from "../ui/controls";
 import { DesignViews, viewShowing, type View } from "../ui/DesignViews";
-import { EntryRow } from "../ui/EntryRow";
+import { FieldGroups } from "../ui/FieldGroups";
 import { RevisionBar } from "../ui/RevisionBar";
 import { SheetFrame, Unavailable } from "../ui/SheetFrame";
 
@@ -27,7 +24,6 @@ export function DesignStep() {
   const parent = hasChanges(study)
     ? revisionOf(study, draft.parent)
     : undefined;
-  const [closed, setClosed] = useState<string[]>([]);
 
   let figure = (
     <Unavailable>
@@ -72,36 +68,12 @@ export function DesignStep() {
         { label: "Mean chord", value: shown(geometry.mac?.chord, 3, " m") },
         { label: "Wetted area", value: shown(geometry.wettedM2, 3, " m²") },
       ]}
-      rail={designGroups(draft).map(({ title, fields }) => (
-        <InputSection
-          key={title}
-          title={title.toUpperCase()}
-          count={fields.length}
-          unresolved={
-            fields.filter((field) => problemWith(draft, field)).length
-          }
-          open={!closed.includes(title)}
-          onToggle={(open) =>
-            setClosed((current) => {
-              if (open) return current.filter((item) => item !== title);
-              return current.includes(title) ? current : [...current, title];
-            })
-          }
-        >
-          {fields.map((field) =>
-            field.kind === "choice" ? (
-              <ChoiceRows key={field.id} field={field} />
-            ) : (
-              <div
-                key={field.id}
-                onChangeCapture={() => setView(viewShowing(field.id, view))}
-              >
-                <EntryRow field={field} lockable />
-              </div>
-            )
-          )}
-        </InputSection>
-      ))}
+      rail={
+        <FieldGroups
+          groups={designGroups(draft)}
+          onEdit={(id) => setView(viewShowing(id, view))}
+        />
+      }
     >
       <div className="flex flex-col lg:sticky lg:top-[18px]">{figure}</div>
     </SheetFrame>

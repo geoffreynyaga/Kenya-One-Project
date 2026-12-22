@@ -60,7 +60,7 @@ export function EntryRow({
           <label htmlFor={field.id}>
             {field.label}{" "}
             <span className="font-mono text-meta text-ink-faint">
-              [{unit ?? field.unit}]
+              {(unit ?? field.unit) ? `[${unit ?? field.unit}]` : null}
             </span>
           </label>
           <Hint
@@ -101,7 +101,28 @@ export function EntryRow({
           className="w-[92px] border-b border-dashed border-ink-faint bg-transparent pb-1 text-right font-mono text-value-lg text-ink outline-none read-only:border-transparent focus:border-accent aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
         />
       </div>
-      {unresolved ? (
+      {reading.status === "provisional" ? (
+        <p
+          id={`${field.id}-status`}
+          className="m-0 mt-2 flex items-baseline justify-between gap-3 border-l-2 border-dashed border-accent pl-2 text-body leading-[1.4] text-ink-body"
+        >
+          <span>
+            <span className="mr-2 font-mono text-micro text-accent-dark">
+              PROVISIONAL
+            </span>
+            {field.cite}
+          </span>
+          <button
+            type="button"
+            aria-label={`Confirm ${field.label.toLowerCase()}`}
+            onClick={() => write(text)}
+            className="font-mono text-micro text-accent-dark underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            CONFIRM
+          </button>
+        </p>
+      ) : null}
+      {unresolved && reading.status !== "provisional" ? (
         <p
           id={`${field.id}-status`}
           className="m-0 mt-1.5 text-right font-mono text-micro text-accent-dark"

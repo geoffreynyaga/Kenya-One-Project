@@ -31,6 +31,7 @@ import {
   payloadPlan,
 } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
+import { SIZING_FIELDS } from "./sizingFields";
 import type { Draft } from "./study";
 import {
   asksStationTime,
@@ -120,7 +121,7 @@ export function missionConflicts(draft: Draft): Conflict[] {
 /** Steps with something still to enter or a contradiction to settle. */
 export function openSteps(draft: Draft): Set<string> {
   return new Set([
-    ...[...requiredFields(draft), ...designFields(draft)]
+    ...[...requiredFields(draft), ...designFields(draft), ...SIZING_FIELDS]
       .filter((field) => problemWith(draft, field))
       .map(({ step }) => step),
     ...missionConflicts(draft).map(({ step }) => step),

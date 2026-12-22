@@ -59,7 +59,7 @@ export function Unavailable({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
-      className="flex min-h-[260px] flex-1 items-center justify-center bg-panel px-8 text-center text-[14px] leading-[1.6] text-ink-muted"
+      className="flex min-h-[min(420px,60vh)] items-center justify-center bg-panel px-8 text-center text-[14px] leading-[1.6] text-ink-muted"
     >
       <div className="max-w-[52ch]">{children}</div>
     </div>
