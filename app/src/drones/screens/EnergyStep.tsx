@@ -1,9 +1,6 @@
-import { flightEnergy, type EnergyResult } from "../model/energy";
+import { evaluate } from "../model/evaluate";
 import { ENERGY_FIELDS } from "../model/energyFields";
 import { toText } from "../model/fields";
-import { blockedBy, heaviestPayload, type Blocked, type Failed } from "../model/inputs";
-import { firstEstimate } from "../model/sizing";
-import type { Draft } from "../model/study";
 import { durationLabel } from "../model/timeFields";
 import { useStudy } from "../state/StudyProvider";
 import { BatteryFigure } from "../ui/BatteryFigure";
@@ -14,19 +11,10 @@ import { EntryRow } from "../ui/EntryRow";
 import { PhaseTable } from "../ui/PhaseTable";
 import { SheetFrame } from "../ui/SheetFrame";
 
-function energyOf(draft: Draft): EnergyResult | Blocked | Failed {
-  const blocked = blockedBy(draft, ENERGY_FIELDS);
-  if (blocked) return blocked;
-  const mass = firstEstimate(draft);
-  return mass.status === "ok"
-    ? flightEnergy(draft, mass.loadedKg - heaviestPayload(draft), mass.batteryKg)
-    : mass;
-}
-
 export function EnergyStep() {
   const { draft } = useStudy().study;
-  const result = energyOf(draft);
-  const ok = result.status === "ok" ? result : null;
+  const result = evaluate(draft);
+  const ok = result.status === "ok" ? result.energy : null;
   const drawn = ok && Math.max(...ok.packs.map(({ drawnWh }) => drawnWh));
 
   return (
@@ -51,22 +39,21 @@ export function EnergyStep() {
         <EntryRow key={field.id} field={field} />
       ))}
     >
-      {result.status === "ok" ? (
+      {ok ? (
         <div className="flex flex-col gap-6">
-          {result.gaps.length ? (
+          {ok.gaps.length ? (
             <Notice>
               Not included, because no method here covers it:{" "}
-              {result.gaps.join(", ").toLowerCase()}. The battery needs more
+              {ok.gaps.join(", ").toLowerCase()}. The battery needs more
               than is shown.
             </Notice>
           ) : null}
-          <BatteryFigure result={result} />
-          <CheckList checks={result.checks} />
-          <PhaseTable phases={result.packs.flatMap(({ phases }) => phases)} />
+          <BatteryFigure result={ok} />
+          <CheckList checks={ok.checks} />
+          <PhaseTable phases={ok.packs.flatMap(({ phases }) => phases)} />
         </div>
-      ) : (
-        <CalculationGate result={result} />
-      )}
+      ) : null}
+      {result.status === "ok" ? null : <CalculationGate result={result} />}
     </SheetFrame>
   );
 }

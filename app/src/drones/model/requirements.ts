@@ -11,6 +11,7 @@ import {
 import { configurationConflicts, type Conflict } from "./components";
 import { designFields } from "./designFields";
 import { ENERGY_FIELDS } from "./energyFields";
+import { evidenceFields } from "./evidenceFields";
 import {
   optionLabel,
   readChoice,
@@ -122,7 +123,7 @@ export function missionConflicts(draft: Draft): Conflict[] {
 /** Steps with something still to enter or a contradiction to settle. */
 export function openSteps(draft: Draft): Set<string> {
   return new Set([
-    ...[...requiredFields(draft), ...designFields(draft), ...SIZING_FIELDS, ...ENERGY_FIELDS]
+    ...[...requiredFields(draft), ...designFields(draft), ...SIZING_FIELDS, ...ENERGY_FIELDS, ...evidenceFields(draft)]
       .filter((field) => problemWith(draft, field))
       .map(({ step }) => step),
     ...missionConflicts(draft).map(({ step }) => step),
