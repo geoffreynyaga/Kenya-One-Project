@@ -20,6 +20,7 @@ import {
 } from "./fields";
 import { LANDING, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT } from "./layoutFields";
+import { LIMITS } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
 import {
   collects,
@@ -80,6 +81,7 @@ export function problemWith(draft: Draft, field: FieldSpec): string | null {
   if (field.kind === "choice")
     return readChoice(draft, field) ? null : "Choose one.";
   const reading = readNumber(draft, field);
+  if (field.optional && reading.status === "missing") return null;
   return reading.status === "ok" ? null : reading.message;
 }
 
@@ -123,7 +125,7 @@ export function missionConflicts(draft: Draft): Conflict[] {
 /** Steps with something still to enter or a contradiction to settle. */
 export function openSteps(draft: Draft): Set<string> {
   return new Set([
-    ...[...requiredFields(draft), ...designFields(draft), ...SIZING_FIELDS, ...ENERGY_FIELDS, ...evidenceFields(draft)]
+    ...[...requiredFields(draft), ...designFields(draft), ...SIZING_FIELDS, ...ENERGY_FIELDS, ...evidenceFields(draft), ...LIMITS]
       .filter((field) => problemWith(draft, field))
       .map(({ step }) => step),
     ...missionConflicts(draft).map(({ step }) => step),

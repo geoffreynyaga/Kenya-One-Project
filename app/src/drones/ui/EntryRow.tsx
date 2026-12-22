@@ -50,7 +50,9 @@ export function EntryRow({
       draft: writeChoices(current.draft, { [field.id]: next }),
     }));
   const locked = isLocked(study.draft, field.id);
-  const unresolved = reading.status !== "ok";
+  const unresolved =
+    reading.status !== "ok" &&
+    !(field.optional && reading.status === "missing");
   const step = reach ? niceStep(Math.abs(reach) / 100) : 1;
 
   return (

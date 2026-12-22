@@ -32,6 +32,8 @@ export interface NumberField extends FieldBase {
   cite?: string;
   /** A published value from `cite` to begin with, as typed text. */
   start?: string;
+  /** Blank is an answer, meaning no limit. */
+  optional?: boolean;
 }
 
 export type FieldSpec = ChoiceField | NumberField;
