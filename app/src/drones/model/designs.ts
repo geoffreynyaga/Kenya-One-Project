@@ -6,7 +6,7 @@ import handLaunched from "./designs/hand-launched-survey.json";
 import tailSitter from "./designs/tail-sitter-inspection.json";
 import vtol from "./designs/vtol-survey.json";
 import { LAUNCH } from "./launchFields";
-import { LAYOUT, LIFT } from "./layoutFields";
+import { LAYOUT, LIFT, MATERIAL_ID } from "./layoutFields";
 import { AIRFRAMES } from "./referenceAirframes";
 
 /** A design a new study can begin from. */
@@ -16,9 +16,13 @@ export interface ExistingDesign {
   name: string;
   /** The figures a person compares designs by, in one line. */
   figures: string;
+  /** The published figures one per row, each label carrying its unit. */
+  facts?: { label: string; value: string }[];
   /** What is and is not taken from the original. */
   note: string;
   source?: { name: string; url?: string };
+  /** A picture of the real aircraft, served from `public/`. */
+  photo?: string;
   choices: Record<string, string>;
 }
 
@@ -27,9 +31,25 @@ const list = (items: string[]) =>
     ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`
     : items[0];
 
+const range = ([low, high]: [number, number]) =>
+  low === high ? `${low}` : `${low} to ${high}`;
+
 function fromCommercial(aircraft: CommercialAircraft): ExistingDesign {
   const { spanM, lengthM, wingAreaM2, takeoffKg, payloadKg } = aircraft;
-  const { cruiseMps, material } = aircraft;
+  const { cruiseMps, material, emptyKg, stallMps, endurance } = aircraft;
+  const facts = [
+    ["Span (m)", spanM],
+    ["Length (m)", lengthM],
+    ["Wing area (m²)", wingAreaM2],
+    ["Take-off mass (kg)", takeoffKg],
+    ["Mass without battery (kg)", emptyKg],
+    ["Heaviest payload (kg)", payloadKg],
+    ["Cruise speed (m/s)", cruiseMps && range(cruiseMps)],
+    ["Stall speed (m/s)", stallMps],
+    ["Endurance", endurance],
+  ].flatMap(([label, value]) =>
+    value === undefined ? [] : [{ label: `${label}`, value: `${value}` }]
+  );
   const published = [
     "span",
     lengthM && "length",
@@ -45,10 +65,10 @@ function fromCommercial(aircraft: CommercialAircraft): ExistingDesign {
       `${takeoffKg} kg take-off`,
       payloadKg && `${payloadKg} kg payload`,
       aircraft.endurance,
-      material,
     ]
       .filter(Boolean)
       .join(" · "),
+    facts,
     note: [
       `The ${list(published)} ${published.length > 1 ? "are published. They start as estimates" : "is published. It starts as an estimate"} to confirm, like the rest.`,
       aircraft.drawn,
@@ -58,10 +78,12 @@ function fromCommercial(aircraft: CommercialAircraft): ExistingDesign {
       .filter(Boolean)
       .join(" "),
     source: { name: `${aircraft.name} figures`, url: aircraft.url },
+    photo: aircraft.photo && `/drones/aircraft/${aircraft.id}.webp`,
     choices: {
       [LAUNCH.id]: aircraft.launch,
       [LAYOUT.id]: aircraft.layout,
       ...(aircraft.lift && { [LIFT.id]: aircraft.lift }),
+      ...(material && { [MATERIAL_ID]: material }),
       motorCount: aircraft.motors,
       referenceAirframe: aircraft.id,
     },
@@ -93,14 +115,16 @@ export const DESIGNS: ExistingDesign[] = [
     note: COMPLETE,
     choices: handLaunched,
   },
-  ...AIRFRAMES.map(({ id, name, span, tables }) => ({
+  ...AIRFRAMES.map(({ id, name, span, tables, photo }) => ({
     id,
     name: `University of Southampton ${name}`,
     figures: `${span.toFixed(2)} m span`,
+    facts: [{ label: "Span (m)", value: span.toFixed(2) }],
     note: "The published dimensions start as estimates to confirm. The aircraft is drawn with one body and one fin.",
     source: {
       name: `Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables ${tables}`,
     },
+    photo: photo && `/drones/aircraft/${id}.webp`,
     choices: {
       [LAUNCH.id]: "wheels",
       [LAYOUT.id]: "conventional",

@@ -28,6 +28,7 @@
         "launch": "hand",
         "referenceAirframe": "mission",
         "layout": "conventional",
+        "material": "EPO foam",
         "outline": "straight",
         "span": "2.26",
         "rootChord": "0.347",

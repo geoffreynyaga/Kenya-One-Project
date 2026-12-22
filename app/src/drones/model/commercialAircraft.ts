@@ -25,6 +25,8 @@ export interface CommercialAircraft {
   endurance?: string;
   material?: string;
   url: string;
+  /** Page the picture in `public/drones/aircraft/<id>.webp` was taken from. */
+  photo?: string;
 }
 
 const QUADPLANE = {
@@ -37,6 +39,8 @@ const QUADPLANE = {
 } as const;
 const HAND = { launch: "hand", motors: "1" } as const;
 const REAR_MOTOR = "The real one has its motor behind the wing. Here it is on the nose.";
+const V_TAIL =
+  "The real one has a V-tail. Here it has a tailplane and a fin.";
 const TILT = {
   launch: "vtol",
   layout: "conventional",
@@ -48,6 +52,8 @@ const TILT = {
 
 const MUGIN = "https://www.muginuav.com/product/";
 const YANGDA = "https://www.yangdaonline.com/";
+const ARACE = "https://araceuas.com/";
+const DXR = "https://www.3dxr.co.uk/products/";
 
 export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
   {
@@ -64,6 +70,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 3 h",
     material: "carbon fibre",
     url: `${MUGIN}mugin-ev350-carbon-fiber-full-electric-vtol-uav-platform/`,
+    photo: `${MUGIN}mugin-ev350-carbon-fiber-full-electric-vtol-uav-platform/`,
   },
   {
     id: "mugin-ev460",
@@ -79,6 +86,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "1.5 to 2 h",
     material: "carbon fibre",
     url: `${MUGIN}mugin-ev460-full-electric-carbon-fiber-uav-platform-10kg-payload/`,
+    photo: `${MUGIN}mugin-ev460-full-electric-carbon-fiber-uav-platform-10kg-payload/`,
   },
   {
     id: "yangda-fw250",
@@ -91,7 +99,9 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     cruiseMps: [19, 25],
     stallMps: 16,
     endurance: "1.5 to 2.5 h",
+    material: "carbon fibre",
     url: `${YANGDA}yangda-fw-250-fixed-wing-vtol-plane/`,
+    photo: `${YANGDA}yangda-fw-250-fixed-wing-vtol-plane/`,
   },
   {
     id: "yangda-sky-fury",
@@ -106,6 +116,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "1.8 to 2.6 h",
     material: "carbon fibre",
     url: `${YANGDA}yangda-sky-fury-electric-long-endurance-vtol-drone/`,
+    photo: `${YANGDA}yangda-sky-fury-electric-long-endurance-vtol-drone/`,
   },
   {
     id: "yangda-fw320",
@@ -119,6 +130,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     stallMps: 16,
     endurance: "1.2 to 2.6 h",
     url: `${YANGDA}yangda-fw-320-fixed-wing-vtol-plane/`,
+    photo: `${YANGDA}yangda-fw-320-fixed-wing-vtol-plane/`,
   },
   {
     id: "yangda-fw320-pro",
@@ -133,6 +145,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "1.5 to 2.6 h",
     material: "carbon fibre",
     url: `${YANGDA}yangda-fw-320-pro-fixed-wing-vtol-plane/`,
+    photo: `${YANGDA}yangda-fw-320-pro-fixed-wing-vtol-plane/`,
   },
   {
     id: "yangda-sky-whale-mini",
@@ -146,6 +159,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     stallMps: 16,
     endurance: "1.7 to 2.5 h",
     url: `${YANGDA}yangda-sky-whale-mini-electric-long-endurance-vtol-drone/`,
+    photo: `${YANGDA}yangda-sky-whale-mini-electric-long-endurance-vtol-drone/`,
   },
   {
     id: "yangda-sky-fury-pro",
@@ -157,7 +171,9 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     payloadKg: 10,
     cruiseMps: [21, 21],
     endurance: "2.8 h empty",
+    material: "carbon fibre",
     url: `${YANGDA}yangda-fw320-pro-vtol-drone-airframe-1788157251913889.html`,
+    photo: `${YANGDA}yangda-fw320-pro-vtol-drone-airframe-1788157251913889.html`,
   },
   {
     id: "yangda-sky-whale",
@@ -171,6 +187,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     stallMps: 16,
     endurance: "1.5 to 2.7 h",
     url: `${YANGDA}yangda-sky-whale-heavy-lift-long-endurance-electric-vtol-drone/`,
+    photo: `${YANGDA}yangda-sky-whale-heavy-lift-long-endurance-electric-vtol-drone/`,
   },
   {
     id: "yangda-sky-fury-max",
@@ -182,7 +199,9 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     payloadKg: 5,
     cruiseMps: [21, 21],
     endurance: "2.8 h empty",
+    material: "carbon fibre",
     url: `${YANGDA}yangda-sky-fury-max-vtol-drone-airframe.html`,
+    photo: `${YANGDA}yangda-sky-fury-max-vtol-drone-airframe.html`,
   },
   {
     id: "yangda-sky-fury-max-hybrid",
@@ -196,6 +215,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     cruiseMps: [20, 20],
     endurance: "6 h or more empty",
     url: `${YANGDA}yangda-sky-fury-max-hybrid-vtol-drone-airframe.html`,
+    photo: `${YANGDA}yangda-sky-fury-max-hybrid-vtol-drone-airframe.html`,
   },
   {
     id: "mugin-gv293",
@@ -212,6 +232,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 5 h",
     material: "carbon fibre",
     url: `${MUGIN}mugin-2-pro-2930mm-h-tail-full-carbon-fiber-vtol-uav-platform/`,
+    photo: `${MUGIN}mugin-2-pro-2930mm-h-tail-full-carbon-fiber-vtol-uav-platform/`,
   },
   {
     id: "mugin-gv360",
@@ -228,6 +249,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 4 h",
     material: "carbon fibre",
     url: `${MUGIN}mugin-3-pro-3600mm-carbon-fiber-vtol-uav/`,
+    photo: `${MUGIN}mugin-3-pro-3600mm-carbon-fiber-vtol-uav/`,
   },
   {
     id: "mugin-gv400",
@@ -244,6 +266,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 5 h",
     material: "carbon fibre",
     url: `${MUGIN}mugin-4-pro-4000mm-h-tail-full-carbon-fiber-vtol-uav-platform/`,
+    photo: `${MUGIN}mugin-4-pro-4000mm-h-tail-full-carbon-fiber-vtol-uav-platform/`,
   },
   {
     id: "mugin-gv472",
@@ -260,6 +283,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 5 h",
     material: "carbon fibre",
     url: `${MUGIN}mugin-4720mm-h-tail-pro-carbon-fiber/`,
+    photo: `${MUGIN}mugin-4720mm-h-tail-pro-carbon-fiber/`,
   },
   {
     id: "mugin-gv500",
@@ -276,6 +300,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 5 h",
     material: "carbon fibre",
     url: `${MUGIN}mugin-5-pro-5000mm-super-large-vtol-uav-platform/`,
+    photo: `${MUGIN}mugin-5-pro-5000mm-super-large-vtol-uav-platform/`,
   },
   {
     id: "mugin-gv600",
@@ -292,6 +317,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 5 h",
     material: "carbon fibre",
     url: `${MUGIN}mugin-6000mm-extra-large-huge-vtol-uav-platform/`,
+    photo: `${MUGIN}mugin-6000mm-extra-large-huge-vtol-uav-platform/`,
   },
   {
     id: "foxtech-baby-shark",
@@ -299,12 +325,14 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     ...QUADPLANE,
     spanM: 2.5,
     lengthM: 1.4,
-    takeoffKg: 13,
-    emptyKg: 7,
+    // Masses from the January 2024 manual; the linked page gives 13 and 7 kg for the folding version.
+    takeoffKg: 12,
+    emptyKg: 5.5,
     cruiseMps: [21, 22],
     stallMps: 16,
     material: "composite",
     url: "https://store.foxtech.com/baby-shark-260-vtol-new-folding-version",
+    photo: "https://store.foxtech.com/baby-shark-260-vtol-new-folding-version",
   },
   {
     id: "foxtech-great-shark",
@@ -317,17 +345,21 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     cruiseMps: [22, 23],
     material: "Kevlar",
     url: "https://f.foxtech.com/manual/greatshark-manual-240113.pdf",
+    photo: "https://store.foxtech.com/great-shark-330-pro-vtol/",
   },
   {
     id: "foxtech-nimbus",
-    name: "Foxtech Nimbus",
+    name: "Foxtech Nimbus VTOL V2",
     ...TILT,
     spanM: 1.8,
     lengthM: 1.3,
-    takeoffKg: 5,
-    payloadKg: 0.7,
+    takeoffKg: 6,
+    emptyKg: 2.85,
+    payloadKg: 0.8,
     material: "EPO foam",
-    url: "https://suasnews.com/2018/01/foxtech-nimbus-vtol",
+    url: "https://www.foxtechfpv.com/product/fixedwing/2008202-Nimbus-manual-en.pdf",
+    photo:
+      "https://www.foxtechfpv.com/product/fixedwing/2008202-Nimbus-manual-en.pdf",
   },
   {
     id: "heewing-t2-cruza",
@@ -338,6 +370,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     takeoffKg: 3.5,
     material: "EPP foam",
     url: "https://www.rotorama.com/product/heewing-t2-cruza-vtol-pnp",
+    photo: "https://www.rotorama.com/product/heewing-t2-cruza-vtol-pnp",
   },
   {
     id: "heewing-t1-ranger",
@@ -349,6 +382,177 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 35 min",
     material: "EPP foam",
     url: "https://kiwiquads.co.nz/product/hee-wing-t1-ranger-vtol-fixed-wing-730mm-pnp",
+    photo: "https://kiwiquads.co.nz/product/hee-wing-t1-ranger-vtol-fixed-wing-730mm-pnp",
+  },
+  {
+    id: "arace-griffin-pro",
+    name: "ARACE Griffin Pro",
+    ...TILT,
+    drawn:
+      "The real one has two more rotors behind the wing for lifting only, which are not drawn here.",
+    spanM: 2.13,
+    takeoffKg: 8.5,
+    payloadKg: 1.9,
+    cruiseMps: [15, 15],
+    endurance: "up to 2.5 h",
+    material: "composite",
+    url: `${ARACE}griffin-pro/`,
+    photo: `${ARACE}griffin-pro/`,
+  },
+  {
+    id: "arace-roc-pro",
+    name: "ARACE Roc Pro",
+    ...QUADPLANE,
+    drawn:
+      V_TAIL,
+    spanM: 3.4,
+    takeoffKg: 15,
+    payloadKg: 3,
+    cruiseMps: [19.4, 19.4],
+    endurance: "up to 4 h",
+    material: "composite",
+    url: `${ARACE}roc-pro/`,
+    photo: `${ARACE}roc-pro/`,
+  },
+  {
+    id: "arace-phoenix",
+    name: "ARACE Phoenix",
+    ...TILT,
+    drawn:
+      "The real one has a rear wing nearly as wide as the front one and two rotors behind the tilting pair for lifting only. Here it has a tailplane and the two tilting motors.",
+    spanM: 2.29,
+    takeoffKg: 12.5,
+    payloadKg: 2,
+    cruiseMps: [16, 16],
+    endurance: "up to 6 h",
+    url: `${ARACE}phoenix/`,
+    photo: `${ARACE}phoenix/`,
+  },
+  {
+    id: "mfe-pioneer",
+    name: "MakeFlyEasy Pioneer",
+    ...QUADPLANE,
+    drawn:
+      "The real one has its motor at the tail. Here it is on the nose.",
+    spanM: 3.2,
+    lengthM: 1.68,
+    wingAreaM2: 1,
+    takeoffKg: 24.9,
+    payloadKg: 5,
+    cruiseMps: [22, 22],
+    stallMps: 14,
+    url: `${DXR}mfe-pioneer-fixed-wing-vtol-kit`,
+    photo: `${DXR}mfe-pioneer-fixed-wing-vtol-kit`,
+  },
+  {
+    id: "mfe-fighter",
+    name: "MakeFlyEasy Fighter VTOL",
+    ...QUADPLANE,
+    drawn: undefined,
+    spanM: 2.43,
+    lengthM: 1.45,
+    wingAreaM2: 0.725,
+    takeoffKg: 11.5,
+    payloadKg: 1.5,
+    cruiseMps: [17, 20],
+    stallMps: 10,
+    material: "EPO foam and carbon fibre",
+    url: `${DXR}make-fly-easy-mfe-fighter-2430mm-wingspan-vtol`,
+    photo: `${DXR}make-fly-easy-mfe-fighter-2430mm-wingspan-vtol`,
+  },
+  {
+    id: "mfe-hero",
+    name: "MakeFlyEasy Hero VTOL",
+    ...QUADPLANE,
+    drawn:
+      "The real one has a V-tail with its motor behind it. Here it has a tailplane, a fin and a nose motor.",
+    spanM: 2.18,
+    wingAreaM2: 0.53,
+    takeoffKg: 7,
+    payloadKg: 1,
+    cruiseMps: [17, 22],
+    stallMps: 12,
+    endurance: "up to 136 min",
+    material: "EPO foam and carbon fibre",
+    url: `${DXR}make-fly-easy-mfe-hero-2180mm-wingspan-vtol`,
+    photo: `${DXR}make-fly-easy-mfe-hero-2180mm-wingspan-vtol`,
+  },
+  {
+    id: "mfe-striver-mini",
+    name: "MakeFlyEasy Striver Mini VTOL",
+    ...QUADPLANE,
+    drawn: undefined,
+    spanM: 2.1,
+    lengthM: 1.2,
+    wingAreaM2: 0.59,
+    takeoffKg: 7.5,
+    payloadKg: 1,
+    cruiseMps: [18, 21],
+    material: "EPO foam and carbon fibre",
+    url: `${DXR}make-fly-easy-mfe-mini-striver-mini-fighter-2100m-wingspan-vtol`,
+    photo: `${DXR}make-fly-easy-mfe-mini-striver-mini-fighter-2100m-wingspan-vtol`,
+  },
+  {
+    id: "mfe-believer",
+    name: "MakeFlyEasy Believer",
+    ...HAND,
+    layout: "conventional",
+    motors: "2",
+    drawn: V_TAIL,
+    spanM: 1.96,
+    lengthM: 1.07,
+    wingAreaM2: 0.51,
+    takeoffKg: 5.5,
+    cruiseMps: [20, 20],
+    material: "EPO foam",
+    url: `${DXR}make-fly-easy-mfe-believer-kit`,
+    photo: `${DXR}make-fly-easy-mfe-believer-kit`,
+  },
+  {
+    id: "t-drones-va23",
+    name: "T-Drones VA23",
+    ...QUADPLANE,
+    drawn: undefined,
+    spanM: 2.3,
+    lengthM: 1.25,
+    takeoffKg: 12.5,
+    payloadKg: 2.5,
+    cruiseMps: [18, 20],
+    endurance: "up to 4 h",
+    material: "carbon fibre",
+    url: `${DXR}t-drones-va23`,
+    photo: `${DXR}t-drones-va23`,
+  },
+  {
+    id: "t-drones-va17",
+    name: "T-Drones VA17",
+    ...TILT,
+    drawn:
+      "The real one has a V-tail and a third motor at the back for lifting only. Here it has a tailplane, a fin and the two tilting motors.",
+    spanM: 1.68,
+    lengthM: 1.178,
+    takeoffKg: 4.3,
+    payloadKg: 0.9,
+    cruiseMps: [15, 18],
+    endurance: "up to 2 h",
+    material: "carbon fibre and EPP foam",
+    url: `${DXR}t-drones-va17-tilt-rotor-vtol-pnp`,
+    photo: `${DXR}t-drones-va17-tilt-rotor-vtol-pnp`,
+  },
+  {
+    id: "x-uav-talon",
+    name: "X-UAV Talon",
+    ...HAND,
+    layout: "conventional",
+    drawn:
+      "The real one has a V-tail with its motor behind it. Here it has a tailplane, a fin and a nose motor.",
+    spanM: 1.718,
+    lengthM: 1.1,
+    takeoffKg: 4,
+    endurance: "1.5 to 3 h",
+    material: "EPO foam",
+    url: `${DXR}x-uav-talon-full-size-1718mm-v3`,
+    photo: `${DXR}x-uav-talon-full-size-1718mm-v3`,
   },
   {
     id: "wingtra-one",
@@ -363,6 +567,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     cruiseMps: [16, 16],
     endurance: "up to 59 min",
     url: "https://www.korecgroup.com/wp-content/uploads/2023/12/Wingtra-Technical-Specifications.pdf",
+    photo: "https://commons.wikimedia.org/wiki/File:WingtraOne_in_use.jpg",
   },
   {
     id: "aerovironment-quantix",
@@ -374,6 +579,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     spanM: 0.975,
     takeoffKg: 2.27,
     url: "https://www.janes.com/defence-intelligence-insights/defence-news/aerovironment-introduces-quantix-recon-vtol-uav",
+    photo: "https://www.janes.com/defence-intelligence-insights/defence-news/aerovironment-introduces-quantix-recon-vtol-uav",
   },
   {
     id: "shield-ai-v-bat",
@@ -391,6 +597,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     payloadKg: 18.1,
     endurance: "more than 12 h",
     url: "https://shield.ai/v-bat/",
+    photo: "https://shield.ai/v-bat/",
   },
   {
     id: "sensefly-ebee-x",
@@ -404,6 +611,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 90 min",
     material: "EPP foam",
     url: "https://ageagle.com/wp-content/uploads/2025/05/eBee-X-2025-brochure-US-LETTER.pdf",
+    photo: "https://ageagle.com/drones/ebee-x/",
   },
   {
     id: "aerovironment-raven",
@@ -416,6 +624,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     takeoffKg: 2.2,
     endurance: "60 to 90 min",
     url: "https://www.avinc.com/solution/raven-b/",
+    photo: "https://www.avinc.com/solution/raven-b/",
   },
   {
     id: "aerovironment-puma",
@@ -427,6 +636,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     takeoffKg: 7,
     endurance: "up to 3 h",
     url: "https://www.avinc.com/solution/puma-3-ae/",
+    photo: "https://www.avinc.com/solution/puma-3-ae/",
   },
   {
     id: "trimble-ux5",
@@ -441,6 +651,8 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     endurance: "up to 50 min",
     material: "EPP foam on a carbon frame",
     url: "https://delair.aero/wp-content/uploads/2018/01/Delair-datasheet-UX5-WEB-Oct2017vA.pdf",
+    photo:
+      "https://www.suasnews.com/2013/06/trimbles-new-uas-targets-big-survey-geospatial-projects",
   },
   {
     id: "eflite-apprentice",
@@ -452,5 +664,6 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     lengthM: 1.08,
     takeoffKg: 2,
     url: "https://www.amainhobbies.com/eflite-apprentice-sts-1.5m-rtf-basic-smart-trainer-electric-airplane-1500mm-efl370001/p1465508",
+    photo: "https://www.amainhobbies.com/eflite-apprentice-sts-1.5m-rtf-basic-smart-trainer-electric-airplane-1500mm-efl370001/p1465508",
   },
 ];

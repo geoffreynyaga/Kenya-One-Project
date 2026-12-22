@@ -1,0 +1,26 @@
+{
+  "format": "ostrich-drone-study",
+  "study": {
+    "schema": 1,
+    "id": "t-drones-va17",
+    "name": "T-Drones VA17",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "updatedAt": "2026-12-21T00:00:00.000Z",
+    "version": 0,
+    "draft": {
+      "choices": {
+        "launch": "vtol",
+        "layout": "conventional",
+        "lift": "tilt",
+        "material": "carbon fibre and EPP foam",
+        "motorCount": "2",
+        "referenceAirframe": "t-drones-va17"
+      },
+      "provisional": [],
+      "locked": [],
+      "parent": null
+    },
+    "revisions": [],
+    "pins": []
+  }
+}

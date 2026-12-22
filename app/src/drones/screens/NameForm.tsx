@@ -11,6 +11,7 @@ export function NameForm({
   submitLabel,
   pending = false,
   wide = false,
+  hideSubmit = false,
   onSubmit,
   children,
 }: {
@@ -20,6 +21,8 @@ export function NameForm({
   pending?: boolean;
   /** Room for a list beside the name. */
   wide?: boolean;
+  /** Leaves the submit button to the children, which then hold one. */
+  hideSubmit?: boolean;
   onSubmit: (name: string) => void;
   children?: ReactNode;
 }) {
@@ -62,11 +65,13 @@ export function NameForm({
           </p>
         ) : null}
         {children}
-        <div className="mt-5">
-          <Button primary type="submit" disabled={pending}>
-            {submitLabel}
-          </Button>
-        </div>
+        {hideSubmit ? null : (
+          <div className="mt-5">
+            <Button primary type="submit" disabled={pending}>
+              {submitLabel}
+            </Button>
+          </div>
+        )}
       </form>
     </main>
   );

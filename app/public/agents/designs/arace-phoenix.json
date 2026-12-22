@@ -1,0 +1,25 @@
+{
+  "format": "ostrich-drone-study",
+  "study": {
+    "schema": 1,
+    "id": "arace-phoenix",
+    "name": "ARACE Phoenix",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "updatedAt": "2026-12-21T00:00:00.000Z",
+    "version": 0,
+    "draft": {
+      "choices": {
+        "launch": "vtol",
+        "layout": "conventional",
+        "lift": "tilt",
+        "motorCount": "2",
+        "referenceAirframe": "arace-phoenix"
+      },
+      "provisional": [],
+      "locked": [],
+      "parent": null
+    },
+    "revisions": [],
+    "pins": []
+  }
+}

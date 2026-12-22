@@ -1,0 +1,25 @@
+{
+  "format": "ostrich-drone-study",
+  "study": {
+    "schema": 1,
+    "id": "mfe-believer",
+    "name": "MakeFlyEasy Believer",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "updatedAt": "2026-12-21T00:00:00.000Z",
+    "version": 0,
+    "draft": {
+      "choices": {
+        "launch": "hand",
+        "layout": "conventional",
+        "material": "EPO foam",
+        "motorCount": "2",
+        "referenceAirframe": "mfe-believer"
+      },
+      "provisional": [],
+      "locked": [],
+      "parent": null
+    },
+    "revisions": [],
+    "pins": []
+  }
+}

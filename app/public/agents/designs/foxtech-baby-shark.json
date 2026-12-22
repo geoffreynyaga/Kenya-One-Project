@@ -12,6 +12,7 @@
         "launch": "vtol",
         "layout": "conventional",
         "lift": "separate",
+        "material": "composite",
         "motorCount": "1",
         "referenceAirframe": "foxtech-baby-shark"
       },

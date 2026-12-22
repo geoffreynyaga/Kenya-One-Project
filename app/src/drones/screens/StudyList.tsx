@@ -11,7 +11,7 @@ import { GUIDE_PATH } from "../guide/guidePath";
 import type { StudyRecord } from "../model/study";
 import { studyKeys } from "../state/studyKeys";
 import { getStudyStore } from "../storage/studyStore";
-import { Button, ButtonLink, Notice } from "../ui/controls";
+import { Button, ButtonAnchor, ButtonLink, Notice } from "../ui/controls";
 import { downloadJson } from "../ui/download";
 import { ImportStudy } from "../ui/ImportStudy";
 
@@ -64,6 +64,7 @@ export function StudyList() {
             Drone studies
           </h1>
           <div className="flex flex-wrap justify-end gap-3">
+            <ButtonAnchor href={GUIDE_PATH}>Agent instructions</ButtonAnchor>
             <ImportStudy />
             <ButtonLink primary to="/drones/create">
               Create study +
@@ -150,12 +151,7 @@ export function StudyList() {
             </table>
             <p className="m-0 -mt-2 text-small text-ink-muted">
               Stored in this browser, apart from general aviation projects. To
-              import a study, drop its file anywhere on this page. To have an
-              agent write one, send it the{" "}
-              <a className="text-ink" href={GUIDE_PATH}>
-                guide for agents
-              </a>
-              , which explains every entry and has example files.
+              import a study, drop its file anywhere on this page.
             </p>
           </>
         ) : null}

@@ -7,7 +7,7 @@ import type { ChoiceField } from "../model/fields";
 import { createStudy } from "../model/study";
 import { studyKeys } from "../state/studyKeys";
 import { getStudyStore } from "../storage/studyStore";
-import { Notice } from "../ui/controls";
+import { Button, Notice } from "../ui/controls";
 import { DesignPicker } from "../ui/DesignPicker";
 import { Segmented } from "../ui/Segmented";
 import { StudyHeader } from "../ui/StudyHeader";
@@ -53,6 +53,7 @@ export function CreateStudy() {
         submitLabel="Create study →"
         pending={create.isPending}
         wide={Boolean(design)}
+        hideSubmit={Boolean(design)}
         onSubmit={(name) => create.mutate(name)}
       >
         <div className="-mx-[18px] mt-3">
@@ -73,6 +74,11 @@ export function CreateStudy() {
             }}
             selected={design}
             onSelect={setDesign}
+            action={
+              <Button primary type="submit" disabled={create.isPending}>
+                Create study →
+              </Button>
+            }
           />
         ) : null}
         {create.isError ? (

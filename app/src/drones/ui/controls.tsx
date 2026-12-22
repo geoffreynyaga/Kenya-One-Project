@@ -39,6 +39,21 @@ export function ButtonLink({
   );
 }
 
+/** A button-styled link to a file the server serves outside the app's routes. */
+export function ButtonAnchor({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
+  return (
+    <a className={PLAIN} href={href}>
+      {children}
+    </a>
+  );
+}
+
 /** Something to settle, at the top of the panel, with its one action. */
 export function Todo({
   children,

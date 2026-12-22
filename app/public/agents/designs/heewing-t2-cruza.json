@@ -12,6 +12,7 @@
         "launch": "vtol",
         "layout": "conventional",
         "lift": "tilt",
+        "material": "EPP foam",
         "motorCount": "2",
         "referenceAirframe": "heewing-t2-cruza"
       },

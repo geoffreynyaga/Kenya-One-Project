@@ -33,6 +33,7 @@
         "launch": "vtol",
         "referenceAirframe": "decode1",
         "layout": "conventional",
+        "material": "carbon fibre",
         "lift": "separate",
         "outline": "straight",
         "span": "2.9483",

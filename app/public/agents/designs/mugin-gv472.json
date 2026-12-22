@@ -12,6 +12,7 @@
         "launch": "vtol",
         "layout": "conventional",
         "lift": "separate",
+        "material": "carbon fibre",
         "motorCount": "1",
         "referenceAirframe": "mugin-gv472"
       },
