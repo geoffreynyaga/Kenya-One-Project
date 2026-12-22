@@ -2,4 +2,5 @@
 export const STEPS = [
   { path: "launch", label: "Launch" },
   { path: "layout", label: "Layout" },
+  { path: "mission", label: "Mission" },
 ];
