@@ -58,7 +58,7 @@ export function DesignStep() {
         <FigureNote
           provisional={openStarts(draft, starts, "design").length > 0}
         />
-        {parent ? (
+        {parent && view !== "xray" ? (
           <p className="m-0 mt-2 text-center text-body text-ink-muted">
             The dashed outline is revision {revisionLabel(study, parent.id)}.
           </p>
