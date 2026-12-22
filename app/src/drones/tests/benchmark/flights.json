@@ -1,0 +1,175 @@
+[
+  {
+    "id": "mugin-ev350",
+    "payloadKg": 2,
+    "minutes": 180,
+    "cruiseMps": 21,
+    "takeoffKg": 23,
+    "rangeKm": 160,
+    "batteryWh": 1420.8,
+    "note": "The product page gives 3 h beside the 2 kg payload. The maker's 2023 guide gives the same 3 h without a payload.",
+    "source": "https://www.muginuav.com/product/mugin-ev350-carbon-fiber-full-electric-vtol-uav-platform/"
+  },
+  {
+    "id": "mugin-ev460",
+    "payloadKg": 8,
+    "minutes": 90,
+    "cruiseMps": 21,
+    "takeoffKg": 42,
+    "batteryWh": 2930.4,
+    "note": "The shorter end of 1.5 to 2 h, taken as the one with the heaviest payload.",
+    "source": "https://www.muginuav.com/product/mugin-ev460-full-electric-carbon-fiber-uav-platform-10kg-payload/"
+  },
+  {
+    "id": "yangda-fw250",
+    "payloadKg": 2,
+    "minutes": 90,
+    "cruiseMps": 19,
+    "takeoffKg": 12,
+    "batteryWh": 1465.2,
+    "note": "The shorter end of 1.5 to 2.5 h, taken as the one with the heaviest payload.",
+    "source": "https://www.yangdaonline.com/yangda-fw-250-fixed-wing-vtol-plane/"
+  },
+  {
+    "id": "yangda-sky-fury",
+    "payloadKg": 1.2,
+    "minutes": 108,
+    "cruiseMps": 19,
+    "takeoffKg": 13.75,
+    "batteryWh": 1465.2,
+    "note": "The shorter end of 1.8 to 2.6 h, taken as the one with the heaviest payload.",
+    "source": "https://www.yangdaonline.com/yangda-sky-fury-electric-long-endurance-vtol-drone/"
+  },
+  {
+    "id": "yangda-fw320",
+    "payloadKg": 5,
+    "minutes": 72,
+    "cruiseMps": 19,
+    "takeoffKg": 23,
+    "batteryWh": 1465.2,
+    "note": "The shorter end of 1.2 to 2.6 h, taken as the one with the heaviest payload.",
+    "source": "https://www.yangdaonline.com/yangda-fw-320-fixed-wing-vtol-plane/"
+  },
+  {
+    "id": "yangda-sky-whale",
+    "payloadKg": 10,
+    "minutes": 90,
+    "cruiseMps": 19,
+    "takeoffKg": 34,
+    "batteryWh": 2930.4,
+    "source": "https://www.yangdaonline.com/yangda-sky-whale-heavy-lift-long-endurance-electric-vtol-drone/"
+  },
+  {
+    "id": "mfe-hero",
+    "payloadKg": 0.6,
+    "minutes": 136,
+    "cruiseMps": 19,
+    "takeoffKg": 6.65,
+    "rangeKm": 144,
+    "batteryWh": 488.4,
+    "source": "https://www.3dxr.co.uk/products/make-fly-easy-mfe-hero-2180mm-wingspan-vtol"
+  },
+  {
+    "id": "mfe-striver-mini",
+    "payloadKg": 0.6,
+    "minutes": 107,
+    "cruiseMps": 19,
+    "takeoffKg": 6.8,
+    "rangeKm": 115,
+    "batteryWh": 488.4,
+    "source": "https://ardupilot.org/plane/docs/common-makeflyeasy-striver-mini-vtol.html"
+  },
+  {
+    "id": "mfe-believer",
+    "payloadKg": 0.67,
+    "minutes": 75,
+    "cruiseMps": 20,
+    "takeoffKg": 5,
+    "rangeKm": 90,
+    "batteryWh": 488.4,
+    "note": "The time is the published 90 km at the published cruise speed.",
+    "source": "https://www.3dxr.co.uk/products/make-fly-easy-mfe-believer-kit"
+  },
+  {
+    "id": "mfe-fighter",
+    "payloadKg": 0.6,
+    "minutes": 147,
+    "cruiseMps": 17,
+    "rangeKm": 150,
+    "note": "The time is the published 150 km at the slowest published cruise speed.",
+    "source": "https://www.3dxr.co.uk/products/make-fly-easy-mfe-fighter-2430mm-wingspan-vtol"
+  },
+  {
+    "id": "t-drones-va23",
+    "payloadKg": 1.5,
+    "minutes": 180,
+    "cruiseMps": 18,
+    "source": "https://www.3dxr.co.uk/products/t-drones-va23"
+  },
+  {
+    "id": "t-drones-va17",
+    "payloadKg": 0.8,
+    "minutes": 120,
+    "cruiseMps": 15,
+    "takeoffKg": 4.3,
+    "batteryWh": 429.2,
+    "source": "https://www.3dxr.co.uk/products/t-drones-va17-tilt-rotor-vtol-pnp"
+  },
+  {
+    "id": "foxtech-nimbus",
+    "payloadKg": 0.8,
+    "minutes": 50,
+    "cruiseMps": 15,
+    "takeoffKg": 6,
+    "batteryWh": 222,
+    "note": "The time is from sUAS News, for a 10 Ah pack. The maker gives this as the longest flight and does not say with which payload.",
+    "source": "https://www.foxtechfpv.com/product/fixedwing/2008202-Nimbus-manual-en.pdf"
+  },
+  {
+    "id": "arace-griffin-pro",
+    "payloadKg": 1.9,
+    "minutes": 150,
+    "cruiseMps": 15,
+    "takeoffKg": 8.5,
+    "note": "The maker gives this time for a typical payload. The heaviest is used here.",
+    "source": "https://araceuas.com/griffin-pro/"
+  },
+  {
+    "id": "arace-roc-pro",
+    "payloadKg": 3,
+    "minutes": 210,
+    "cruiseMps": 19.4,
+    "takeoffKg": 15,
+    "rangeKm": 270,
+    "note": "The maker gives this as the longest flight and does not say with which payload. Its page gives both 210 min and 4 h.",
+    "source": "https://araceuas.com/roc-pro/"
+  },
+  {
+    "id": "arace-phoenix",
+    "payloadKg": 2,
+    "minutes": 360,
+    "cruiseMps": 16,
+    "takeoffKg": 12.5,
+    "note": "The maker gives this as the longest flight and does not say with which payload.",
+    "source": "https://araceuas.com/phoenix/"
+  },
+  {
+    "id": "wingtra-one",
+    "payloadKg": 0.8,
+    "minutes": 49,
+    "cruiseMps": 16,
+    "takeoffKg": 4.5,
+    "batteryWh": 198,
+    "note": "The time is for its RGB61 camera, the shortest of those listed.",
+    "source": "https://www.korecgroup.com/wp-content/uploads/2023/12/Wingtra-Technical-Specifications.pdf"
+  },
+  {
+    "id": "aerovironment-puma",
+    "payloadKg": 1.8,
+    "minutes": 180,
+    "cruiseMps": 13.1,
+    "takeoffKg": 7.1,
+    "note": "The maker gives this time for its standard sensor and does not give the mass of that sensor. The 4 lb payload limit is used here.",
+    "source": "https://www.avinc.com/wp-content/uploads/2026/03/2025_Puma3AE_Datasheet_250707_v08.pdf"
+  }
+]

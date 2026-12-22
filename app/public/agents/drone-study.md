@@ -27,7 +27,7 @@ Links here are relative to the site that served this file.
 
 - Fuel. Only battery flight is calculated.
 - Energy used in hover and in the change to forward flight. A VTOL needs more battery than the result shows.
-- Materials. Structure is a share of take-off mass, so a foam or carbon airframe differs only in the structureShare you give it.
+- Materials. The material entry is a label. Structure is a share of take-off mass, so a foam or carbon airframe differs only in the structureShare you give it.
 - More or fewer than four separate lift rotors, or the third motor of a tilting tricopter.
 - Stability. Balance limits have to come from the person.
 
@@ -109,6 +109,10 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // A real aircraft to size from. Optional. Its published figures become estimates for entries left out.
         //   Use the id of a design listed under Existing designs, or mission to size from the mission alone.
         "referenceAirframe": "decode1",
+        // What the airframe is made of, in a few words. Optional. It changes no result.
+        //   Such as carbon fibre, fibreglass, composite, Kevlar, EPO foam or EPP foam.
+        //   To allow for a lighter or heavier airframe, change structureShare.
+        "material": "carbon fibre",
 
         // ----- Mission -----
         // The person's own words. Optional. Kept for reading, never calculated from.
@@ -411,35 +415,46 @@ Each file imports as it is. The person can also pick one in the app at /drones/c
 | [decode1.json](/agents/designs/decode1.json) | University of Southampton Decode-1 | 2.95 m span |
 | [decode2.json](/agents/designs/decode2.json) | University of Southampton Decode-2 | 3.94 m span |
 | [spotter.json](/agents/designs/spotter.json) | University of Southampton SPOTTER | 4.20 m span |
-| [mugin-ev350.json](/agents/designs/mugin-ev350.json) | Mugin EV350 | 3.5 m span - 23 kg take-off - 2 kg payload - up to 3 h - carbon fibre |
-| [mugin-ev460.json](/agents/designs/mugin-ev460.json) | Mugin EV460 | 4.6 m span - 42 kg take-off - 8 kg payload - 1.5 to 2 h - carbon fibre |
+| [mugin-ev350.json](/agents/designs/mugin-ev350.json) | Mugin EV350 | 3.5 m span - 23 kg take-off - 2 kg payload - up to 3 h |
+| [mugin-ev460.json](/agents/designs/mugin-ev460.json) | Mugin EV460 | 4.6 m span - 42 kg take-off - 8 kg payload - 1.5 to 2 h |
 | [yangda-fw250.json](/agents/designs/yangda-fw250.json) | Yangda FW250 | 2.5 m span - 12 kg take-off - 1.5 to 2.5 h |
-| [yangda-sky-fury.json](/agents/designs/yangda-sky-fury.json) | Yangda Sky Fury | 2.506 m span - 13.75 kg take-off - 1.8 to 2.6 h - carbon fibre |
+| [yangda-sky-fury.json](/agents/designs/yangda-sky-fury.json) | Yangda Sky Fury | 2.506 m span - 13.75 kg take-off - 1.8 to 2.6 h |
 | [yangda-fw320.json](/agents/designs/yangda-fw320.json) | Yangda FW320 | 3.2 m span - 23 kg take-off - 1.2 to 2.6 h |
-| [yangda-fw320-pro.json](/agents/designs/yangda-fw320-pro.json) | Yangda FW320 Pro | 3.2 m span - 24.8 kg take-off - 1.5 to 2.6 h - carbon fibre |
+| [yangda-fw320-pro.json](/agents/designs/yangda-fw320-pro.json) | Yangda FW320 Pro | 3.2 m span - 24.8 kg take-off - 1.5 to 2.6 h |
 | [yangda-sky-whale-mini.json](/agents/designs/yangda-sky-whale-mini.json) | Yangda Sky Whale Mini | 3.375 m span - 18.5 kg take-off - 1.7 to 2.5 h |
 | [yangda-sky-fury-pro.json](/agents/designs/yangda-sky-fury-pro.json) | Yangda Sky Fury Pro | 3.5 m span - 35 kg take-off - 10 kg payload - 2.8 h empty |
 | [yangda-sky-whale.json](/agents/designs/yangda-sky-whale.json) | Yangda Sky Whale | 3.914 m span - 34 kg take-off - 1.5 to 2.7 h |
 | [yangda-sky-fury-max.json](/agents/designs/yangda-sky-fury-max.json) | Yangda Sky Fury Max | 3.95 m span - 31 kg take-off - 5 kg payload - 2.8 h empty |
 | [yangda-sky-fury-max-hybrid.json](/agents/designs/yangda-sky-fury-max-hybrid.json) | Yangda Sky Fury Max Hybrid | 4.42 m span - 40 kg take-off - 10 kg payload - 6 h or more empty |
-| [mugin-gv293.json](/agents/designs/mugin-gv293.json) | Mugin GV293 | 2.93 m span - 23 kg take-off - 3 kg payload - up to 5 h - carbon fibre |
-| [mugin-gv360.json](/agents/designs/mugin-gv360.json) | Mugin GV360 | 3.6 m span - 40 kg take-off - 6 kg payload - up to 4 h - carbon fibre |
-| [mugin-gv400.json](/agents/designs/mugin-gv400.json) | Mugin GV400 | 4 m span - 25 kg take-off - 4 kg payload - up to 5 h - carbon fibre |
-| [mugin-gv472.json](/agents/designs/mugin-gv472.json) | Mugin GV472 | 4.72 m span - 42 kg take-off - 8 kg payload - up to 5 h - carbon fibre |
-| [mugin-gv500.json](/agents/designs/mugin-gv500.json) | Mugin GV500 | 5 m span - 100 kg take-off - 20 kg payload - up to 5 h - carbon fibre |
-| [mugin-gv600.json](/agents/designs/mugin-gv600.json) | Mugin GV600 | 6 m span - 110 kg take-off - 25 kg payload - up to 5 h - carbon fibre |
-| [foxtech-baby-shark.json](/agents/designs/foxtech-baby-shark.json) | Foxtech Baby Shark 260 | 2.5 m span - 13 kg take-off - composite |
-| [foxtech-great-shark.json](/agents/designs/foxtech-great-shark.json) | Foxtech Great Shark 330 | 3.3 m span - 20 kg take-off - Kevlar |
-| [foxtech-nimbus.json](/agents/designs/foxtech-nimbus.json) | Foxtech Nimbus | 1.8 m span - 5 kg take-off - 0.7 kg payload - EPO foam |
-| [heewing-t2-cruza.json](/agents/designs/heewing-t2-cruza.json) | HeeWing T2 Cruza VTOL | 1.22 m span - 3.5 kg take-off - EPP foam |
-| [heewing-t1-ranger.json](/agents/designs/heewing-t1-ranger.json) | HeeWing T1 Ranger VTOL | 0.73 m span - 0.75 kg take-off - up to 35 min - EPP foam |
+| [mugin-gv293.json](/agents/designs/mugin-gv293.json) | Mugin GV293 | 2.93 m span - 23 kg take-off - 3 kg payload - up to 5 h |
+| [mugin-gv360.json](/agents/designs/mugin-gv360.json) | Mugin GV360 | 3.6 m span - 40 kg take-off - 6 kg payload - up to 4 h |
+| [mugin-gv400.json](/agents/designs/mugin-gv400.json) | Mugin GV400 | 4 m span - 25 kg take-off - 4 kg payload - up to 5 h |
+| [mugin-gv472.json](/agents/designs/mugin-gv472.json) | Mugin GV472 | 4.72 m span - 42 kg take-off - 8 kg payload - up to 5 h |
+| [mugin-gv500.json](/agents/designs/mugin-gv500.json) | Mugin GV500 | 5 m span - 100 kg take-off - 20 kg payload - up to 5 h |
+| [mugin-gv600.json](/agents/designs/mugin-gv600.json) | Mugin GV600 | 6 m span - 110 kg take-off - 25 kg payload - up to 5 h |
+| [foxtech-baby-shark.json](/agents/designs/foxtech-baby-shark.json) | Foxtech Baby Shark 260 | 2.5 m span - 12 kg take-off |
+| [foxtech-great-shark.json](/agents/designs/foxtech-great-shark.json) | Foxtech Great Shark 330 | 3.3 m span - 20 kg take-off |
+| [foxtech-nimbus.json](/agents/designs/foxtech-nimbus.json) | Foxtech Nimbus VTOL V2 | 1.8 m span - 6 kg take-off - 0.8 kg payload |
+| [heewing-t2-cruza.json](/agents/designs/heewing-t2-cruza.json) | HeeWing T2 Cruza VTOL | 1.22 m span - 3.5 kg take-off |
+| [heewing-t1-ranger.json](/agents/designs/heewing-t1-ranger.json) | HeeWing T1 Ranger VTOL | 0.73 m span - 0.75 kg take-off - up to 35 min |
+| [arace-griffin-pro.json](/agents/designs/arace-griffin-pro.json) | ARACE Griffin Pro | 2.13 m span - 8.5 kg take-off - 1.9 kg payload - up to 2.5 h |
+| [arace-roc-pro.json](/agents/designs/arace-roc-pro.json) | ARACE Roc Pro | 3.4 m span - 15 kg take-off - 3 kg payload - up to 4 h |
+| [arace-phoenix.json](/agents/designs/arace-phoenix.json) | ARACE Phoenix | 2.29 m span - 12.5 kg take-off - 2 kg payload - up to 6 h |
+| [mfe-pioneer.json](/agents/designs/mfe-pioneer.json) | MakeFlyEasy Pioneer | 3.2 m span - 24.9 kg take-off - 5 kg payload |
+| [mfe-fighter.json](/agents/designs/mfe-fighter.json) | MakeFlyEasy Fighter VTOL | 2.43 m span - 11.5 kg take-off - 1.5 kg payload |
+| [mfe-hero.json](/agents/designs/mfe-hero.json) | MakeFlyEasy Hero VTOL | 2.18 m span - 7 kg take-off - 1 kg payload - up to 136 min |
+| [mfe-striver-mini.json](/agents/designs/mfe-striver-mini.json) | MakeFlyEasy Striver Mini VTOL | 2.1 m span - 7.5 kg take-off - 1 kg payload |
+| [mfe-believer.json](/agents/designs/mfe-believer.json) | MakeFlyEasy Believer | 1.96 m span - 5.5 kg take-off |
+| [t-drones-va23.json](/agents/designs/t-drones-va23.json) | T-Drones VA23 | 2.3 m span - 12.5 kg take-off - 2.5 kg payload - up to 4 h |
+| [t-drones-va17.json](/agents/designs/t-drones-va17.json) | T-Drones VA17 | 1.68 m span - 4.3 kg take-off - 0.9 kg payload - up to 2 h |
+| [x-uav-talon.json](/agents/designs/x-uav-talon.json) | X-UAV Talon | 1.718 m span - 4 kg take-off - 1.5 to 3 h |
 | [wingtra-one.json](/agents/designs/wingtra-one.json) | WingtraOne GEN II | 1.25 m span - 4.5 kg take-off - 0.8 kg payload - up to 59 min |
 | [aerovironment-quantix.json](/agents/designs/aerovironment-quantix.json) | AeroVironment Quantix Recon | 0.975 m span - 2.27 kg take-off |
 | [shield-ai-v-bat.json](/agents/designs/shield-ai-v-bat.json) | Shield AI V-BAT | 3.8 m span - 75 kg take-off - 18.1 kg payload - more than 12 h |
-| [sensefly-ebee-x.json](/agents/designs/sensefly-ebee-x.json) | senseFly eBee X | 1.16 m span - 1.6 kg take-off - up to 90 min - EPP foam |
+| [sensefly-ebee-x.json](/agents/designs/sensefly-ebee-x.json) | senseFly eBee X | 1.16 m span - 1.6 kg take-off - up to 90 min |
 | [aerovironment-raven.json](/agents/designs/aerovironment-raven.json) | AeroVironment Raven RQ-11B | 1.4 m span - 2.2 kg take-off - 60 to 90 min |
 | [aerovironment-puma.json](/agents/designs/aerovironment-puma.json) | AeroVironment Puma 3 AE | 2.8 m span - 7 kg take-off - up to 3 h |
-| [trimble-ux5.json](/agents/designs/trimble-ux5.json) | Trimble UX5 | 1 m span - 2.5 kg take-off - up to 50 min - EPP foam on a carbon frame |
+| [trimble-ux5.json](/agents/designs/trimble-ux5.json) | Trimble UX5 | 1 m span - 2.5 kg take-off - up to 50 min |
 | [eflite-apprentice.json](/agents/designs/eflite-apprentice.json) | E-flite Apprentice STS trainer | 1.5 m span - 2 kg take-off |
 
 ## Published figures
@@ -450,14 +465,14 @@ Figures from the maker or seller linked in each row, for judging whether a new d
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | mugin-ev350 | [Mugin EV350](https://www.muginuav.com/product/mugin-ev350-carbon-fiber-full-electric-vtol-uav-platform/) | vtol, conventional, separate | 3.5 | 1.86 | 1 | 23 | 2 | 21 to 24 | 16 | up to 3 h | carbon fibre |
 | mugin-ev460 | [Mugin EV460](https://www.muginuav.com/product/mugin-ev460-full-electric-carbon-fiber-uav-platform-10kg-payload/) | vtol, conventional, separate | 4.6 | 2.18 | 1.6 | 42 | 8 | 21 to 24 | 18 | 1.5 to 2 h | carbon fibre |
-| yangda-fw250 | [Yangda FW250](https://www.yangdaonline.com/yangda-fw-250-fixed-wing-vtol-plane/) | vtol, conventional, separate | 2.5 | 1.4 | 0.58 estimated | 12 | - | 19 to 25 | 16 | 1.5 to 2.5 h | - |
+| yangda-fw250 | [Yangda FW250](https://www.yangdaonline.com/yangda-fw-250-fixed-wing-vtol-plane/) | vtol, conventional, separate | 2.5 | 1.4 | 0.58 estimated | 12 | - | 19 to 25 | 16 | 1.5 to 2.5 h | carbon fibre |
 | yangda-sky-fury | [Yangda Sky Fury](https://www.yangdaonline.com/yangda-sky-fury-electric-long-endurance-vtol-drone/) | vtol, conventional, separate | 2.506 | 1.46 | 0.66 estimated | 13.75 | - | 19 to 28 | 16 | 1.8 to 2.6 h | carbon fibre |
 | yangda-fw320 | [Yangda FW320](https://www.yangdaonline.com/yangda-fw-320-fixed-wing-vtol-plane/) | vtol, conventional, separate | 3.2 | 1.2 | 1.11 estimated | 23 | - | 19 to 28 | 16 | 1.2 to 2.6 h | - |
 | yangda-fw320-pro | [Yangda FW320 Pro](https://www.yangdaonline.com/yangda-fw-320-pro-fixed-wing-vtol-plane/) | vtol, conventional, separate | 3.2 | 1.26 | 1.19 estimated | 24.8 | - | 19 to 28 | 16 | 1.5 to 2.6 h | carbon fibre |
 | yangda-sky-whale-mini | [Yangda Sky Whale Mini](https://www.yangdaonline.com/yangda-sky-whale-mini-electric-long-endurance-vtol-drone/) | vtol, conventional, separate | 3.375 | 1.73 | 0.89 estimated | 18.5 | - | 19 to 28 | 16 | 1.7 to 2.5 h | - |
-| yangda-sky-fury-pro | [Yangda Sky Fury Pro](https://www.yangdaonline.com/yangda-fw320-pro-vtol-drone-airframe-1788157251913889.html) | vtol, conventional, separate | 3.5 | 1.88 | 1.36 estimated | 35 | 10 | 21 | - | 2.8 h empty | - |
+| yangda-sky-fury-pro | [Yangda Sky Fury Pro](https://www.yangdaonline.com/yangda-fw320-pro-vtol-drone-airframe-1788157251913889.html) | vtol, conventional, separate | 3.5 | 1.88 | 1.36 estimated | 35 | 10 | 21 | - | 2.8 h empty | carbon fibre |
 | yangda-sky-whale | [Yangda Sky Whale](https://www.yangdaonline.com/yangda-sky-whale-heavy-lift-long-endurance-electric-vtol-drone/) | vtol, conventional, separate | 3.914 | 1.933 | 1.64 estimated | 34 | - | 19 to 28 | 16 | 1.5 to 2.7 h | - |
-| yangda-sky-fury-max | [Yangda Sky Fury Max](https://www.yangdaonline.com/yangda-sky-fury-max-vtol-drone-airframe.html) | vtol, conventional, separate | 3.95 | 1.83 | 1.73 estimated | 31 | 5 | 21 | - | 2.8 h empty | - |
+| yangda-sky-fury-max | [Yangda Sky Fury Max](https://www.yangdaonline.com/yangda-sky-fury-max-vtol-drone-airframe.html) | vtol, conventional, separate | 3.95 | 1.83 | 1.73 estimated | 31 | 5 | 21 | - | 2.8 h empty | carbon fibre |
 | yangda-sky-fury-max-hybrid | [Yangda Sky Fury Max Hybrid](https://www.yangdaonline.com/yangda-sky-fury-max-hybrid-vtol-drone-airframe.html), engine in cruise | vtol, conventional, separate | 4.42 | 2.075 | 2.17 estimated | 40 | 10 | 20 | - | 6 h or more empty | - |
 | mugin-gv293 | [Mugin GV293](https://www.muginuav.com/product/mugin-2-pro-2930mm-h-tail-full-carbon-fiber-vtol-uav-platform/), engine in cruise | vtol, conventional, separate | 2.93 | 2.021 | 0.97 | 23 | 3 | 21 to 23 | 18 | up to 5 h | carbon fibre |
 | mugin-gv360 | [Mugin GV360](https://www.muginuav.com/product/mugin-3-pro-3600mm-carbon-fiber-vtol-uav/), engine in cruise | vtol, conventional, separate | 3.6 | 2.42 | 1.32 | 40 | 6 | 30 to 32 | 24 | up to 4 h | carbon fibre |
@@ -465,11 +480,22 @@ Figures from the maker or seller linked in each row, for judging whether a new d
 | mugin-gv472 | [Mugin GV472](https://www.muginuav.com/product/mugin-4720mm-h-tail-pro-carbon-fiber/), engine in cruise | vtol, conventional, separate | 4.72 | 2.45 | 1.66 | 42 | 8 | 28 to 32 | 24 | up to 5 h | carbon fibre |
 | mugin-gv500 | [Mugin GV500](https://www.muginuav.com/product/mugin-5-pro-5000mm-super-large-vtol-uav-platform/), engine in cruise | vtol, conventional, separate | 5 | 3.5 | 2.6 | 100 | 20 | 30 to 35 | 25 | up to 5 h | carbon fibre |
 | mugin-gv600 | [Mugin GV600](https://www.muginuav.com/product/mugin-6000mm-extra-large-huge-vtol-uav-platform/), engine in cruise | vtol, conventional, separate | 6 | 3.5 | 3.12 | 110 | 25 | 30 to 35 | 25 | up to 5 h | carbon fibre |
-| foxtech-baby-shark | [Foxtech Baby Shark 260](https://store.foxtech.com/baby-shark-260-vtol-new-folding-version) | vtol, conventional, separate | 2.5 | 1.4 | 0.63 estimated | 13 | - | 21 to 22 | 16 | - | composite |
+| foxtech-baby-shark | [Foxtech Baby Shark 260](https://store.foxtech.com/baby-shark-260-vtol-new-folding-version) | vtol, conventional, separate | 2.5 | 1.4 | 0.58 estimated | 12 | - | 21 to 22 | 16 | - | composite |
 | foxtech-great-shark | [Foxtech Great Shark 330](https://f.foxtech.com/manual/greatshark-manual-240113.pdf) | vtol, conventional, separate | 3.3 | 1.75 | 1.21 estimated | 20 | - | 22 to 23 | - | - | Kevlar |
-| foxtech-nimbus | [Foxtech Nimbus](https://suasnews.com/2018/01/foxtech-nimbus-vtol) | vtol, conventional, tilt | 1.8 | 1.3 | 0.36 estimated | 5 | 0.7 | - | - | - | EPO foam |
+| foxtech-nimbus | [Foxtech Nimbus VTOL V2](https://www.foxtechfpv.com/product/fixedwing/2008202-Nimbus-manual-en.pdf) | vtol, conventional, tilt | 1.8 | 1.3 | 0.36 estimated | 6 | 0.8 | - | - | - | EPO foam |
 | heewing-t2-cruza | [HeeWing T2 Cruza VTOL](https://www.rotorama.com/product/heewing-t2-cruza-vtol-pnp) | vtol, conventional, tilt | 1.22 | 1.11 | 0.17 estimated | 3.5 | - | - | - | - | EPP foam |
 | heewing-t1-ranger | [HeeWing T1 Ranger VTOL](https://kiwiquads.co.nz/product/hee-wing-t1-ranger-vtol-fixed-wing-730mm-pnp) | vtol, conventional, tilt | 0.73 | 0.645 | 0.06 estimated | 0.75 | - | - | - | up to 35 min | EPP foam |
+| arace-griffin-pro | [ARACE Griffin Pro](https://araceuas.com/griffin-pro/) | vtol, conventional, tilt | 2.13 | - | 0.50 estimated | 8.5 | 1.9 | 15 | - | up to 2.5 h | composite |
+| arace-roc-pro | [ARACE Roc Pro](https://araceuas.com/roc-pro/) | vtol, conventional, separate | 3.4 | - | 1.28 estimated | 15 | 3 | 19.4 | - | up to 4 h | composite |
+| arace-phoenix | [ARACE Phoenix](https://araceuas.com/phoenix/) | vtol, conventional, tilt | 2.29 | - | 0.58 estimated | 12.5 | 2 | 16 | - | up to 6 h | - |
+| mfe-pioneer | [MakeFlyEasy Pioneer](https://www.3dxr.co.uk/products/mfe-pioneer-fixed-wing-vtol-kit) | vtol, conventional, separate | 3.2 | 1.68 | 1 | 24.9 | 5 | 22 | 14 | - | - |
+| mfe-fighter | [MakeFlyEasy Fighter VTOL](https://www.3dxr.co.uk/products/make-fly-easy-mfe-fighter-2430mm-wingspan-vtol) | vtol, conventional, separate | 2.43 | 1.45 | 0.725 | 11.5 | 1.5 | 17 to 20 | 10 | - | EPO foam and carbon fibre |
+| mfe-hero | [MakeFlyEasy Hero VTOL](https://www.3dxr.co.uk/products/make-fly-easy-mfe-hero-2180mm-wingspan-vtol) | vtol, conventional, separate | 2.18 | - | 0.53 | 7 | 1 | 17 to 22 | 12 | up to 136 min | EPO foam and carbon fibre |
+| mfe-striver-mini | [MakeFlyEasy Striver Mini VTOL](https://www.3dxr.co.uk/products/make-fly-easy-mfe-mini-striver-mini-fighter-2100m-wingspan-vtol) | vtol, conventional, separate | 2.1 | 1.2 | 0.59 | 7.5 | 1 | 18 to 21 | - | - | EPO foam and carbon fibre |
+| mfe-believer | [MakeFlyEasy Believer](https://www.3dxr.co.uk/products/make-fly-easy-mfe-believer-kit) | hand, conventional | 1.96 | 1.07 | 0.51 | 5.5 | - | 20 | - | - | EPO foam |
+| t-drones-va23 | [T-Drones VA23](https://www.3dxr.co.uk/products/t-drones-va23) | vtol, conventional, separate | 2.3 | 1.25 | 0.59 estimated | 12.5 | 2.5 | 18 to 20 | - | up to 4 h | carbon fibre |
+| t-drones-va17 | [T-Drones VA17](https://www.3dxr.co.uk/products/t-drones-va17-tilt-rotor-vtol-pnp) | vtol, conventional, tilt | 1.68 | 1.178 | 0.31 estimated | 4.3 | 0.9 | 15 to 18 | - | up to 2 h | carbon fibre and EPP foam |
+| x-uav-talon | [X-UAV Talon](https://www.3dxr.co.uk/products/x-uav-talon-full-size-1718mm-v3) | hand, conventional | 1.718 | 1.1 | 0.33 estimated | 4 | - | - | - | 1.5 to 3 h | EPO foam |
 | wingtra-one | [WingtraOne GEN II](https://www.korecgroup.com/wp-content/uploads/2023/12/Wingtra-Technical-Specifications.pdf) | vtol, flying-wing, tail-sitter | 1.25 | - | 0.26 estimated | 4.5 | 0.8 | 16 | - | up to 59 min | - |
 | aerovironment-quantix | [AeroVironment Quantix Recon](https://www.janes.com/defence-intelligence-insights/defence-news/aerovironment-introduces-quantix-recon-vtol-uav) | vtol, flying-wing, tail-sitter | 0.975 | - | 0.16 estimated | 2.27 | - | - | - | - | - |
 | shield-ai-v-bat | [Shield AI V-BAT](https://shield.ai/v-bat/), engine in cruise | vtol, conventional, tail-sitter | 3.8 | 2.9 | 1.60 estimated | 75 | 18.1 | - | - | more than 12 h | - |
@@ -485,12 +511,12 @@ Use these to check a design. They are not limits.
 
 | Figure | Range | From |
 | --- | --- | --- |
-| Take-off mass over wing area, kg/m^2 | 20 to 38 | 8 with a published wing area |
-| Aspect ratio, span^2 over wing area | 8.9 to 13.4 | 8 with a published wing area |
-| Overall length over span | 0.37 to 0.70 | 19 aircraft |
-| Slowest cruise over stall speed | 1.17 to 1.31 | 15 with both speeds |
-| Heaviest payload, % of take-off mass | 9 to 29 | 11 with a payload that excludes the battery |
-| Mass without battery or load, % of take-off mass | 38 to 59 | 8 with a published empty mass |
+| Take-off mass over wing area, kg/m^2 | 13 to 38 | 12 with a published wing area |
+| Aspect ratio, span^2 over wing area | 7.5 to 13.4 | 12 with a published wing area |
+| Overall length over span | 0.37 to 0.70 | 23 aircraft |
+| Slowest cruise over stall speed | 1.17 to 1.70 | 18 with both speeds |
+| Heaviest payload, % of take-off mass | 9 to 29 | 17 with a payload that excludes the battery |
+| Mass without battery or load, % of take-off mass | 38 to 59 | 9 with a published empty mass |
 
 ## Power systems
 

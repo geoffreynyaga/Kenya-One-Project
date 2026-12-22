@@ -12,6 +12,7 @@
         "launch": "vtol",
         "layout": "conventional",
         "lift": "separate",
+        "material": "Kevlar",
         "motorCount": "1",
         "referenceAirframe": "foxtech-great-shark"
       },

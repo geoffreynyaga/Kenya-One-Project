@@ -22,7 +22,8 @@ import { CRUISE_SPEED } from "./sizingFields";
 import type { Draft } from "./study";
 
 // Keane, Sóbester & Scanlan, Small Unmanned Fixed-wing Aircraft Design,
-// chapter 11. Metres, with positive spar separation measured aft.
+// chapter 11. Metres, with positive spar separation measured aft. `photo` is
+// the page the picture in `public/drones/aircraft/<id>.webp` was taken from.
 export const AIRFRAMES = [
   {
     id: "decode1",
@@ -39,6 +40,7 @@ export const AIRFRAMES = [
     tailChord: 0.1993,
     finHeight: 0.293,
     finChord: 0.1953,
+    photo: "https://www.sotonuav.uk/",
   },
   {
     id: "decode2",
@@ -71,6 +73,7 @@ export const AIRFRAMES = [
     tailChord: 0.2885,
     finHeight: 0.4241,
     finChord: 0.2827,
+    photo: "https://www.sotonuav.uk/",
   },
 ];
 

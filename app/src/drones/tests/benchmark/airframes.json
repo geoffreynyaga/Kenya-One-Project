@@ -1,0 +1,35 @@
+[
+  {
+    "id": "mugin-ev350",
+    "emptyKg": 7,
+    "takeoffKg": 22,
+    "source": "https://www.muginuav.com/wp-content/uploads/2023/03/EV350-Quick-Installation-Guide.pdf"
+  },
+  {
+    "id": "foxtech-baby-shark",
+    "frameKg": 2.68,
+    "source": "https://f.foxtech.com/manual/babyshark-manual-en-240117.pdf"
+  },
+  {
+    "id": "foxtech-great-shark",
+    "frameKg": 6.35,
+    "source": "https://f.foxtech.com/manual/greatshark-manual-240113.pdf"
+  },
+  {
+    "id": "t-drones-va23",
+    "frameKg": 2,
+    "source": "https://www.3dxr.co.uk/products/t-drones-va23"
+  },
+  {
+    "id": "heewing-t1-ranger",
+    "frameKg": 0.205,
+    "takeoffKg": 0.5,
+    "source": "https://www.rotorama.com/assets/docs/0ce1e3cbc67c7b190fbd045185c2ba58/52640-1/t1-ranger-kit-manual-en.pdf"
+  },
+  {
+    "id": "eflite-apprentice",
+    "emptyKg": 1.418,
+    "takeoffKg": 1.672,
+    "source": "https://lindinger.at/media/41/f0/5b/1717754932/9789767_EN_Manual.pdf"
+  }
+]

@@ -11,6 +11,7 @@
       "choices": {
         "launch": "catapult",
         "layout": "flying-wing",
+        "material": "EPP foam on a carbon frame",
         "motorCount": "1",
         "referenceAirframe": "trimble-ux5"
       },

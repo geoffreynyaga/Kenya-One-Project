@@ -30,6 +30,9 @@ export const LAYOUT: ChoiceField = {
   ],
 };
 
+/** What the airframe is made of, as plain words. No result depends on it. */
+export const MATERIAL_ID = "material";
+
 /** Needed only when the aircraft launches vertically. */
 export const LIFT: ChoiceField = {
   id: "lift",

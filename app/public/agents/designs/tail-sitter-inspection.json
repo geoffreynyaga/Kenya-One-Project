@@ -32,6 +32,7 @@
         "payloadEvent": "retain",
         "launch": "vtol",
         "layout": "flying-wing",
+        "material": "EPP foam",
         "lift": "tail-sitter",
         "span": "2",
         "rootChord": "0.45",

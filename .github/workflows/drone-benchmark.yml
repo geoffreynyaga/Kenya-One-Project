@@ -1,0 +1,50 @@
+name: Drone benchmark
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  deltas:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      REPORT: src/drones/tests/benchmark/benchmark.md
+      BADGE: src/drones/tests/benchmark/badge.json
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - name: Design the aircraft again
+        run: npx vitest run src/drones/tests/benchmark -u
+
+      - name: Show the deltas
+        run: |
+          {
+            if ! git diff --quiet -- "$REPORT"; then
+              echo "## Changed since the recorded report"
+              echo '```diff'
+              git diff --unified=0 -- "$REPORT"
+              echo '```'
+            fi
+            cat "$REPORT"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The report is committed, so its git history is the record over time.
+      - name: Check that the recorded report is current
+        run: |
+          git diff --exit-code -- "$REPORT" "$BADGE" || {
+            echo "::error::The deltas changed. Run 'npx vitest run src/drones/tests/benchmark -u' in app/ and commit benchmark.md and badge.json."
+            exit 1
+          }

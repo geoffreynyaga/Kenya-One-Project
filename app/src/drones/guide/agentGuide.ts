@@ -32,7 +32,7 @@ import { LAUNCH_SPEED, MAX_LIFT } from "../model/evidenceFields";
 import type { FieldSpec, NumberField } from "../model/fields";
 import { HARDWARE } from "../model/hardware";
 import { LANDING, LAUNCH } from "../model/launchFields";
-import { LAYOUT, LIFT } from "../model/layoutFields";
+import { LAYOUT, LIFT, MATERIAL_ID } from "../model/layoutFields";
 import { LIMITS, MASS_LIMIT } from "../model/limitFields";
 import { LIFT_ID, LIFT_SYSTEMS } from "../model/liftSystem";
 import { BRIEF_ID, PROFILE, ROLE } from "../model/missionFields";
@@ -209,6 +209,15 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
           "  Use the id of a design listed under Existing designs, or mission to size from the mission alone.",
         ],
         "mission"
+      ),
+      other(
+        MATERIAL_ID,
+        [
+          "What the airframe is made of, in a few words. Optional. It changes no result.",
+          "  Such as carbon fibre, fibreglass, composite, Kevlar, EPO foam or EPP foam.",
+          "  To allow for a lighter or heavier airframe, change structureShare.",
+        ],
+        "text"
       ),
     ],
   },
@@ -542,7 +551,7 @@ Links here are relative to the site that served this file.
 
 - Fuel. Only battery flight is calculated.
 - Energy used in hover and in the change to forward flight. A VTOL needs more battery than the result shows.
-- Materials. Structure is a share of take-off mass, so a foam or carbon airframe differs only in the structureShare you give it.
+- Materials. The material entry is a label. Structure is a share of take-off mass, so a foam or carbon airframe differs only in the structureShare you give it.
 - More or fewer than four separate lift rotors, or the third motor of a tilting tricopter.
 - Stability. Balance limits have to come from the person.
 

@@ -11,6 +11,7 @@
       "choices": {
         "launch": "hand",
         "layout": "flying-wing",
+        "material": "EPP foam",
         "motorCount": "1",
         "referenceAirframe": "sensefly-ebee-x"
       },

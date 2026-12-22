@@ -1,0 +1,26 @@
+{
+  "format": "ostrich-drone-study",
+  "study": {
+    "schema": 1,
+    "id": "mfe-fighter",
+    "name": "MakeFlyEasy Fighter VTOL",
+    "createdAt": "2026-12-21T00:00:00.000Z",
+    "updatedAt": "2026-12-21T00:00:00.000Z",
+    "version": 0,
+    "draft": {
+      "choices": {
+        "launch": "vtol",
+        "layout": "conventional",
+        "lift": "separate",
+        "material": "EPO foam and carbon fibre",
+        "motorCount": "1",
+        "referenceAirframe": "mfe-fighter"
+      },
+      "provisional": [],
+      "locked": [],
+      "parent": null
+    },
+    "revisions": [],
+    "pins": []
+  }
+}
