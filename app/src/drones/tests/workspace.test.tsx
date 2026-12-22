@@ -16,7 +16,7 @@ test("a blank name is refused and a named study opens", async () => {
 
   await user.type(screen.getByLabelText("Name this drone study"), "Clinic run");
   await user.click(screen.getByRole("button", { name: /Create study/ }));
-  expect(await screen.findByDisplayValue("Clinic run")).toBeVisible();
+  expect(await screen.findByText("Clinic run")).toBeVisible();
   expect([...rows.values()][0].draft.choices).toEqual({});
 });
 
