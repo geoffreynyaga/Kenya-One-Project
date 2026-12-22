@@ -15,6 +15,8 @@ import { MissionStep } from "./MissionStep";
 import { RangeStep } from "./RangeStep";
 import { AltitudeStep } from "./AltitudeStep";
 import { TimeStep } from "./TimeStep";
+import { PayloadStep } from "./PayloadStep";
+import { ReviewStep } from "./ReviewStep";
 import { RenameStudy } from "./RenameStudy";
 
 function StudyScreens() {
@@ -40,6 +42,8 @@ function StudyScreens() {
         <Route path="range" element={<RangeStep />} />
         <Route path="altitude" element={<AltitudeStep />} />
         <Route path="time" element={<TimeStep />} />
+        <Route path="payload" element={<PayloadStep />} />
+        <Route path="review" element={<ReviewStep />} />
         <Route path="name" element={<RenameStudy />} />
         <Route path="*" element={<Navigate to="../launch" replace />} />
       </Routes>
