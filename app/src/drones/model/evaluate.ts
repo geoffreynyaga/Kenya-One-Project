@@ -1,6 +1,6 @@
 import { GRAVITY_MPS2, SECONDS_PER_HOUR } from "../../domain/constants";
 import { altitudeProfile } from "./altitudeFields";
-import { densityKgM3, flightEnergy, type EnergyResult } from "./energy";
+import { densityKgM3, flightModel, type EnergyResult } from "./energy";
 import { ENERGY_FIELDS, PACK_POWER, RESERVE_SHARE } from "./energyFields";
 import { evidenceFields, LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
 import { readChoice, type NumberField } from "./fields";
@@ -68,18 +68,18 @@ export interface Unsettled {
 export type EvaluationResult = Evaluation | Blocked | Failed | Unsettled;
 
 /**
- * Solves x = next(x) by repeated substitution. `next` may give up by returning
- * null, and a value past `limit` counts as running away.
+ * Solves x = next(x) by repeated substitution. Null means it ran away past
+ * `limit`.
  */
 export function settle(
   start: number,
   limit: number,
-  next: (value: number) => number | null
+  next: (value: number) => number
 ): { value: number; rounds: number; residual: number } | null | "unsettled" {
   let value = start;
   for (let rounds = 1; rounds <= MAX_ROUNDS; rounds += 1) {
     const following = next(value);
-    if (following === null || !(following < limit)) return null;
+    if (!(following < limit)) return null;
     const residual = Math.abs(following - value) / following;
     value = following;
     if (residual < TOLERANCE) return { value, rounds, residual };
@@ -260,13 +260,10 @@ export function evaluate(
     needShare(draft, USABLE_SHARE) *
     (1 - needShare(draft, RESERVE_SHARE));
   const packPower = need(draft, PACK_POWER);
-  let refusal: Failed | null = null;
-  const batteryFor = (loadedKg: number): number | null => {
-    const flight = flightEnergy(draft, loadedKg - payloadKg, 1);
-    if (flight.status === "failed") {
-      refusal = flight;
-      return null;
-    }
+  const fly = flightModel(draft);
+  if (typeof fly !== "function") return fly;
+  const batteryFor = (loadedKg: number): number => {
+    const flight = fly(loadedKg - payloadKg, 1);
     const drawn = Math.max(...flight.packs.map(({ drawnWh }) => drawnWh));
     const peak = Math.max(
       ...flight.packs.flatMap(({ phases }) => phases.map(({ peakW }) => peakW))
@@ -274,18 +271,18 @@ export function evaluate(
     return Math.max(drawn / wattHoursPerKg, peak / packPower);
   };
 
-  const solved = settle(fixedKg / free, fixedKg * RUNAWAY, (loadedKg) => {
-    const batteryKg = batteryFor(loadedKg);
-    return batteryKg === null ? null : (fixedKg + batteryKg) / free;
-  });
-  if (solved === null) return refusal ?? tooHeavy;
+  const solved = settle(
+    fixedKg / free,
+    fixedKg * RUNAWAY,
+    (loadedKg) => (fixedKg + batteryFor(loadedKg)) / free
+  );
+  if (solved === null) return tooHeavy;
   if (solved === "unsettled")
     return { status: "not-converged", rounds: MAX_ROUNDS };
 
   const loadedKg = solved.value;
   const batteryKg = loadedKg * free - fixedKg;
-  const energy = flightEnergy(draft, loadedKg - payloadKg, batteryKg);
-  if (energy.status === "failed") return energy;
+  const energy = fly(loadedKg - payloadKg, batteryKg);
 
   const { wingAreaM2 } = needGeometry(draft);
   const launchKg = payloadPlan(draft).phases[0].massKg ?? 0;
