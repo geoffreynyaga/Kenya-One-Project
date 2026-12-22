@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { phasesOf } from "../model/missionFields";
+import { phasesOf, PROFILE } from "../model/missionFields";
 import { setStudyStore } from "../storage/studyStore";
 import { renderDrones, testStudy } from "./renderDrones";
 
@@ -38,4 +38,19 @@ test("cancelling a brief edit keeps the applied text and earlier choices", async
       brief: "Carry 5 kg. Come back.",
     })
   );
+});
+
+test("each profile has an illustrated, selectable route", async () => {
+  const user = userEvent.setup();
+  const study = testStudy();
+  const { container, rows } = renderDrones("/mission", study);
+  await screen.findByText("Flight profile");
+  for (const { value, label } of PROFILE.options) {
+    const route = container.querySelector(`[data-profile="${value}"]`);
+    expect(route?.closest("label")).toHaveTextContent(label);
+    const path = route?.querySelector("path");
+    if (!path) throw new Error("Missing route for " + value);
+    await user.click(path);
+    await waitFor(() => expect(rows.get(study.id)?.draft.choices.profile).toBe(value));
+  }
 });
