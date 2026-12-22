@@ -1,5 +1,5 @@
 import { optionLabel, readChoice } from "../model/fields";
-import { LANDING, LAUNCH } from "../model/launchFields";
+import { LANDING, landingOf, LAUNCH } from "../model/launchFields";
 import { phasesOf } from "../model/missionFields";
 import { useStudy } from "../state/StudyProvider";
 
@@ -12,7 +12,7 @@ export function PhaseStrip() {
   const steps = [
     { id: "launch", label: optionLabel(LAUNCH, readChoice(draft, LAUNCH)) },
     ...phases,
-    { id: "landing", label: optionLabel(LANDING, readChoice(draft, LANDING)) },
+    { id: "landing", label: optionLabel(LANDING, landingOf(draft)) },
   ];
   return (
     <ol

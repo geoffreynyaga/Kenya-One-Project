@@ -1,7 +1,7 @@
 /** A complete catapult-launched flying wing carrying 5 kg out and back. */
 export const FLYING_WING: Record<string, string> = {
   launch: "catapult",
-  landing: "skid",
+  landing: "net",
   layout: "flying-wing",
   role: "delivery",
   profile: "return",

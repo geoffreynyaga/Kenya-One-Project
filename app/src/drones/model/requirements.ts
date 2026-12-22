@@ -18,7 +18,7 @@ import {
   readNumber,
   type FieldSpec,
 } from "./fields";
-import { LANDING, LAUNCH } from "./launchFields";
+import { landingField, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT } from "./layoutFields";
 import { LIMITS } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
@@ -49,7 +49,7 @@ import {
 export function requiredFields(draft: Draft): FieldSpec[] {
   const fields: (FieldSpec | false)[] = [
     LAUNCH,
-    LANDING,
+    landingField(draft) ?? false,
     LAYOUT,
     readChoice(draft, LAUNCH) === "vtol" && LIFT,
     ROLE,

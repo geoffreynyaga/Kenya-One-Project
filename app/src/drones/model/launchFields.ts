@@ -1,11 +1,12 @@
-import type { ChoiceField } from "./fields";
+import type { Draft } from "./study";
+import { readChoice, type ChoiceField } from "./fields";
 
 export const LAUNCH: ChoiceField = {
   id: "launch",
   kind: "choice",
   label: "Launch method",
   step: "launch",
-  hint: "How the aircraft goes from standing still to flying. Landing is chosen separately.",
+  hint: "How the aircraft goes from standing still to flying.",
   options: [
     { value: "hand", label: "Hand launch", note: "Thrown by one person" },
     {
@@ -27,7 +28,7 @@ export const LANDING: ChoiceField = {
   kind: "choice",
   label: "Landing method",
   step: "launch",
-  hint: "How the aircraft comes to rest. It can differ from the launch, such as a catapult launch that ends on a skid.",
+  hint: "How the aircraft comes to rest. Choose the recovery equipment available at the landing site.",
   options: [
     { value: "skid", label: "Belly or skid", note: "Slides on the airframe" },
     { value: "wheels", label: "Wheels", note: "Rolls to a stop" },
@@ -36,3 +37,23 @@ export const LANDING: ChoiceField = {
     { value: "parachute", label: "Parachute", note: "Descends under canopy" },
   ],
 };
+
+/** Only catapult recovery requires a separate decision. */
+export function landingField(draft: Draft): ChoiceField | null {
+  if (readChoice(draft, LAUNCH) !== "catapult") return null;
+  return { ...LANDING, options: LANDING.options.filter(
+    ({ value }) => value === "net" || value === "parachute"
+  ) };
+}
+
+export function landingOf(draft: Draft): string | null {
+  switch (readChoice(draft, LAUNCH)) {
+    case "hand": return "skid";
+    case "wheels": return "wheels";
+    case "vtol": return "vertical";
+    default: {
+      const field = landingField(draft);
+      return field && readChoice(draft, field);
+    }
+  }
+}

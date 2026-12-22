@@ -16,7 +16,7 @@ import {
 } from "./energyFields";
 import { readChoice } from "./fields";
 import { need, needGeometry, needShare, type Failed } from "./inputs";
-import { LANDING, LAUNCH } from "./launchFields";
+import { landingOf, LAUNCH } from "./launchFields";
 import type { PhaseId } from "./missionFields";
 import { payloadPlan } from "./payloadFields";
 import { rangeSummary } from "./rangeFields";
@@ -202,7 +202,7 @@ export function flightModel(draft: Draft): FlightModel | Failed {
   const gaps: string[] = [];
   if (readChoice(draft, LAUNCH) === "vtol")
     gaps.push("Vertical take-off and the transition to cruise");
-  if (readChoice(draft, LANDING) === "vertical")
+  if (landingOf(draft) === "vertical")
     gaps.push("Transition from cruise and the vertical landing");
   if (readChoice(draft, LAUNCH) === "wheels") gaps.push("Take-off run");
 
