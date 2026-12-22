@@ -168,3 +168,68 @@ test("a change the current view cannot show switches to 3D", async () => {
     "true"
   );
 });
+
+test("editing wing to tail moves the fin by the same distance in one undo", async () => {
+  const user = userEvent.setup();
+  renderDrones(
+    "/design",
+    testStudy({
+      ...RECTANGLE,
+      layout: "conventional",
+      tailplanePosition: "1",
+      finPosition: "1.1",
+    })
+  );
+  await user.click(await screen.findByRole("button", { name: "Plan" }));
+  await user.click(
+    screen.getByRole("button", { name: "Tailplane position dimension" })
+  );
+  const input = screen.getByLabelText("Edit Tailplane position");
+  await user.clear(input);
+  await user.type(input, "1.4{Enter}");
+  expect(screen.getByLabelText("Fin position [m]")).toHaveValue("1.5");
+  expect(screen.getByLabelText("Tailplane position [m]")).toHaveValue("1.4");
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getByLabelText("Fin position [m]")).toHaveValue("1.1");
+  await user.click(screen.getByRole("button", { name: "Lock fin position" }));
+  expect(
+    screen.getByRole("button", { name: "Tailplane position dimension" })
+  ).toHaveAttribute("aria-disabled", "true");
+});
+
+test("invalid plan dimensions cannot be applied", async () => {
+  const user = userEvent.setup();
+  renderDrones("/design", testStudy(RECTANGLE));
+  await user.click(await screen.findByRole("button", { name: "Plan" }));
+  await user.click(screen.getByRole("button", { name: "Span dimension" }));
+  const input = screen.getByLabelText("Edit Span");
+  await user.clear(input);
+  await user.type(input, "-1");
+  expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+  await user.keyboard("{Escape}");
+  expect(screen.getByLabelText("Span [m]")).toHaveValue("2");
+});
+
+test("a clear gap starts at the wing root trailing edge", async () => {
+  const user = userEvent.setup();
+  renderDrones(
+    "/design",
+    testStudy({
+      ...RECTANGLE,
+      layout: "conventional",
+      tailplanePosition: "1",
+      finPosition: "1.1",
+    })
+  );
+  await user.click(await screen.findByRole("button", { name: "Plan" }));
+  await user.click(
+    screen.getByRole("button", { name: "Tailplane position dimension" })
+  );
+  await user.selectOptions(screen.getByLabelText("Measure from"), "gap");
+  const gap = screen.getByLabelText("Clear gap");
+  expect(gap).toHaveValue("0.75");
+  await user.clear(gap);
+  await user.type(gap, "0.5{Enter}");
+  expect(screen.getByLabelText("Tailplane position [m]")).toHaveValue("0.75");
+  expect(screen.getByLabelText("Fin position [m]")).toHaveValue("0.85");
+});

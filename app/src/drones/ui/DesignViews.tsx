@@ -40,7 +40,7 @@ export function DesignViews({
     </p>
   );
   if (view !== "3d")
-    figure = <DesignFigure geometry={geometry} view={view} parent={parent} />;
+    figure = <DesignFigure key={view} geometry={geometry} view={view} parent={parent} />;
   else if (thickness !== null)
     figure = (
       <AirframeView
