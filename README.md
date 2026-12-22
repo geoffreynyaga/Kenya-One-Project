@@ -4,6 +4,8 @@
 
 # Ostrich aircraft design software
 
+[![Drone empty mass against real aircraft](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgeoffreynyaga%2Fostrich%2Fmain%2Fapp%2Fsrc%2Fdrones%2Ftests%2Fbenchmark%2Fbadge.json)](app/src/drones/tests/benchmark/benchmark.md)
+
 Ostrich is an open-source application for conceptual aircraft design. Start with a mission and an aircraft category, estimate takeoff weight, size the wing and powerplant, and check performance as the design changes.
 
 [Try the web app](https://ostrich-design.netlify.app/) · [Read the documentation](docs/index.md) · [MIT license](License.md)
