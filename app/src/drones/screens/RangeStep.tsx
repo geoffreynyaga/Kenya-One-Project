@@ -1,5 +1,3 @@
-import { Link } from "react-router-dom";
-
 import { toText, writeChoices } from "../model/fields";
 import { hasPhase, phasesOf } from "../model/missionFields";
 import {
@@ -10,6 +8,7 @@ import {
 } from "../model/rangeFields";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "../ui/ChoiceRows";
+import { ChooseProfile } from "../ui/ChooseProfile";
 import { Button } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
 import { RangeFigure } from "../ui/RangeFigure";
@@ -30,17 +29,7 @@ export function RangeStep() {
     <Unavailable>Enter the outbound distance to draw the route.</Unavailable>
   );
   if (!profileKnown)
-    figure = (
-      <Unavailable>
-        <Link
-          to={`/drones/${study.id}/mission`}
-          className="text-accent-dark underline"
-        >
-          Choose a flight profile
-        </Link>{" "}
-        first. It decides which legs this flight has.
-      </Unavailable>
-    );
+    figure = <ChooseProfile />;
   else if (!travels)
     figure = (
       <Unavailable>

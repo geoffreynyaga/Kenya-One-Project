@@ -4,4 +4,5 @@ export const STEPS = [
   { path: "layout", label: "Layout" },
   { path: "mission", label: "Mission" },
   { path: "range", label: "Range" },
+  { path: "altitude", label: "Altitude" },
 ];
