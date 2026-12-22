@@ -1,13 +1,27 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Box3, Vector3 } from "three";
 import { geometryOf } from "../model/designFields";
-import { balance, equipment, placement } from "../model/equipment";
+import {
+  balance,
+  drawnSize,
+  equipment,
+  fittedKey,
+  overlaps,
+  placement,
+  setupId,
+  type Kind,
+} from "../model/equipment";
 import { evaluate } from "../model/evaluate";
 import { writeChoices } from "../model/fields";
+import { clashes, pointMass } from "../model/packaging";
+import { cadOmission } from "../model/cad";
+import { AVIONICS_PARTS } from "../model/referenceParts";
+import { LEGEND, PROPELLER } from "../ui/equipmentLegend";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
 import { testStudy, renderDrones } from "./renderDrones";
-import { model } from "../ui/equipmentModels";
+import { measuredModel, partModel } from "../ui/equipmentModels";
 afterEach(() => setStudyStore(null));
 
 test.each(["1", "2", "4"])("mass is conserved for %s motors", (motorCount) => {
@@ -45,8 +59,6 @@ test.each(["1", "2", "4"])("mass is conserved for %s motors", (motorCount) => {
     )
   ).toBeNull();
   expect(balance(equipment(moved, g, null))).toBeNull();
-  for (const p of parts)
-    expect(model(p.kind).children.length).toBeGreaterThan(0);
 });
 
 test("the X-ray editor confirms component stations and shows the CG", async () => {
@@ -54,7 +66,117 @@ test("the X-ray editor confirms component stations and shows the CG", async () =
   renderDrones("/design", testStudy(FLYING_WING));
   await user.click(await screen.findByRole("button", { name: "X-ray" }));
   await user.click(screen.getByRole("button", { name: /Confirm layout/ }));
-  expect(await screen.findByText(/Pink marker/)).toBeVisible();
+  expect(await screen.findByText(/Centre of gravity · X/)).toBeVisible();
   await user.click(screen.getByRole("button", { name: /Radio receiver/ }));
   expect(screen.getByLabelText(/Aft \[mm\]/)).toBeVisible();
+});
+
+const FITTED = {
+  [fittedKey("companion")]: "yes",
+  [fittedKey("powerboard")]: "yes",
+};
+
+test("every part has a true-scale model before any hardware is chosen", () => {
+  const { draft } = testStudy({ ...FLYING_WING, ...FITTED, payloadLength: "" });
+  const preview = writeChoices(draft, { payloadLength: "300" });
+  const result = evaluate(testStudy({ ...FLYING_WING, ...FITTED }).draft);
+  if (result.status !== "ok") throw Error(result.status);
+  for (const mass of [result, null]) {
+    const parts = equipment(draft, geometryOf(draft), mass, false, preview);
+    expect(parts.map((p) => p.kind)).toEqual(
+      expect.arrayContaining(["companion", "powerboard", "cargo", "motor"])
+    );
+    for (const part of parts.filter((p) => !pointMass(p))) {
+      expect(part.sizeMm).toBeNull();
+      expect(drawnSize(part)).not.toBeNull();
+      expect(measuredModel(part, 1).children.length).toBeGreaterThan(1);
+      expect(cadOmission(draft, part)).not.toBeNull();
+    }
+    const drawn = parts.map((p) => ({ ...p, sizeMm: drawnSize(p) }));
+    for (const [i, a] of drawn.entries())
+      for (const b of drawn.slice(i + 1))
+        expect(overlaps(a, b), `${a.name} and ${b.name}`).toBe(false);
+  }
+  const pack = equipment(draft, geometryOf(draft), result).find(
+    (p) => p.kind === "battery"
+  )!;
+  const { sizeMm } = pack.estimate!;
+  // The packs in the catalogue lie between 2.0 and 2.5 g per cubic centimetre.
+  const density = (1e6 * pack.kg!) / sizeMm.reduce((v, side) => v * side, 1);
+  expect(density).toBeGreaterThan(2);
+  expect(density).toBeLessThan(2.5);
+});
+
+test("each model fills exactly the box it is given", () => {
+  const size: [number, number, number] = [0.08, 0.05, 0.02];
+  for (const kind of Object.keys(LEGEND) as Kind[]) {
+    if (kind === "structure" || kind === "systems") continue;
+    const across = new Box3()
+      .setFromObject(partModel(kind, size), true)
+      .getSize(new Vector3())
+      .toArray();
+    across.forEach((side, axis) =>
+      expect(side, kind).toBeLessThanOrEqual(size[axis] + 1e-6)
+    );
+    expect(across[0], kind).toBeCloseTo(size[0], 2);
+  }
+});
+
+test("a colour stands for one kind of part", () => {
+  const entries = [...Object.values(LEGEND), PROPELLER];
+  const labels = new Set(entries.map(({ label }) => label));
+  expect(new Set(entries.map(({ color }) => color)).size).toBe(labels.size);
+});
+
+test("optional parts divide the same mass and need a new layout check", () => {
+  const { draft } = testStudy(FLYING_WING);
+  const result = evaluate(draft);
+  if (result.status !== "ok") throw Error(result.status);
+  const fitted = writeChoices(draft, FITTED);
+  const parts = equipment(fitted, geometryOf(fitted), result);
+  expect(parts.reduce((sum, p) => sum + p.kg!, 0)).toBeCloseTo(
+    result.takeoffKg,
+    8
+  );
+  expect(setupId(fitted)).not.toBe(setupId(draft));
+  const sized = writeChoices(fitted, {
+    ...placement("companion", [5, 0, 0]),
+    "equipment.companion.length": String(AVIONICS_PARTS.companion.sizeMm[0]),
+    "equipment.companion.width": "58",
+    "equipment.companion.height": "11.5",
+  });
+  expect(
+    clashes(
+      sized,
+      geometryOf(sized),
+      equipment(sized, geometryOf(sized), result)
+    ).map((hit) => hit.message)
+  ).toEqual(["Companion computer extends outside the wing section."]);
+});
+
+test("the legend lists and selects parts, and reference sizes can be confirmed", async () => {
+  const user = userEvent.setup();
+  const study = testStudy(FLYING_WING);
+  const { rows } = renderDrones("/design?view=xray", study);
+  await user.click(await screen.findByLabelText("Companion computer"));
+  const legend = await screen.findByRole("list", { name: "Colour legend" });
+  expect(
+    within(legend).getByRole("button", { name: "Companion computer" })
+  ).toHaveAttribute("aria-pressed", "true");
+  await user.click(within(legend).getByRole("button", { name: /^Motor/ }));
+  expect(screen.getByText(/Choose a power system to fix it/)).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "Confirm reference sizes" })
+  );
+  await waitFor(() =>
+    expect(rows.get(study.id)?.draft.choices).toMatchObject({
+      [fittedKey("companion")]: "yes",
+      "equipment.companion.length": "82",
+      "equipment.computer.length": "84.8",
+      "equipment.left.width": "30",
+    })
+  );
+  expect(
+    screen.queryByRole("button", { name: "Confirm reference sizes" })
+  ).toBeNull();
 });

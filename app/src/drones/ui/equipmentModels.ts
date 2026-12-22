@@ -1,174 +1,286 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import type { Kind, Part } from "../model/equipment";
+import { drawnSize, type Kind, type Part } from "../model/equipment";
+import type { Point } from "../model/mesh";
+import { LEGEND, PROPELLER } from "./equipmentLegend";
 
-// Detail in local units. measuredModel maps it to the mounting envelope.
-export function model(kind: Kind, blades = true) {
+const DARK = 0x1d242c;
+const SILVER = 0xd5dde3;
+const GOLD = 0xe7b84f;
+
+/**
+ * A part filling a box of `size` metres, centred on the origin with its front
+ * towards negative X. The main body carries the legend colour.
+ */
+export function partModel(kind: Kind, size: Point) {
   const group = new T.Group();
-  const graphite = 0x202832,
-    gold = 0xeab85c,
-    silver = 0xb6c5ce;
+  const [l, w, h] = size;
+  const main = new T.Color(LEGEND[kind].color);
   function place(
     shape: T.BufferGeometry,
-    color: number,
-    x: number,
-    y: number,
-    z: number,
-    metal = 0.25
+    color: T.ColorRepresentation,
+    at: Point
   ) {
     const mesh = new T.Mesh(
       shape,
-      new T.MeshStandardMaterial({ color, metalness: metal, roughness: 0.38 })
+      new T.MeshStandardMaterial({ color, metalness: 0.08, roughness: 0.5 })
     );
-    mesh.position.set(x, y, z);
+    mesh.position.set(...at);
     group.add(mesh);
     return mesh;
   }
-  const box = (
-    x: number,
-    y: number,
-    z: number,
-    a: number,
-    b: number,
-    c: number,
-    color: number
-  ) =>
-    place(
-      new RoundedBoxGeometry(a, b, c, 1, Math.min(a, b, c) * 0.12),
-      color,
-      x,
-      y,
-      z
+  const outline = (mesh: T.Mesh) => {
+    const edges = new T.LineSegments(
+      new T.EdgesGeometry(mesh.geometry, 40),
+      new T.LineBasicMaterial({ color: 0x0c151d })
     );
-  const barrel = (x: number, r: number, d: number, color: number) => {
-    const part = place(
-      new T.CylinderGeometry(r, r, d, 32),
-      color,
-      x,
-      0,
-      0,
-      0.48
-    );
-    part.rotation.z = Math.PI / 2;
-    return part;
+    edges.position.copy(mesh.position);
+    edges.rotation.copy(mesh.rotation);
+    group.add(edges);
   };
-  function wire(y: number, color: number) {
-    const curve = new T.CatmullRomCurve3([
-      new T.Vector3(0.36, y, 0),
-      new T.Vector3(0.6, y, 0.12),
-      new T.Vector3(0.78, y, 0.09),
-      new T.Vector3(0.94, y, 0),
-    ]);
-    place(new T.TubeGeometry(curve, 12, 0.025, 6, false), color, 0, 0, 0);
-  }
+  /** Centre and size as shares of the whole part. */
+  const block = (color: T.ColorRepresentation, at: Point, share: Point) => {
+    const sides = share.map((part, i) => part * size[i]) as Point;
+    return place(
+      new RoundedBoxGeometry(...sides, 2, Math.min(...sides) * 0.12),
+      color,
+      at.map((part, i) => part * size[i]) as Point
+    );
+  };
+  const barrel = (
+    color: T.ColorRepresentation,
+    [from, to]: [number, number],
+    radius: number,
+    front = radius
+  ) => {
+    const mesh = place(
+      new T.CylinderGeometry(front, radius, (to - from) * l, 36),
+      color,
+      [((from + to) / 2) * l, 0, 0]
+    );
+    mesh.rotation.z = Math.PI / 2;
+    return mesh;
+  };
+  const row = (count: number, draw: (at: number) => void) => {
+    for (let i = 0; i < count; i++) draw((i + 0.5) / count - 0.5);
+  };
+
   if (kind === "battery") {
-    for (let i = 0; i < 6; i++)
-      box(0, 0, (i - 2.5) * 0.12, 1.8, 0.83, 0.118, 0x648197);
-    for (const x of [-0.58, 0.58]) box(x, 0, 0, 0.18, 0.87, 0.77, graphite);
-    box(0, 0, 0.375, 0.85, 0.64, 0.03, 0xfbd061);
-    for (const x of [-0.28, -0.19, -0.1])
-      box(x, 0, 0.397, 0.035, 0.45, 0.012, graphite);
-    box(0.19, 0, 0.397, 0.22, 0.36, 0.012, graphite);
-    box(0.99, 0, 0, 0.21, 0.25, 0.16, gold);
+    outline(block(main, [-0.01, 0, -0.02], [0.98, 1, 0.96]));
+    block(DARK, [-0.02, 0, 0.47], [0.56, 0.74, 0.04]);
+    block(main, [-0.2, 0, 0.48], [0.1, 0.5, 0.04]);
+    block(SILVER, [0.06, 0, 0.48], [0.3, 0.16, 0.04]);
+    block(DARK, [0.46, 0, 0], [0.08, 0.96, 0.92]);
+    block(0xe2382c, [0.485, -0.18, 0.1], [0.03, 0.16, 0.3]);
+    block(GOLD, [0.485, 0.18, 0.1], [0.03, 0.16, 0.3]);
   } else if (kind === "motor") {
-    barrel(0, 0.51, 0.84, graphite);
-    barrel(-0.22, 0.52, 0.14, 0xe57834);
-    barrel(0.32, 0.53, 0.12, silver);
-    barrel(-0.48, 0.4, 0.15, silver);
-    barrel(-0.67, 0.1, 0.4, graphite);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6;
-      const winding = box(
-        -0.56,
-        0.3 * Math.sin(a),
-        0.3 * Math.cos(a),
-        0.04,
-        0.085,
-        0.17,
-        0xb45b28
+    const r = Math.min(w, h) / 2;
+    barrel(SILVER, [0.4, 0.5], r * 0.72);
+    barrel(DARK, [0.2, 0.4], r * 0.9);
+    row(12, (at) => {
+      const turn = at * 2 * Math.PI;
+      const coil = block(
+        0xc06a32,
+        [0.3, 0.4 * Math.sin(turn), 0.4 * Math.cos(turn)],
+        [0.14, 0.12, 0.16]
       );
-      winding.rotation.x = -a;
-    }
-    if (blades)
-      for (const side of [-1, 1]) {
-        const blade = place(
-          new T.SphereGeometry(1, 16, 8),
-          0x435468,
-          -0.75,
-          side * 0.99,
-          0
-        );
-        blade.scale.set(0.048, 1.02, 0.145);
-        blade.rotation.y = 0.38;
-      }
-  } else if (kind === "camera") {
-    box(0.06, 0, 0, 0.82, 1, 0.85, graphite);
-    barrel(-0.43, 0.38, 0.36, silver);
-    barrel(-0.57, 0.33, 0.32, graphite);
-    barrel(-0.74, 0.26, 0.05, 0x2a8cc9);
-    box(0.05, 0, 0.51, 0.55, 0.52, 0.2, silver);
-  } else if (kind === "cargo") {
-    box(0, 0, 0, 1.3, 1, 0.85, 0xd59651);
-    box(0, 0, 0, 0.16, 1.02, 0.87, 0xf8de9c);
-    box(0, 0, 0, 1.32, 0.12, 0.87, 0xf8de9c);
-  } else if (kind === "structure") {
-    place(new T.OctahedronGeometry(0.46), 0xffda6e, 0, 0, 0);
+      coil.rotation.x = -turn;
+    });
+    outline(barrel(main, [-0.2, 0.22], r));
+    outline(barrel(main, [-0.32, -0.2], r, r * 0.55));
+    barrel(SILVER, [-0.5, -0.32], r * 0.16);
+  } else if (kind === "esc") {
+    outline(block(main, [0, 0, -0.1], [1, 0.98, 0.78]));
+    block(DARK, [-0.43, 0, -0.1], [0.06, 1, 0.8]);
+    block(DARK, [0.43, 0, -0.1], [0.06, 1, 0.8]);
+    row(7, (at) => block(SILVER, [0, at * 0.84, 0.35], [0.62, 0.055, 0.3]));
+  } else if (kind === "computer") {
+    outline(block(main, [0, 0, -0.08], [1, 1, 0.84]));
+    block(DARK, [0, 0, 0.37], [0.6, 0.7, 0.14]);
+    for (const side of [-1, 1])
+      row(6, (at) =>
+        block(SILVER, [at * 0.86, side * 0.44, 0.38], [0.1, 0.1, 0.2])
+      );
+    const arrow = new T.Shape([
+      new T.Vector2(-0.2 * l, 0),
+      new T.Vector2(-0.04 * l, 0.2 * w),
+      new T.Vector2(-0.04 * l, 0.07 * w),
+      new T.Vector2(0.16 * l, 0.07 * w),
+      new T.Vector2(0.16 * l, -0.07 * w),
+      new T.Vector2(-0.04 * l, -0.07 * w),
+      new T.Vector2(-0.04 * l, -0.2 * w),
+    ]);
+    place(new T.ShapeGeometry(arrow), 0xffffff, [0, 0, 0.47 * h]);
+  } else if (kind === "companion") {
+    outline(block(main, [0, 0, -0.36], [1, 1, 0.28]));
+    block(DARK, [-0.08, 0, -0.06], [0.42, 0.56, 0.34]);
+    row(8, (at) =>
+      block(SILVER, [-0.08, at * 0.52, 0.28], [0.42, 0.028, 0.44])
+    );
+    for (const y of [-0.3, 0, 0.3])
+      block(SILVER, [0.4, y, 0.06], [0.18, 0.22, 0.6]);
+    row(14, (at) => block(GOLD, [at * 0.76, 0.45, -0.04], [0.02, 0.05, 0.4]));
+  } else if (kind === "powerboard") {
+    outline(block(main, [0, 0, -0.34], [1, 1, 0.32]));
+    block(DARK, [0, 0, 0.16], [0.34, 0.4, 0.68]);
+    for (const side of [-1, 1])
+      row(4, (at) =>
+        block(GOLD, [at * 0.9, side * 0.42, -0.14], [0.12, 0.12, 0.1])
+      );
+    block(DARK, [-0.4, 0, 0.1], [0.12, 0.34, 0.6]);
+    block(SILVER, [0.36, 0, 0.1], [0.14, 0.3, 0.6]);
+  } else if (kind === "receiver") {
+    outline(block(main, [0, 0, -0.04], [1, 1, 0.92]));
+    block(DARK, [-0.1, 0, 0.45], [0.5, 0.6, 0.1]);
+    row(8, (at) =>
+      block(GOLD, [0.47, at * 0.8, 0.05], [0.06, 0.05, 0.5])
+    );
   } else if (kind === "servo") {
-    box(0, 0, 0, 0.8, 0.4, 0.63, 0x345db2);
-    box(0, 0, 0.38, 1.15, 0.11, 0.09, silver);
+    outline(block(main, [0, 0.09, 0], [0.8, 0.82, 1]));
+    block(main, [0, -0.2, 0], [1, 0.07, 0.96]);
+    place(
+      new T.CylinderGeometry(h * 0.22, h * 0.22, w * 0.18, 20),
+      DARK,
+      [-0.2 * l, -0.41 * w, 0]
+    );
+  } else if (kind === "camera") {
+    outline(block(main, [0.12, 0, 0], [0.76, 1, 1]));
+    const r = Math.min(w, h) / 2;
+    barrel(DARK, [-0.46, -0.26], r * 0.76);
+    barrel(SILVER, [-0.48, -0.44], r * 0.8);
+    barrel(0x2a8cc9, [-0.5, -0.47], r * 0.55);
+  } else if (kind === "cargo") {
+    outline(block(main, [0, 0, 0], [0.99, 0.99, 0.99]));
+    block(0x1f8f70, [0, 0, 0], [0.1, 1, 1]);
+    block(0x1f8f70, [0, 0, 0], [1, 0.1, 1]);
   } else {
-    box(0, 0, 0, 1, 0.76, 0.14, kind === "esc" ? graphite : 0x177461);
-    if (kind === "esc") {
-      for (let i = 0; i < 7; i++)
-        box((i - 3) * 0.115, 0, 0.14, 0.055, 0.68, 0.2, silver);
-    } else {
-      box(-0.09, 0, 0.14, 0.42, 0.4, 0.14, graphite);
-      for (let i = 0; i < 6; i++) {
-        box(-0.36 + i * 0.14, -0.31, 0.11, 0.065, 0.08, 0.08, gold);
-        box(-0.36 + i * 0.14, 0.31, 0.15, 0.075, 0.08, 0.18, silver);
-      }
-      box(0.31, 0.05, 0.13, 0.17, 0.22, 0.12, 0xf5d45a);
-    }
-    wire(-0.08, 0xe44f32);
-    wire(0.06, graphite);
-    if (kind === "receiver") box(0.3, 0, 0.15, 0.065, 1.54, 0.055, graphite);
+    const marker = new T.OctahedronGeometry(Math.min(...size) / 2);
+    group.add(
+      new T.Mesh(
+        marker,
+        new T.MeshBasicMaterial({
+          color: main,
+          transparent: true,
+          opacity: 0.15,
+          depthWrite: false,
+        })
+      ),
+      new T.LineSegments(
+        new T.EdgesGeometry(marker),
+        new T.LineBasicMaterial({ color: main })
+      )
+    );
   }
   return group;
 }
 
-// Anchor the centre of the measured envelope, including off-centre connectors.
-// Unmeasured components retain their symbolic appearance and are omitted in CAD.
-export function measuredModel(part: Part, symbolScale: number) {
-  const asset = new T.Group();
-  const detail = model(part.kind, !part.sizeMm);
-  asset.add(detail);
-  if (!part.sizeMm) {
-    detail.scale.setScalar(symbolScale);
-    return asset;
+/** Two twisted blades, their hub and the swept disc, turning about X. */
+function propeller(diameter: number, pitch: number) {
+  const group = new T.Group();
+  const radius = diameter / 2;
+  const points: number[] = [];
+  const faces: number[] = [];
+  const steps = 14;
+  for (const side of [1, -1]) {
+    const first = points.length / 3;
+    for (let i = 0; i <= steps; i++) {
+      const at = 0.08 + (0.92 * i) / steps;
+      const chord =
+        radius * 0.24 * Math.sqrt(1 - at ** 4) * (0.45 + at * (1 - at) * 2.4);
+      const angle = Math.atan(pitch / (2 * Math.PI * at * radius));
+      for (const edge of [-0.5, 0.5])
+        points.push(
+          -edge * chord * Math.sin(angle),
+          side * at * radius,
+          side * edge * chord * Math.cos(angle)
+        );
+      if (i < steps) {
+        const a = first + 2 * i;
+        faces.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
   }
-  const bounds = new T.Box3().setFromObject(detail, true);
-  const centre = bounds.getCenter(new T.Vector3());
-  detail.scale
-    .set(...part.sizeMm)
-    .multiplyScalar(0.001)
-    .divide(bounds.getSize(new T.Vector3()));
-  detail.position.copy(centre).multiply(detail.scale).negate();
-  if (part.propDiameterMm) {
-    const radius = part.propDiameterMm / 2000;
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  const { color } = PROPELLER;
+  group.add(
+    new T.Mesh(
+      shape,
+      new T.MeshStandardMaterial({
+        color,
+        roughness: 0.45,
+        side: T.DoubleSide,
+      })
+    )
+  );
+  const spinner = new T.Mesh(
+    new T.ConeGeometry(radius * 0.085, radius * 0.16, 24),
+    new T.MeshStandardMaterial({ color, roughness: 0.35 })
+  );
+  spinner.rotation.z = Math.PI / 2;
+  spinner.position.x = -radius * 0.04;
+  const face = (inner: number, opacity: number) => {
     const disc = new T.Mesh(
-      new T.RingGeometry(radius * 0.985, radius, 64),
-      new T.MeshBasicMaterial({ color: 0xffc277, side: T.DoubleSide })
+      new T.RingGeometry(inner, radius, 72),
+      new T.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        side: T.DoubleSide,
+        depthWrite: false,
+      })
     );
     disc.rotation.y = Math.PI / 2;
-    disc.position.x = -part.sizeMm[0] / 2000;
-    asset.add(disc);
-    const blade = new T.Mesh(
-      new T.SphereGeometry(1, 24, 8),
-      new T.MeshStandardMaterial({ color: 0x7e929b })
+    disc.raycast = () => {};
+    return disc;
+  };
+  group.add(spinner, face(radius * 0.08, 0.07), face(radius * 0.985, 0.6));
+  return group;
+}
+
+/**
+ * A part at true scale about its centre. An unsettled size gets a dashed box.
+ * Parts that are only a mass point are drawn `pointSize` metres across.
+ */
+export function measuredModel(part: Part, pointSize: number) {
+  const asset = new T.Group();
+  const sizeMm = drawnSize(part);
+  const size = (sizeMm?.map((side) => side / 1000) ?? [
+    pointSize,
+    pointSize,
+    pointSize,
+  ]) as Point;
+  asset.add(partModel(part.kind, size));
+  const diameterMm = part.propDiameterMm ?? part.estimate?.propDiameterMm;
+  if (diameterMm) {
+    const blades = propeller(
+      diameterMm / 1000,
+      (part.propPitchMm ?? diameterMm / 2) / 1000
     );
-    blade.scale.set(radius * 0.018, radius, radius * 0.057);
-    blade.position.x = disc.position.x;
-    asset.add(blade);
+    blades.position.x = -size[0] / 2;
+    asset.add(blades);
   }
+  if (!part.sizeMm && sizeMm) {
+    const box = new T.LineSegments(
+      new T.EdgesGeometry(
+        new T.BoxGeometry(...(size.map((side) => side * 1.12) as Point))
+      ),
+      new T.LineDashedMaterial({
+        color: LEGEND[part.kind].color,
+        dashSize: Math.max(...size) / 12,
+        gapSize: Math.max(...size) / 18,
+      })
+    );
+    box.computeLineDistances();
+    asset.add(box);
+  }
+  // Drawn after the shell, which would otherwise tint every colour blue.
+  asset.traverse((item) => {
+    item.renderOrder = 2;
+    if (item instanceof T.Mesh || item instanceof T.Line)
+      item.material.transparent = true;
+  });
   return asset;
 }

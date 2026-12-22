@@ -69,7 +69,8 @@ test("the viewer, energy model and centre of gravity share one physical pack", (
     .getSize(new Vector3())
     .toArray()
     .forEach((x, i) =>
-      expect(x * 1000).toBeCloseTo(HARDWARE[0].battery.sizeMm[i], 6)
+      // Vertices are stored in single precision.
+      expect(x * 1000).toBeCloseTo(HARDWARE[0].battery.sizeMm[i], 4)
     );
   expect(box.getCenter(new Vector3()).length()).toBeLessThan(1e-8);
   expect(balance(parts)).not.toEqual(balance(loads[1]));
@@ -187,7 +188,7 @@ test("changing drive count keeps both revisions and requires a new layout check"
   );
   expect(screen.queryByText("Motor + propeller 3")).toBeNull();
   await user.click(screen.getByRole("button", { name: /Confirm layout/ }));
-  expect(await screen.findByText(/Pink marker/)).toBeVisible();
+  expect(await screen.findByText(/Centre of gravity · X/)).toBeVisible();
   expect(screen.getByRole("button", { name: "STEP assembly" })).toBeEnabled();
 });
 

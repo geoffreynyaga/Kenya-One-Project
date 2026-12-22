@@ -1,7 +1,13 @@
 import { sectionDepth } from "./mesh";
 import { z } from "zod";
 import type { Geometry, Body } from "./designFields";
-import { balance, coordinate, setupId, type Part } from "./equipment";
+import {
+  balance,
+  coordinate,
+  overlaps,
+  setupId,
+  type Part,
+} from "./equipment";
 import { readChoice, readText } from "./fields";
 import { MOUNT } from "./payloadFields";
 import type { Draft } from "./study";
@@ -27,14 +33,6 @@ export function bodyRail(body: Body, part: Part): [number, number] | null {
   const travel = body.length * 500 * Math.sqrt(1 - cross) - length / 2;
   const mid = (body.noseX + body.length / 2) * 1000;
   return travel >= 0 ? [mid - travel, mid + travel] : null;
-}
-
-export function overlaps(a: Part, b: Part) {
-  if (!a.sizeMm || !b.sizeMm) return false;
-  return a.point.every(
-    (x, i) =>
-      Math.abs(x - b.point[i]) * 2000 + 1e-7 < a.sizeMm![i] + b.sizeMm![i]
-  );
 }
 
 // Test both chordwise ends at each panel boundary and both spanwise
@@ -79,7 +77,9 @@ export function clashes(
   );
   for (const [i, a] of known.entries()) {
     const internal =
-      ["computer", "receiver", "battery"].includes(a.kind) ||
+      ["computer", "companion", "powerboard", "receiver", "battery"].includes(
+        a.kind
+      ) ||
       (a.group === "Payload" && readChoice(draft, MOUNT) === "internal");
     if (internal && geometry.body) {
       const rail = bodyRail(geometry.body, a);

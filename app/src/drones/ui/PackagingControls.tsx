@@ -15,6 +15,57 @@ import { useStudy } from "../state/StudyProvider";
 type Write = (values: Record<string, string>) => void;
 const input =
   "w-20 border-b border-dashed border-ink bg-field p-1 font-mono aria-invalid:text-accent-dark";
+/** Where an unsettled size came from and how to settle it. */
+function ProvisionalSize({ part, write }: { part: Part; write: Write }) {
+  const { estimate } = part;
+  if (!estimate)
+    return (
+      <span className="text-accent-dark">
+        No size yet · excluded from fit checks and CAD
+      </span>
+    );
+  const shown = estimate.sizeMm.map((side) => toText(side, 1)).join(" × ");
+  let origin = "";
+  if (!estimate.confirmable && part.group !== "Payload")
+    origin = ", scaled to the estimated mass. Choose a power system to fix it";
+  return (
+    <span className="basis-full text-accent-dark">
+      <span className="font-mono">PROVISIONAL</span> · {shown} mm from{" "}
+      {estimate.source ? (
+        <a
+          className="underline"
+          href={estimate.source}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {estimate.name}
+        </a>
+      ) : (
+        estimate.name.toLowerCase()
+      )}
+      {origin}. Excluded from fit checks and CAD until confirmed.{" "}
+      {estimate.confirmable && (
+        <button
+          type="button"
+          className="border border-ink px-2 py-1 text-ink hover:bg-panel"
+          onClick={() =>
+            write(
+              Object.fromEntries(
+                dimensions.map((dim, i) => [
+                  keyFor(part.id, dim),
+                  toText(estimate.sizeMm[i], 2),
+                ])
+              )
+            )
+          }
+        >
+          Confirm this size
+        </button>
+      )}
+    </span>
+  );
+}
+
 export function PartSize({ part, write }: { part: Part; write: Write }) {
   const { study } = useStudy();
   const { draft } = study;
@@ -41,7 +92,7 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
           )}
         </>
       ) : (
-        dimensions.map((dim) => {
+        dimensions.map((dim, i) => {
           const key = keyFor(part.id, dim);
           const value = draft.choices[key] ?? "";
           return (
@@ -50,6 +101,9 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
               <input
                 className={input}
                 value={value}
+                placeholder={
+                  part.estimate ? toText(part.estimate.sizeMm[i], 2) : undefined
+                }
                 disabled={draft.locked.includes(key)}
                 inputMode="decimal"
                 aria-invalid={readText(value, positiveMm).status !== "ok"}
@@ -59,11 +113,7 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
           );
         })
       )}
-      {!part.sizeMm && (
-        <span className="text-accent-dark">
-          Symbol only · excluded from fit checks and CAD
-        </span>
-      )}
+      {!part.sizeMm && <ProvisionalSize part={part} write={write} />}
     </div>
   );
 }

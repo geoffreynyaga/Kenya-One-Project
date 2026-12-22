@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Geometry } from "../model/designFields";
@@ -13,8 +13,42 @@ type Props = {
   cg: Point | null;
   onSelect: (id: string) => void;
   rail: boolean;
+  legend: ReactNode;
   onMove: (id: string, p: Point) => void;
 };
+
+const FIELD_OF_VIEW = 30;
+/** Half the height in view at one metre. */
+const SLOPE = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+
+/** The black and white quartered ball used on drawings for a CG. */
+function cgMarker() {
+  const ball = new T.SphereGeometry(1, 32, 16).toNonIndexed();
+  const at = ball.getAttribute("position");
+  const colors: number[] = [];
+  for (let i = 0; i < at.count; i += 3) {
+    const middle = [0, 1, 2].map(
+      (axis) =>
+        at.getComponent(i, axis) +
+        at.getComponent(i + 1, axis) +
+        at.getComponent(i + 2, axis)
+    );
+    const shade = middle[0] * middle[1] * middle[2] > 0 ? 1 : 0;
+    for (let n = 0; n < 9; n++) colors.push(shade);
+  }
+  ball.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  const marker = new T.Mesh(
+    ball,
+    // Transparent so that it is drawn after the shell.
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      depthTest: false,
+      transparent: true,
+    })
+  );
+  marker.renderOrder = 20;
+  return marker;
+}
 
 function createScene(host: HTMLDivElement, props: Props) {
   const renderer = new T.WebGLRenderer({ antialias: true });
@@ -23,11 +57,9 @@ function createScene(host: HTMLDivElement, props: Props) {
   host.appendChild(canvas);
   const scene = new T.Scene();
   scene.background = new T.Color(0x112331);
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.001, 1000);
+  const camera = new T.PerspectiveCamera(FIELD_OF_VIEW);
   camera.up.set(0, 0, 1);
   const controls = new OrbitControls(camera, canvas);
-  controls.minZoom = 0.3;
-  controls.maxZoom = 50;
   const draw = () => renderer.render(scene, camera);
   controls.addEventListener("change", draw);
   const fill = new T.HemisphereLight(0xffffff, 0xbdd5ec, 2.1);
@@ -37,12 +69,8 @@ function createScene(host: HTMLDivElement, props: Props) {
   const shell = new T.Group(),
     gear = new T.Group();
   scene.add(shell, gear);
-  const halo = new T.Box3Helper(new T.Box3(), 0xffb863);
-  const cg = new T.Mesh(
-    new T.SphereGeometry(1, 24, 16),
-    new T.MeshBasicMaterial({ color: 0xff4579, depthTest: false })
-  );
-  cg.renderOrder = 20;
+  const halo = new T.Box3Helper(new T.Box3(), 0xffffff);
+  const cg = cgMarker();
   scene.add(halo, cg);
   let current = props;
   let span = 1;
@@ -53,11 +81,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       height = host.clientHeight;
     if (!width || !height) return;
     renderer.setSize(width, height);
-    const h = span * 0.57 * Math.max(0.64, height / width);
-    camera.left = (-h * width) / height;
-    camera.right = -camera.left;
-    camera.top = h;
-    camera.bottom = -h;
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
     draw();
   }
@@ -67,16 +91,42 @@ function createScene(host: HTMLDivElement, props: Props) {
     const chosen = gear.getObjectByName(current.selected);
     const target = view === "Detail" && chosen ? chosen.position : focus;
     const direction = new T.Vector3(-0.8, -1, 0.8);
-    if (view === "Top") direction.set(0, -0.0001, 1);
+    if (view === "Top") direction.set(0.0001, 0, 1);
     if (view === "Side") direction.set(0, -1, 0);
-    camera.position.copy(target).addScaledVector(direction, span * 2);
+    direction.normalize();
+    const detail = view === "Detail" && chosen;
+    const corners: T.Vector3[] = [];
+    if (detail) {
+      const { min, max } = new T.Box3().setFromObject(chosen.children[0]);
+      for (const x of [min.x, max.x])
+        for (const y of [min.y, max.y])
+          for (const z of [min.z, max.z]) corners.push(new T.Vector3(x, y, z));
+    } else {
+      const skin = (shell.children[0] as T.Mesh).geometry;
+      const at = skin.getAttribute("position");
+      for (let i = 0; i < at.count; i++)
+        corners.push(new T.Vector3().fromBufferAttribute(at, i));
+    }
+    camera.position.copy(target).add(direction);
+    camera.lookAt(target);
+    const turn = camera.quaternion.clone().invert();
+    const room = detail ? 0.5 : 0.9;
+    // Far enough back for each corner to fit both the height and the width.
+    let distance = 0;
+    for (const corner of corners) {
+      corner.sub(target).applyQuaternion(turn);
+      const across = Math.max(
+        Math.abs(corner.y),
+        Math.abs(corner.x) / camera.aspect
+      );
+      distance = Math.max(distance, corner.z + across / (SLOPE * room));
+    }
+    camera.position.copy(target).addScaledVector(direction, distance);
     controls.target.copy(target);
-    const size = chosen
-      ? new T.Box3().setFromObject(chosen).getSize(new T.Vector3()).length()
-      : unit;
-    camera.zoom =
-      view === "Detail" ? Math.min(controls.maxZoom, span / (size * 3)) : 1;
-    camera.far = span * 15 + 1;
+    controls.minDistance = span * 0.02;
+    controls.maxDistance = span * 8;
+    camera.near = span * 0.002;
+    camera.far = span * 12;
     camera.updateProjectionMatrix();
     controls.update();
     draw();
@@ -109,7 +159,7 @@ function createScene(host: HTMLDivElement, props: Props) {
         new T.MeshPhongMaterial({
           color: 0x9dddf6,
           transparent: true,
-          opacity: 0.16,
+          opacity: 0.28,
           side: T.DoubleSide,
           depthWrite: false,
           shininess: 65,
@@ -125,7 +175,7 @@ function createScene(host: HTMLDivElement, props: Props) {
             new T.LineBasicMaterial({
               color: 0xb9ebfa,
               transparent: true,
-              opacity: 0.72,
+              opacity: 0.9,
             })
           )
         );
@@ -136,28 +186,29 @@ function createScene(host: HTMLDivElement, props: Props) {
           new T.LineBasicMaterial({
             color: 0x90cade,
             transparent: true,
-            opacity: 0.23,
+            opacity: 0.4,
           })
         )
       );
       const bounds = new T.Box3().setFromObject(shell);
       focus = bounds.getCenter(new T.Vector3());
       span = Math.max(...bounds.getSize(new T.Vector3()).toArray());
-      unit = Math.min(
-        span * 0.042,
-        (next.geometry.body?.width ??
-          next.geometry.wing!.stations[0].chord * 0.25) * 0.65
-      );
+      unit = span * 0.018;
       resize();
     }
     current = next;
+    const shapeOf = (part: Part) =>
+      JSON.stringify([
+        part.kind,
+        part.sizeMm,
+        part.estimate,
+        part.propDiameterMm,
+        part.propPitchMm,
+        unit,
+      ]);
     for (const child of [...gear.children]) {
       const part = next.parts.find((p) => p.id === child.name);
-      if (
-        !part ||
-        child.userData.shape !==
-          JSON.stringify([part.kind, part.sizeMm, part.propDiameterMm, unit])
-      ) {
+      if (!part || child.userData.shape !== shapeOf(part)) {
         gear.remove(child);
         dispose(child);
       }
@@ -165,31 +216,19 @@ function createScene(host: HTMLDivElement, props: Props) {
     for (const part of next.parts) {
       let asset = gear.getObjectByName(part.id);
       if (!asset) {
-        const factor: Partial<Record<typeof part.kind, number>> = {
-          esc: 0.5,
-          receiver: 0.42,
-          servo: 0.4,
-          systems: 0.5,
-          computer: 0.7,
-          structure: 0.45,
-        };
-        asset = measuredModel(part, unit * (factor[part.kind] ?? 1));
+        asset = measuredModel(part, unit);
         asset.name = part.id;
-        asset.userData.shape = JSON.stringify([
-          part.kind,
-          part.sizeMm,
-          part.propDiameterMm,
-          unit,
-        ]);
+        asset.userData.shape = shapeOf(part);
         gear.add(asset);
       }
       asset.position.set(...part.point);
-      if (part.id === next.selected) halo.box.setFromObject(asset);
+      if (part.id === next.selected)
+        halo.box.setFromObject(asset.children[0]).expandByScalar(unit * 0.12);
     }
     cg.visible = !!next.cg;
     if (next.cg) {
       cg.position.set(...next.cg);
-      cg.scale.setScalar(unit * 0.24);
+      cg.scale.setScalar(unit * 0.55);
     }
     if (initial) aim("Orbit");
     draw();
@@ -198,6 +237,8 @@ function createScene(host: HTMLDivElement, props: Props) {
   const ray = new T.Raycaster(),
     plane = new T.Plane(),
     offset = new T.Vector3();
+  // Lines otherwise catch the pointer from a metre away.
+  ray.params.Line.threshold = 0;
   let drag: T.Object3D | undefined;
   let moved = false;
   const cast = (e: PointerEvent) => {
@@ -238,7 +279,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       point.sub(offset);
       if (current.rail && drag.name === "battery") drag.position.x = point.x;
       else drag.position.copy(point);
-      halo.box.setFromObject(drag);
+      halo.box.setFromObject(drag.children[0]).expandByScalar(unit * 0.12);
       draw();
     }
   }
@@ -279,7 +320,7 @@ export default function EquipmentScene(props: Props) {
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<ReturnType<typeof createScene> | null>(null);
   const [failed, fail] = useState(false);
-  const [opacity, setOpacity] = useState(0.16);
+  const [opacity, setOpacity] = useState(0.28);
   useEffect(() => {
     if (!host.current || instance.current || failed) return;
     try {
@@ -301,10 +342,13 @@ export default function EquipmentScene(props: Props) {
   }, [props, opacity]);
   if (failed)
     return (
-      <p>
-        3D rendering is unavailable. You can still edit component positions
-        below.
-      </p>
+      <div className="overflow-hidden rounded-md bg-[#112331] text-white">
+        <p className="m-0 px-4 py-3 text-body">
+          3D rendering is unavailable. You can still edit component positions
+          below.
+        </p>
+        {props.legend}
+      </div>
     );
   return (
     <div className="overflow-hidden rounded-md bg-[#112331] text-white">
@@ -333,8 +377,9 @@ export default function EquipmentScene(props: Props) {
       </div>
       <div
         ref={host}
-        className="h-[min(48vh,520px)] min-h-64 cursor-grab overflow-hidden"
+        className="h-[min(54vh,600px)] min-h-64 cursor-grab overflow-hidden"
       />
+      {props.legend}
     </div>
   );
 }
