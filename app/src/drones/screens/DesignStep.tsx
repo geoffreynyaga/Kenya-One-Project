@@ -5,6 +5,7 @@ import { readChoice, toText } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
 import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
 import { openStarts } from "../model/starts";
+import { ReferencePicker } from "../ui/ReferencePicker";
 import { useStudy } from "../state/StudyProvider";
 import { ButtonLink } from "../ui/controls";
 import { DesignViews, viewShowing, type View } from "../ui/DesignViews";
@@ -47,6 +48,7 @@ export function DesignStep() {
   else if (drawn.wing) figure = (
       <>
         <RevisionBar />
+        <ReferencePicker />
         <DesignViews
           geometry={drawn}
           parent={parent && geometryOf(parent.draft)}

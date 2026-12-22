@@ -2,6 +2,7 @@ import { configurationConflicts } from "../model/components";
 import { readChoice } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT } from "../model/layoutFields";
+import { ReferencePicker } from "../ui/ReferencePicker";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceCards } from "../ui/ChoiceCards";
 import { ComponentTree } from "../ui/ComponentTree";
@@ -31,9 +32,14 @@ export function LayoutStep() {
         <div className="flex min-w-0 flex-col gap-7">
           <ChoiceCards
             field={LAYOUT}
+            defaultsFor={(layout): Record<string, string> =>
+              layout === "conventional" && !study.draft.choices.referenceAirframe
+                ? { referenceAirframe: "decode1" } : {}
+            }
             drawing={(layout) => <LayoutDrawing layout={layout} />}
             className="grid grid-cols-2 gap-[14px] xl:grid-cols-4"
           />
+          <ReferencePicker />
           {isVtol ? (
             <ChoiceCards
               field={LIFT}

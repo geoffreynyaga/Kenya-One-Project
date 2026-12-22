@@ -50,3 +50,23 @@ test("going back to change the launch keeps the layout", async () => {
     })
   );
 });
+
+test("conventional layouts start with Decode-1 and remember a different reference", async () => {
+  const user = userEvent.setup();
+  const study = testStudy();
+  const { rows } = renderDrones("/layout", study);
+  await user.click(await screen.findByRole("radio", { name: /Conventional/ }));
+  const picker = screen.getByLabelText("Starting geometry");
+  expect(picker).toHaveValue("decode1");
+  await user.selectOptions(picker, "spotter");
+  await user.click(screen.getByRole("radio", { name: /Canard/ }));
+  expect(screen.queryByLabelText("Starting geometry")).toBeNull();
+  await user.click(screen.getByRole("radio", { name: /Conventional/ }));
+  expect(screen.getByLabelText("Starting geometry")).toHaveValue("spotter");
+  await waitFor(() =>
+    expect(rows.get(study.id)?.draft.choices).toEqual({
+      layout: "conventional",
+      referenceAirframe: "spotter",
+    })
+  );
+});

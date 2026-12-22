@@ -50,6 +50,7 @@ import {
 } from "./fields";
 import { meanChord, stationsOf } from "./geometry";
 import { LAUNCH } from "./launchFields";
+import { referenceDimensions } from "./referenceAirframes";
 import { LAYOUT } from "./layoutFields";
 import { SPAN_LIMIT } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
@@ -118,7 +119,10 @@ class Filler {
 
   readonly starts: Start[] = [];
 
+  readonly reference: ReturnType<typeof referenceDimensions>;
+
   constructor(draft: Draft) {
+    this.reference = referenceDimensions(draft);
     this.draft = { ...draft, provisional: [] };
   }
 
@@ -130,7 +134,8 @@ class Filler {
 
   /** The number now in force: the entry when usable, otherwise the estimate. */
   put(field: NumberField, estimate: number, basis: string): number {
-    this.choose(field, toText(estimate), basis);
+    const sample = this.reference?.get(field);
+    this.choose(field, sample ? toText(sample.value, 8) : toText(estimate), sample?.basis ?? basis);
     const reading = readNumber(this.draft, field);
     return reading.status === "ok" ? reading.value : estimate;
   }
