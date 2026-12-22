@@ -22,3 +22,64 @@
     font-family: theme(fontFamily.mono);
   }
 }
+
+/* The drone workspace. Shared controls and tooltips take on its typeface. */
+@layer components {
+  .studio,
+  .studio .font-sans,
+  .studio .font-mono,
+  body:has(.studio) > [role="tooltip"],
+  body:has(.studio) > [role="tooltip"] .font-mono {
+    font-family: theme(fontFamily.studio);
+    letter-spacing: normal;
+  }
+
+  .studio {
+    @apply bg-studio-canvas text-copy tabular-nums text-ink-body;
+  }
+
+  .studio [aria-label^="Help for"] {
+    @apply rounded-full border-0 bg-studio-fill text-small font-medium hover:bg-ink hover:text-white;
+  }
+
+  .studio-panel {
+    @apply rounded-lg bg-studio-panel shadow-panel;
+  }
+
+  /* --share is how much of the track lies before the thumb. */
+  .studio-slider {
+    @apply block h-4 w-full cursor-pointer appearance-none bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50;
+    --track: linear-gradient(
+      90deg,
+      theme(colors.ink.DEFAULT) var(--share),
+      #d6d4ce var(--share)
+    );
+  }
+  .studio-slider::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  .studio-slider::-moz-range-track {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  .studio-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: theme(colors.ink.DEFAULT);
+    box-shadow: 0 0 0 2px theme(colors.studio.panel);
+  }
+  .studio-slider::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border: 0;
+    border-radius: 50%;
+    background: theme(colors.ink.DEFAULT);
+    box-shadow: 0 0 0 2px theme(colors.studio.panel);
+  }
+}

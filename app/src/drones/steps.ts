@@ -1,19 +1,53 @@
-/** The study's steps in design order, as paths under the study. */
-export const STEPS = [
-  { path: "mission", label: "Mission" },
-  { path: "range", label: "Range" },
-  { path: "altitude", label: "Altitude" },
-  { path: "time", label: "Time" },
-  { path: "payload", label: "Payload" },
-  { path: "launch", label: "Launch" },
-  { path: "layout", label: "Layout" },
-  { path: "review", label: "Review" },
-  { path: "design", label: "Design" },
+export interface Step {
+  path: string;
+  label: string;
+}
+
+/** The study's steps in design order, under the part of the work they serve. */
+export const STEP_GROUPS: { title: string; steps: Step[] }[] = [
+  {
+    title: "Mission",
+    steps: [
+      { path: "mission", label: "Mission" },
+      { path: "range", label: "Range" },
+      { path: "altitude", label: "Altitude" },
+      { path: "time", label: "Time" },
+      { path: "payload", label: "Payload" },
+      { path: "launch", label: "Launch" },
+      { path: "layout", label: "Layout" },
+      { path: "review", label: "Review" },
+    ],
+  },
+  {
+    title: "Airframe",
+    steps: [
+      { path: "design", label: "Design" },
+      { path: "equipment", label: "Equipment" },
+    ],
+  },
+  {
+    title: "Analysis",
+    steps: [
+      { path: "sizing", label: "Sizing" },
+      { path: "energy", label: "Energy" },
+      { path: "evidence", label: "Evidence" },
+    ],
+  },
+  {
+    title: "Options",
+    steps: [
+      { path: "objectives", label: "Objectives" },
+      { path: "search", label: "Search" },
+      { path: "proposals", label: "Proposals" },
+    ],
+  },
+];
+
+export const STEPS = STEP_GROUPS.flatMap(({ steps }) => steps);
+
+/** Pages about the study as a whole, outside the design order. */
+export const TOOLS: Step[] = [
   { path: "revisions", label: "Revisions" },
-  { path: "sizing", label: "Sizing" },
-  { path: "energy", label: "Energy" },
-  { path: "evidence", label: "Evidence" },
-  { path: "objectives", label: "Objectives" },
-  { path: "search", label: "Search" },
-  { path: "proposals", label: "Proposals" },
+  { path: "compare", label: "Compare" },
+  { path: "export", label: "Export" },
 ];

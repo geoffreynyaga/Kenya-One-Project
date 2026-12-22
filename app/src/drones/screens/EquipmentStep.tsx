@@ -1,0 +1,389 @@
+import { useAtomValue } from "jotai";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+
+import { geometryOf } from "../model/designFields";
+import {
+  balance,
+  dimensions,
+  equipment,
+  fittedKey,
+  isFitted,
+  keyFor,
+  OPTIONAL_PARTS,
+  optionalParts,
+  placement,
+  setupId,
+  type Part,
+} from "../model/equipment";
+import {
+  isLocked,
+  toText,
+  writeChoices,
+  type ChoiceField,
+} from "../model/fields";
+import { clashes, pointMass } from "../model/packaging";
+import { counts, changeDriveCount } from "../model/powerSystem";
+import { hasChanges, saveRevision } from "../model/revisions";
+import { assemblyAtom, flightDraftAtom } from "../state/studySession";
+import { useStudy } from "../state/StudyProvider";
+import type { SceneView } from "../ui/AircraftScene";
+import { CalculationGate } from "../ui/CalculationGate";
+import { ButtonLink, SELECT, Todo } from "../ui/controls";
+import { HardwarePicker } from "../ui/HardwarePicker";
+import { BalanceLimits, PartSize } from "../ui/PackagingControls";
+import { PartPosition } from "../ui/PartPosition";
+import { massLabel, PartsList } from "../ui/PartsList";
+import { Segmented } from "../ui/Segmented";
+import { PanelSection, StepFrame } from "../ui/StepFrame";
+import { Unavailable } from "../ui/Unavailable";
+import { ViewBar, ViewChoice, ViewToggles } from "../ui/ViewBar";
+
+const AircraftScene = lazy(() => import("../ui/AircraftScene"));
+
+const VIEWS = (["3D", "Top", "Side", "Front", "Detail"] as const).map((id) => ({
+  id,
+  label: id,
+}));
+
+const LOAD: ChoiceField = {
+  id: "load",
+  kind: "choice",
+  step: "equipment",
+  label: "Load shown",
+  hint: "The aircraft as it leaves and as it lands.",
+  options: [
+    { value: "launch", label: "Launch", note: "With the payload" },
+    { value: "landing", label: "Landing", note: "After the payload event" },
+  ],
+};
+
+const MASS_HINT = {
+  label: "Total mass",
+  body: "Motor, propeller, controller and pack masses come from the selected power system, or from a mass share without one. Avionics and other systems divide their totals in reference proportions, and each motor gets an equal share. Structure is one movable mass point. The centre of gravity does not establish flight stability.",
+  formula: "CG = Σ(mass × position) ÷ Σ mass, on each axis",
+  cite: "Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1",
+};
+
+const PARTS_HINT = {
+  label: "Parts",
+  body: "Drag a part on the drawing to move it. Drag anywhere else to turn the aircraft, and scroll to zoom. Parts are drawn at true scale.",
+};
+
+/** Where everything inside the aircraft goes, what it weighs and where it balances. */
+export function EquipmentStep() {
+  const { study, starts, update } = useStudy();
+  const { draft } = study;
+  const result = useAtomValue(assemblyAtom);
+  const flightDraft = useAtomValue(flightDraftAtom);
+  const geometry = useMemo(() => geometryOf(starts.preview), [starts]);
+  const [view, setView] = useState<{ name: SceneView }>({ name: "3D" });
+  const [shown, setShown] = useState({
+    shell: true,
+    dimensions: true,
+    propellers: true,
+  });
+  const [id, select] = useState("battery");
+  const [landing, setLanding] = useState(false);
+  const [rail, setRail] = useState(true);
+  const [changing, setChanging] = useState(false);
+
+  const ok = result.status === "ok" ? result : null;
+  const loads = [false, true].map((end) =>
+    equipment(draft, geometry, ok, end, starts.preview)
+  );
+  const parts = loads[landing ? 1 : 0];
+  const selected: Part | undefined =
+    parts.find((part) => part.id === id) ?? parts[0];
+  const exact = geometryOf(draft);
+  const known = exact.wettedM2 !== null;
+  const hits = clashes(draft, exact, parts);
+  const pending = parts.filter((part) => part.provisional);
+  const confirmed = draft.choices.equipmentSetup === setupId(draft);
+  const cgs = loads.map((load) => (confirmed ? balance(load) : null));
+  const cg = cgs[landing ? 1 : 0];
+  const confirmable = parts.filter(
+    (part) => !part.sizeMm && !pointMass(part) && part.estimate?.confirmable
+  );
+  const referenceSizes = Object.fromEntries(
+    confirmable
+      .flatMap((part) =>
+        dimensions.map((dimension, i) => [
+          keyFor(part.id, dimension),
+          toText(part.estimate!.sizeMm[i], 2),
+        ])
+      )
+      .filter(([key]) => !draft.choices[key]?.trim())
+  );
+
+  const write = (changes: Record<string, string>) =>
+    update((current) => {
+      if (Object.keys(changes).some((k) => current.draft.locked.includes(k)))
+        return current;
+      return { ...current, draft: writeChoices(current.draft, changes) };
+    });
+  const changeMotors = async (motorCount: string) => {
+    setChanging(true);
+    try {
+      const base = hasChanges(study)
+        ? (await saveRevision(draft))(study)
+        : study;
+      const updated = changeDriveCount(base.draft, motorCount);
+      const keep = await saveRevision(updated);
+      update((current) =>
+        current.draft === draft
+          ? keep({ ...current, revisions: base.revisions, draft: updated })
+          : current
+      );
+    } finally {
+      setChanging(false);
+    }
+  };
+
+  const alerts: ReactNode[] = [];
+  if (parts.some((part) => part.invalid))
+    alerts.push(
+      <Todo key="invalid">Enter a number for each invalid position.</Todo>
+    );
+  else if (!known)
+    alerts.push(
+      <Todo key="airframe">
+        <p className="m-0 mb-2">
+          Confirm the airframe dimensions before placing equipment.
+        </p>
+        <ButtonLink to={`/drones/${study.id}/design`}>Go to Design</ButtonLink>
+      </Todo>
+    );
+  else if (!confirmed || pending.length > 0)
+    alerts.push(
+      <Todo
+        key="layout"
+        action="Confirm layout and mass proportions"
+        onAction={() =>
+          write({
+            ...Object.assign(
+              {},
+              ...pending.map((part) => placement(part.id, part.point))
+            ),
+            equipmentSetup: setupId(draft),
+          })
+        }
+      >
+        Part positions and mass proportions are PROVISIONAL
+      </Todo>
+    );
+  if (Object.keys(referenceSizes).length > 0)
+    alerts.push(
+      <Todo
+        key="sizes"
+        action="Confirm reference sizes"
+        onAction={() => write(referenceSizes)}
+      >
+        {confirmable.length === 1
+          ? "1 part has a PROVISIONAL size"
+          : `${confirmable.length} parts have a PROVISIONAL size`}
+      </Todo>
+    );
+  if (hits.length > 0)
+    alerts.push(
+      <Todo key="clearance">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {hits.map(({ message }) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      </Todo>
+    );
+  if (result.status !== "ok")
+    alerts.push(
+      <Todo key="masses">
+        <details>
+          <summary className="cursor-pointer">
+            Masses wait for other entries
+          </summary>
+          <CalculationGate result={result} />
+        </details>
+      </Todo>
+    );
+
+  const total =
+    parts.length > 0 && parts.every(({ kg }) => kg !== null)
+      ? parts.reduce((sum, { kg }) => sum + kg!, 0)
+      : null;
+  const aft = (point: (typeof cgs)[number]) =>
+    point && `${toText(point[0] * 1000, 1)} mm aft`;
+
+  return (
+    <StepFrame
+      step="equipment"
+      title="Equipment"
+      bleed={Boolean(selected && geometry.wing) && geometry.thickness !== null}
+      alerts={alerts.length ? alerts : null}
+      summary={[
+        {
+          label: landing ? "Mass at landing" : "Mass at launch",
+          value: total === null ? null : massLabel(total),
+        },
+        { label: "Balance at launch", value: aft(cgs[0]) },
+        { label: "Balance at landing", value: aft(cgs[1]) },
+      ]}
+      rail={
+        selected ? (
+          <Segmented
+            field={LOAD}
+            value={landing ? "landing" : "launch"}
+            onChange={(load) => setLanding(load === "landing")}
+          />
+        ) : null
+      }
+      after={
+        selected ? (
+          <>
+            <PanelSection title="Parts" hint={PARTS_HINT}>
+              <PartsList
+                parts={parts}
+                selected={selected.id}
+                flagged={hits.flatMap(({ ids }) => ids)}
+                cg={cg !== null}
+                onSelect={select}
+              />
+            </PanelSection>
+            <PanelSection title={selected.name}>
+              <PartPosition part={selected} geometry={geometry} write={write} />
+              <PartSize part={selected} write={write} />
+              {selected.id === "battery" ? (
+                <label className="mt-2 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="accent-ink"
+                    checked={rail}
+                    onChange={(event) => setRail(event.target.checked)}
+                  />
+                  Drag the battery fore and aft only
+                </label>
+              ) : null}
+            </PanelSection>
+            <PanelSection title="Fitted equipment" hint={MASS_HINT}>
+              <label className="flex items-center justify-between gap-3 py-1">
+                Motors
+                <select
+                  className={SELECT}
+                  value={draft.choices.motorCount ?? "2"}
+                  disabled={changing || isLocked(draft, "motorCount")}
+                  onChange={(event) => void changeMotors(event.target.value)}
+                >
+                  {counts.map((count) => (
+                    <option key={count}>{count}</option>
+                  ))}
+                </select>
+              </label>
+              {parts.some((part) => part.group === "Payload") ? (
+                <label className="flex items-center justify-between gap-3 py-1">
+                  Payload
+                  <select
+                    className={SELECT}
+                    value={draft.choices.payloadShape ?? "cargo"}
+                    onChange={(event) =>
+                      write({ payloadShape: event.target.value })
+                    }
+                  >
+                    <option value="cargo">Cargo</option>
+                    <option value="camera">Camera</option>
+                  </select>
+                </label>
+              ) : null}
+              {optionalParts.map((part) => (
+                <label
+                  key={part}
+                  className="flex items-center justify-between gap-3 py-1.5"
+                >
+                  {OPTIONAL_PARTS[part]}
+                  <input
+                    type="checkbox"
+                    className="accent-ink"
+                    checked={isFitted(draft, part)}
+                    disabled={isLocked(draft, fittedKey(part))}
+                    onChange={(event) => {
+                      const { checked } = event.target;
+                      write({ [fittedKey(part)]: checked ? "yes" : "no" });
+                      select(checked ? part : "battery");
+                    }}
+                  />
+                </label>
+              ))}
+              <HardwarePicker
+                draft={draft}
+                flightDraft={flightDraft}
+                result={ok}
+                write={write}
+              />
+            </PanelSection>
+            <PanelSection title="Balance limits">
+              <BalanceLimits
+                loads={loads}
+                geometry={exact}
+                confirmed={confirmed}
+                write={write}
+              />
+            </PanelSection>
+          </>
+        ) : null
+      }
+    >
+      {!selected || geometry.wing === null || geometry.thickness === null ? (
+        <Unavailable>
+          <p className="m-0 mb-4">
+            The equipment goes inside the airframe, so it needs the wing
+            dimensions and section thickness first.
+          </p>
+          <ButtonLink to={`/drones/${study.id}/design`}>Go to Design</ButtonLink>
+        </Unavailable>
+      ) : (
+        <>
+          <Suspense fallback={null}>
+            <AircraftScene
+              geometry={geometry}
+              parts={parts}
+              view={view}
+              {...shown}
+              selected={selected.id}
+              tag={
+                selected.kg === null
+                  ? selected.name
+                  : `${selected.name} · ${massLabel(selected.kg)}`
+              }
+              cg={cg}
+              rail={rail}
+              onSelect={select}
+              onMove={(name, point) => write(placement(name, point))}
+              fallback={
+                <div className="flex h-full items-center px-4 lg:pl-[244px] lg:pr-[340px]">
+                  <Unavailable>
+                    This browser cannot draw in 3D. Choose a part in the list
+                    to place it by number.
+                  </Unavailable>
+                </div>
+              }
+            />
+          </Suspense>
+          <ViewBar>
+            <ViewChoice
+              label="View"
+              options={VIEWS}
+              value={view.name}
+              onChange={(name) => setView({ name })}
+            />
+            <ViewToggles
+              label="Shown on the drawing"
+              options={[
+                { id: "shell", label: "Shell", on: shown.shell },
+                { id: "dimensions", label: "Dimensions", on: shown.dimensions },
+                { id: "propellers", label: "Propellers", on: shown.propellers },
+              ]}
+              onChange={(option, on) => setShown({ ...shown, [option]: on })}
+            />
+          </ViewBar>
+        </>
+      )}
+    </StepFrame>
+  );
+}

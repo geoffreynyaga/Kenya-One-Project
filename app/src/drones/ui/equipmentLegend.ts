@@ -6,21 +6,21 @@ export interface LegendEntry {
   color: string;
 }
 
-const POINT = { label: "Mass point", color: "#8ecce3" };
-const PAYLOAD = { label: "Payload", color: "#58efbd" };
+const POINT = { label: "Mass point", color: "#8fa3ad" };
+const PAYLOAD = { label: "Payload", color: "#3f9c7c" };
 
 export const LEGEND: Record<Kind, LegendEntry> = {
-  motor: { label: "Motor", color: "#ff6250" },
-  esc: { label: "ESC", color: "#b98cff" },
-  battery: { label: "Battery", color: "#ffa632" },
-  powerboard: { label: "Power board", color: "#ffe957" },
+  motor: { label: "Motor", color: "#c8503c" },
+  esc: { label: "ESC", color: "#8a6cc2" },
+  battery: { label: "Battery", color: "#dc8a1f" },
+  powerboard: { label: "Power board", color: "#c9b22e" },
   cargo: PAYLOAD,
   camera: PAYLOAD,
-  computer: { label: "Flight controller", color: "#3d8bff" },
-  companion: { label: "Companion computer", color: "#9ee23f" },
-  receiver: { label: "Receiver", color: "#ff8ed2" },
-  servo: { label: "Servo", color: "#b9c4cf" },
+  computer: { label: "Flight controller", color: "#3f73c4" },
+  companion: { label: "Companion computer", color: "#7fa63a" },
+  receiver: { label: "Receiver", color: "#c567a0" },
+  servo: { label: "Servo", color: "#5d666e" },
   systems: POINT,
   structure: POINT,
 };
-export const PROPELLER: LegendEntry = { label: "Propeller", color: "#ffffff" };
+export const PROPELLER: LegendEntry = { label: "Propeller", color: "#2b3035" };

@@ -156,9 +156,9 @@ test("the 3D shape closes around the volume its dimensions enclose", () => {
 test("a change the current view cannot show switches to 3D", async () => {
   const user = userEvent.setup();
   renderDrones("/design", testStudy(RECTANGLE));
-  await user.click(await screen.findByRole("button", { name: "Plan" }));
+  await user.click(await screen.findByRole("button", { name: "Top" }));
   await user.type(screen.getByLabelText("Span [m]"), "5");
-  expect(screen.getByRole("button", { name: "Plan" })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: "Top" })).toHaveAttribute(
     "aria-pressed",
     "true"
   );
@@ -180,7 +180,7 @@ test("editing wing to tail moves the fin by the same distance in one undo", asyn
       finPosition: "1.1",
     })
   );
-  await user.click(await screen.findByRole("button", { name: "Plan" }));
+  await user.click(await screen.findByRole("button", { name: "Top" }));
   await user.click(
     screen.getByRole("button", { name: "Tailplane position dimension" })
   );
@@ -200,7 +200,7 @@ test("editing wing to tail moves the fin by the same distance in one undo", asyn
 test("invalid plan dimensions cannot be applied", async () => {
   const user = userEvent.setup();
   renderDrones("/design", testStudy(RECTANGLE));
-  await user.click(await screen.findByRole("button", { name: "Plan" }));
+  await user.click(await screen.findByRole("button", { name: "Top" }));
   await user.click(screen.getByRole("button", { name: "Span dimension" }));
   const input = screen.getByLabelText("Edit Span");
   await user.clear(input);
@@ -221,7 +221,7 @@ test("a clear gap starts at the wing root trailing edge", async () => {
       finPosition: "1.1",
     })
   );
-  await user.click(await screen.findByRole("button", { name: "Plan" }));
+  await user.click(await screen.findByRole("button", { name: "Top" }));
   await user.click(
     screen.getByRole("button", { name: "Tailplane position dimension" })
   );
@@ -245,7 +245,7 @@ test("plan guides distinguish the gap from the root position and show hidden ove
       finPosition: "0.2",
     })
   );
-  await user.click(await screen.findByRole("button", { name: "Plan" }));
+  await user.click(await screen.findByRole("button", { name: "Top" }));
   expect(screen.getByText(/tailplane overlaps the wing/)).toBeVisible();
   const dimension = screen.getByRole("button", {
     name: "Tailplane position dimension",

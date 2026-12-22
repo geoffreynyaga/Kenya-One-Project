@@ -1,18 +1,11 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  cadAssembly,
-  cadManifest,
-  cadOmission,
-  cadMissing,
-  type CadInput,
-} from "../model/cad";
+import { cadAssembly, cadManifest, type CadInput } from "../model/cad";
 import { cadDrawing } from "../model/cadDrawing";
 import { cadStep } from "../model/cadStep";
-import { pointMass } from "../model/packaging";
 import { useStudy } from "../state/StudyProvider";
 import { Button } from "./controls";
 import { downloadJson } from "./download";
+import { PanelSection } from "./StepFrame";
 
 function download(filename: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -26,10 +19,6 @@ function download(filename: string, text: string, type: string) {
 export function CadExport(input: CadInput) {
   const { study } = useStudy();
   const [error, setError] = useState("");
-  const missing = cadMissing(input.draft);
-  const omitted = input.parts.filter(
-    (p) => !pointMass(p) && cadOmission(input.draft, p)
-  );
   const save = (format: "step" | "svg" | "json") => {
     setError("");
     try {
@@ -52,47 +41,23 @@ export function CadExport(input: CadInput) {
     }
   };
   return (
-    <section
-      aria-label="CAD export"
-      className="border-t border-rule py-3 text-body"
+    <PanelSection
+      title="Airframe and equipment · DRAFT"
+      hint={{
+        label: "Airframe and equipment files",
+        body: "STEP holds a faceted airframe and the equipment boxes, in mm. The plan adds propeller diameters. The JSON keeps editable inputs and open checks.",
+      }}
     >
-      <h2 className="m-0 text-body font-semibold">CAD export · DRAFT</h2>
-      {missing.length ? (
-        <p className="my-2 text-accent-dark">
-          Confirm {missing.map((f) => f.label).join(", ")} in{" "}
-          <Link
-            className="underline"
-            to={`/drones/${study.id}/${missing[0].step}`}
-          >
-            {missing[0].step === "layout" ? "Layout" : "Design"}
-          </Link>{" "}
-          to export.
+      <div className="flex flex-col gap-2">
+        <Button onClick={() => save("step")}>STEP assembly</Button>
+        <Button onClick={() => save("svg")}>Plan SVG</Button>
+        <Button onClick={() => save("json")}>Study + parts JSON</Button>
+      </div>
+      {error && (
+        <p role="alert" className="mb-0 mt-2 text-accent-dark">
+          {error}
         </p>
-      ) : (
-        <>
-          <p className="my-2">
-            STEP includes a faceted airframe and equipment boxes in mm. The plan
-            shows propeller diameters. Keep the JSON for editable inputs and
-            open checks.
-          </p>
-          {omitted.length > 0 && (
-            <p className="my-2 text-accent-dark">
-              Omitted until dimensions and positions are confirmed ·{" "}
-              {omitted.map((p) => p.name).join(", ")}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => save("step")}>STEP assembly</Button>
-            <Button onClick={() => save("svg")}>Plan SVG</Button>
-            <Button onClick={() => save("json")}>Study + parts JSON</Button>
-          </div>
-          {error && (
-            <p role="alert" className="text-accent-dark">
-              {error}
-            </p>
-          )}
-        </>
       )}
-    </section>
+    </PanelSection>
   );
 }

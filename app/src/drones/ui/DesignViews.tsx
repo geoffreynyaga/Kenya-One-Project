@@ -1,31 +1,40 @@
-import { AirframeDimensions } from "./AirframeDimensions";
-import { EquipmentView } from "./EquipmentView";
+import { useAtomValue } from "jotai";
+import { lazy, Suspense, useMemo, useState } from "react";
+
 import type { Geometry } from "../model/designFields";
+import { equipment } from "../model/equipment";
+import { assemblyAtom } from "../state/studySession";
+import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "./AirframeView";
 import { DesignFigure } from "./DesignFigure";
+import { Unavailable } from "./Unavailable";
+import { ViewBar, ViewChoice, ViewToggles } from "./ViewBar";
 
-export type View = "xray" | "3d" | "plan" | "front";
+const AircraftScene = lazy(() => import("./AircraftScene"));
 
-const VIEWS: { id: View; label: string }[] = [
-  { id: "3d", label: "3D" },
-  { id: "xray", label: "X-ray" },
-  { id: "plan", label: "Plan" },
-  { id: "front", label: "Front" },
-];
+export type View = "3D" | "Top" | "Side" | "Front";
 
-/** Dimensions that make no difference to the plan view. */
-const HIDDEN_IN_PLAN = ["dihedral", "thickness", "bodyHeight", "finSpan"];
+const VIEWS = (["3D", "Top", "Side", "Front"] as const).map((id) => ({
+  id,
+  label: id,
+}));
+
+/** Dimensions that make no difference to the view from the top. */
+const HIDDEN_FROM_TOP = ["dihedral", "thickness", "bodyHeight", "finSpan"];
 /** Dimensions that do make a difference to the front view. */
 const SHOWN_IN_FRONT =
   /^(dihedral|bodyWidth|bodyHeight|thickness|rootChord|tipChord|breakChord|span|\w+Span)$/;
 
 /** The same view, or the 3D one when `view` cannot show a change to `id`. */
 export function viewShowing(id: string, view: View): View {
-  if (view === "plan" && HIDDEN_IN_PLAN.includes(id)) return "3d";
-  return view === "front" && !SHOWN_IN_FRONT.test(id) ? "3d" : view;
+  if (view === "Top" && HIDDEN_FROM_TOP.includes(id)) return "3D";
+  return view === "Front" && !SHOWN_IN_FRONT.test(id) ? "3D" : view;
 }
 
-/** The aircraft in one of three views, with the buttons to change it. */
+/** Views drawn as a solid, which fill the window. */
+export const isSolid = (view: View) => view === "3D" || view === "Side";
+
+/** The aircraft in one of four views, with the buttons to change it. */
 export function DesignViews({
   geometry,
   parent,
@@ -34,50 +43,87 @@ export function DesignViews({
 }: {
   geometry: Geometry;
   parent?: Geometry;
-  view: View;
-  onView: (view: View) => void;
+  view: { name: View };
+  onView: (view: { name: View }) => void;
 }) {
-  const { thickness } = geometry;
-  let figure = (
-    <p className="m-0 py-20 text-center text-[14px] text-ink-muted">
-      Enter the section thickness to see the aircraft in 3D.
-    </p>
+  const { study, starts } = useStudy();
+  const result = useAtomValue(assemblyAtom);
+  const [dimensions, setDimensions] = useState(true);
+  const [propellers, setPropellers] = useState(true);
+  const motors = useMemo(
+    () =>
+      equipment(
+        study.draft,
+        geometry,
+        result.status === "ok" ? result : null,
+        false,
+        starts.preview
+      ).filter(({ kind }) => kind === "motor"),
+    [study.draft, geometry, result, starts]
   );
-  if (view === "xray") figure = <EquipmentView geometry={geometry} />;
-  else if (view !== "3d")
+  const { thickness } = geometry;
+  const solid = isSolid(view.name);
+
+  let figure = (
+    <Unavailable>
+      Enter the section thickness to see the aircraft in 3D.
+    </Unavailable>
+  );
+  if (view.name === "Top" || view.name === "Front")
     figure = (
       <DesignFigure
-        key={view}
+        key={view.name}
         geometry={geometry}
-        view={view}
+        view={view.name === "Top" ? "plan" : "front"}
         parent={parent}
       />
     );
   else if (thickness !== null)
     figure = (
-      <AirframeView geometry={geometry} thickness={thickness} parent={parent} />
+      <Suspense fallback={null}>
+        <AircraftScene
+          solid
+          geometry={geometry}
+          parent={parent}
+          parts={motors}
+          view={view}
+          dimensions={dimensions}
+          propellers={propellers}
+          fallback={
+            <div className="px-4 pt-6 lg:pl-[244px] lg:pr-[340px]">
+              <AirframeView
+                geometry={geometry}
+                thickness={thickness}
+                parent={parent}
+              />
+            </div>
+          }
+        />
+      </Suspense>
     );
   return (
     <>
-      <div
-        role="group"
-        aria-label="View"
-        className="mb-3 flex self-start border border-rule"
-      >
-        {VIEWS.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={view === id}
-            onClick={() => onView(id)}
-            className="px-4 py-2 font-mono text-note uppercase text-ink-label hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:bg-ink aria-pressed:text-panel"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {view !== "plan" && <AirframeDimensions hasBody={!!geometry.body} />}
       {figure}
+      <ViewBar>
+        <ViewChoice
+          label="View"
+          options={VIEWS}
+          value={view.name}
+          onChange={(name) => onView({ name })}
+        />
+        {solid ? (
+          <ViewToggles
+            label="Shown on the drawing"
+            options={[
+              { id: "dimensions", label: "Dimensions", on: dimensions },
+              { id: "propellers", label: "Propellers", on: propellers },
+            ]}
+            onChange={(id, on) =>
+              id === "dimensions" ? setDimensions(on) : setPropellers(on)
+            }
+          />
+        ) : null}
+      </ViewBar>
     </>
   );
 }

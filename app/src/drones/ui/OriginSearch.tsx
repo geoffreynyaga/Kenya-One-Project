@@ -31,8 +31,8 @@ export function OriginSearch() {
     search("");
   };
   return (
-    <div className="border-b border-rule-soft px-[18px] py-3 text-body">
-      <label htmlFor="origin-city" className="text-value">
+    <div className="px-[18px] py-2">
+      <label htmlFor="origin-city" className="text-copy">
         Map start point
       </label>
       <div className="my-2 flex gap-2">
@@ -42,7 +42,7 @@ export function OriginSearch() {
           autoComplete="off"
           placeholder={[origin.name, origin.country].filter(Boolean).join(", ")}
           value={text}
-          className="min-w-0 flex-1 border-b border-dashed border-ink bg-field px-2 py-2 placeholder:text-ink"
+          className="min-w-0 flex-1 rounded-md bg-studio-fill px-2.5 py-1.5 text-ink outline-none placeholder:text-ink focus:ring-2 focus:ring-ink"
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -60,7 +60,7 @@ export function OriginSearch() {
         />
         <button
           type="button"
-          className="bg-ink px-3 py-2 text-panel disabled:opacity-50"
+          className="rounded-md bg-ink px-3 py-1.5 font-medium text-white disabled:opacity-50"
           disabled={text.trim().length < 2 || isFetching}
           onClick={submit}
         >
@@ -89,7 +89,7 @@ export function OriginSearch() {
             </button>
           ))}
       </div>
-      <div className="flex flex-wrap justify-between gap-2 text-note text-ink-muted">
+      <div className="flex flex-wrap justify-between gap-2 text-small text-ink-muted">
         <a
           href="https://open-meteo.com/en/docs/geocoding-api"
           target="_blank"

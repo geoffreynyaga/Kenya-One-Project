@@ -6,7 +6,7 @@ import { useStudy } from "../state/StudyProvider";
 import { STEPS } from "../steps";
 import { Notice } from "./controls";
 import { ConfirmStarts } from "./Estimate";
-import { Unavailable } from "./SheetFrame";
+import { Unavailable } from "./Unavailable";
 
 /** Says what a result is waiting for and links to each step that owns it. */
 export function CalculationGate({
@@ -62,7 +62,9 @@ export function CalculationGate({
           Enter it from your battery data.
         </p>
       ) : null}
-      <ConfirmStarts />
+      <div className="mt-5 overflow-hidden rounded-lg text-left empty:hidden">
+        <ConfirmStarts />
+      </div>
     </Unavailable>
   );
 }

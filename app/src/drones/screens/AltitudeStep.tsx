@@ -24,10 +24,10 @@ import { useStudy } from "../state/StudyProvider";
 import { AltitudeFigure } from "../ui/AltitudeFigure";
 import { ChooseProfile } from "../ui/ChooseProfile";
 import { Notice } from "../ui/controls";
-import { FigureNote } from "../ui/DragPart";
 import { EntryRow } from "../ui/EntryRow";
 import { Segmented } from "../ui/Segmented";
-import { SheetFrame, Unavailable } from "../ui/SheetFrame";
+import { PanelSection, StepFrame } from "../ui/StepFrame";
+import { Unavailable } from "../ui/Unavailable";
 
 export function AltitudeStep() {
   const { study, starts, update } = useStudy();
@@ -70,38 +70,35 @@ export function AltitudeStep() {
   if (profile.phases.length === 0) figure = <ChooseProfile />;
   else if (drawable)
     figure = (
-      <>
-        <AltitudeFigure
-          profile={drawn}
-          unit={unit}
-          onElevation={(metres) =>
-            write({
-              [LAUNCH_ELEVATION.id]: toText(
-                unit === "ft" ? metres / M_PER_FT : metres
-              ),
-            })
-          }
-          onCeiling={(heightM) => setHeight(CEILING, CEILING_DATUM, heightM)}
-          onPhase={(id, heightM) =>
-            setHeight(CRUISE_ALTITUDES[id], CRUISE_DATUM, heightM)
-          }
-        />
-        <FigureNote
-          provisional={
-            !complete ||
-            profile.ceilingM === null ||
-            profile.elevationM === null
-          }
-        >
-          Drag the aircraft, launch point or maximum line. AGL assumes level ground at launch elevation. Vertical spacing is illustrative.
-        </FigureNote>
-      </>
+      <AltitudeFigure
+        profile={drawn}
+        unit={unit}
+        onElevation={(metres) =>
+          write({
+            [LAUNCH_ELEVATION.id]: toText(
+              unit === "ft" ? metres / M_PER_FT : metres
+            ),
+          })
+        }
+        onCeiling={(heightM) => setHeight(CEILING, CEILING_DATUM, heightM)}
+        onPhase={(id, heightM) =>
+          setHeight(CRUISE_ALTITUDES[id], CRUISE_DATUM, heightM)
+        }
+      />
     );
 
   return (
-    <SheetFrame
+    <StepFrame
       step="altitude"
       title="Altitude"
+      bleed={profile.phases.length > 0 && drawable}
+      alerts={
+        profile.conflicts.length
+          ? profile.conflicts.map((message) => (
+              <Notice key={message}>{message}</Notice>
+            ))
+          : null
+      }
       summary={[
         {
           label: "Highest level flight",
@@ -127,11 +124,11 @@ export function AltitudeStep() {
             }
           />
           <EntryRow field={LAUNCH_ELEVATION} unit={unit} />
-          <div className="mt-2 border-t border-rule-soft pt-2">
+          <div className="mt-2 border-t border-rule-hair pt-2">
             <EntryRow field={CEILING} unit={unit} />
             {datum(CEILING_DATUM)}
           </div>
-          <div className="mt-2 border-t border-rule-soft pt-2">
+          <div className="mt-2 border-t border-rule-hair pt-2">
             {datum(CRUISE_DATUM)}
             {profile.phases.map(({ id }) => (
               <EntryRow key={id} field={CRUISE_ALTITUDES[id]} unit={unit} />
@@ -139,13 +136,19 @@ export function AltitudeStep() {
           </div>
         </>
       }
+      after={
+        drawable ? (
+          <PanelSection>
+            <p className="m-0 text-small text-ink-muted">
+              Drag the aircraft, the launch point or the maximum line. Heights
+              above ground assume level ground at the launch elevation, and
+              vertical spacing is illustrative.
+            </p>
+          </PanelSection>
+        ) : null
+      }
     >
-      {profile.conflicts.map((message) => (
-        <div key={message} className="mb-3">
-          <Notice>{message}</Notice>
-        </div>
-      ))}
       {figure}
-    </SheetFrame>
+    </StepFrame>
   );
 }

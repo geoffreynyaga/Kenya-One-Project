@@ -6,6 +6,7 @@ import { compareHardware, hardwareFlights } from "../model/hardwareComparison";
 import { motorCount } from "../model/powerSystem";
 import type { Draft } from "../model/study";
 import { CalculationGate } from "./CalculationGate";
+import { SELECT } from "./controls";
 
 function summary(wh: number | null, reasons: string[], compact = false) {
   if (wh === null) return compact ? "" : "Unavailable";
@@ -43,12 +44,12 @@ export function HardwarePicker({
   );
   const install = (hardwareId: string) => write({ hardwareId });
   return (
-    <div className="mb-2 py-1 text-body">
+    <div className="mb-2 py-1 text-copy">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label className="flex w-full min-w-0 flex-wrap items-center gap-2">
           Power system
           <select
-            className="w-full min-w-0 max-w-full bg-field p-1"
+            className={`w-full ${SELECT}`}
             disabled={locked}
             aria-invalid={invalid}
             value={invalid ? "unknown" : (kit?.id ?? "")}
@@ -70,12 +71,12 @@ export function HardwarePicker({
         </label>
         {locked && <span>Locked</span>}
         {draft.provisional.includes("hardwareId") && (
-          <span className="font-mono text-accent-dark">PROVISIONAL</span>
+          <span className="text-accent-dark">PROVISIONAL</span>
         )}
         {best && kit !== best.kit && !locked && (
           <button
             type="button"
-            className="border border-ink px-2 py-1 hover:bg-panel"
+            className="rounded-md bg-studio-fill px-3 py-[7px] font-medium text-ink hover:bg-ink hover:text-white"
             onClick={() => install(best.kit.id)}
           >
             Use suggested system

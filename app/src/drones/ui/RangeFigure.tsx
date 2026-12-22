@@ -1,9 +1,10 @@
-import { useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { toText, type NumberField } from "../model/fields";
 import { NAIROBI, type Place } from "../model/mapOrigin";
 import { OUTBOUND_KM, RETURN_KM } from "../model/rangeFields";
 import { DragPart, useHeldScale } from "./DragPart";
 import { niceStep } from "./niceStep";
+import { ViewBar, ViewChoice, ViewToggles } from "./ViewBar";
 
 const W = 900,
   H = 450,
@@ -13,7 +14,12 @@ const WIDTH = 665;
 // The origin is a visual reference only. East-west distance at the reference
 // latitude, in the Web Mercator projection used for standard OSM tiles.
 // https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames
-export function mapTiles(reach: number, origin: Place = NAIROBI) {
+export function mapTiles(
+  reach: number,
+  origin: Place = NAIROBI,
+  /** How far the map runs past the drawing on each side, in its units. */
+  past = { x: 0, y: 0 }
+) {
   const lat = (origin.latitude * Math.PI) / 180;
   const { longitude } = origin;
   const world = (2 * Math.PI * 6378.137 * Math.cos(lat) * WIDTH) / reach;
@@ -24,18 +30,38 @@ export function mapTiles(reach: number, origin: Place = NAIROBI) {
   const left = X - (world * (longitude + 180)) / 360;
   const top = Y - (world * (1 - Math.asinh(Math.tan(lat)) / Math.PI)) / 2;
   const tiles: { x: number; y: number; size: number; url: string }[] = [];
-  for (let i = Math.floor(-left / tile); i < (W - left) / tile; i++) {
-    for (let j = Math.floor(-top / tile); j < (H - top) / tile; j++) {
+  const start = Math.floor((-past.x - left) / tile);
+  for (let i = start; i < (W + past.x - left) / tile; i++) {
+    const firstRow = Math.floor((-past.y - top) / tile);
+    for (let j = firstRow; j < (H + past.y - top) / tile; j++) {
       if (j < 0 || j >= count) continue;
       tiles.push({
         x: left + i * tile,
         y: top + j * tile,
         size: tile,
-        url: `https://tile.openstreetmap.org/${zoom}/${(i + count) % count}/${j}.png`,
+        url: `https://tile.openstreetmap.org/${zoom}/${((i % count) + count) % count}/${j}.png`,
       });
     }
   }
   return tiles;
+}
+
+const subscribe = (onChange: () => void) => {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+};
+
+/** How much of the window lies outside the drawing, in the drawing's units. */
+function useSurround() {
+  const width = useSyncExternalStore(subscribe, () => window.innerWidth);
+  const height = useSyncExternalStore(subscribe, () => window.innerHeight);
+  // The panels beside the drawing. See the frame's classes below.
+  const beside = width < 1024 ? 24 : 584;
+  const unit = W / (width - beside);
+  return {
+    x: beside * unit,
+    y: Math.max(0, (height * unit - H) / 2),
+  };
 }
 
 function Backdrop() {
@@ -47,7 +73,7 @@ function Backdrop() {
           <path d="M0 52V0H52" stroke="#a3b4ad" strokeWidth=".8" fill="none" />
         </pattern>
       </defs>
-      <rect width={W} height={H} fill="#eaf0e8" />
+      <rect x={-2 * W} y={-4 * H} width={5 * W} height={9 * H} fill="#eaf0e8" />
       <g stroke="#bbd3bc" fill="none">
         {Array.from({ length: 10 }, (_, i) => (
           <path
@@ -57,7 +83,7 @@ function Backdrop() {
           />
         ))}
       </g>
-      <rect width={W} height={H} fill={`url(#${id})`} />
+      <rect x={-2 * W} y={-4 * H} width={5 * W} height={9 * H} fill={`url(#${id})`} />
     </>
   );
 }
@@ -83,57 +109,51 @@ export function RangeFigure({
   const { scale, onHold } = useHeldScale((km * 4) / 3);
   const x = X + (WIDTH * km) / scale;
   const tick = niceStep(scale / 5);
-  const tiles = mapTiles(scale, origin);
+  const tiles = mapTiles(scale, origin, useSurround());
   const online = map && !failed && tiles.length > 0;
   const label = returning ? "Return" : "Outbound";
   const mid = (x + X) / 2;
   return (
-    <div className="mx-auto w-full max-w-[1050px]">
-      <div className="mb-3 flex flex-wrap items-center gap-3 text-body">
-        <div className="flex flex-wrap gap-1">
-          <button
-            type="button"
-            aria-pressed={!returning}
-            className="px-3 py-2 aria-pressed:bg-ink aria-pressed:text-panel"
-            onClick={() => setBack(false)}
-          >
-            Outbound · {toText(outboundKm)} km
-          </button>
-          {returns && (
-            <button
-              type="button"
-              aria-pressed={returning}
-              disabled={returnKm === null}
-              className="px-3 py-2 aria-pressed:bg-ink aria-pressed:text-panel disabled:text-accent-dark"
-              onClick={() => setBack(true)}
-            >
-              {returnKm === null
-                ? "Return distance not entered"
-                : `Return · ${toText(returnKm)} km`}
-            </button>
-          )}
-        </div>
-        <button
-          type="button"
-          disabled={!tiles.length}
-          className="ml-auto underline underline-offset-4 disabled:opacity-50"
-          onClick={() => {
-            showMap(!online);
+    <div className="absolute inset-0 overflow-hidden bg-studio-canvas">
+      <ViewBar>
+        <ViewChoice
+          label="Leg"
+          value={returning ? "return" : "outbound"}
+          onChange={(leg) => setBack(leg === "return")}
+          options={[
+            { id: "outbound", label: `Outbound · ${toText(outboundKm)} km` },
+            ...(returns
+              ? [
+                  {
+                    id: "return" as const,
+                    disabled: returnKm === null,
+                    label:
+                      returnKm === null
+                        ? "Return distance not entered"
+                        : `Return · ${toText(returnKm)} km`,
+                  },
+                ]
+              : []),
+          ]}
+        />
+        <ViewToggles
+          label="Shown on the drawing"
+          options={[{ id: "map", label: "Map", on: online }]}
+          onChange={(_, on) => {
+            showMap(on);
             setFailed(false);
           }}
-        >
-          {online ? "Show diagram" : "Show map"}
-        </button>
-      </div>
-      <div className="relative overflow-hidden rounded-md bg-panel">
+        />
+      </ViewBar>
+      <div className="absolute left-3 right-3 top-1/2 -translate-y-1/2 lg:left-[244px] lg:right-[340px]">
         {online &&
           tiles.map((t) => (
             <img
-              key={t.url}
+              key={`${t.x},${t.y}`}
               alt=""
               draggable={false}
               referrerPolicy="origin"
-              className="pointer-events-none absolute max-w-none opacity-80"
+              className="pointer-events-none absolute max-w-none opacity-70 saturate-50"
               src={t.url}
               style={{
                 left: (t.x / W) * 100 + "%",
@@ -146,10 +166,10 @@ export function RangeFigure({
           ))}
         <svg
           viewBox="0 0 900 450"
-          className="relative block w-full select-none"
+          className="relative block w-full select-none overflow-visible"
           role="group"
           aria-label={label + " distance reference"}
-          fill="#173746"
+          fill="#14171a"
           fontSize="19"
         >
           {!online && <Backdrop />}
@@ -165,13 +185,13 @@ export function RangeFigure({
             ))}
           </g>
           <path d={`M${X} ${Y}H${x}`} stroke="white" strokeWidth="10" />
-          <path d={`M${X} ${Y}H${x}`} stroke="#dc4528" strokeWidth="4" />
+          <path d={`M${X} ${Y}H${x}`} stroke="#14171a" strokeWidth="4" />
           <g
             transform={`translate(${mid} ${Y}) rotate(${returning ? 180 : 0})`}
           >
             <path
               d="M26 0Q24 -4 12 -4H6L-3 -25H-9L-6 -4L-17 -3L-21 -11H-25L-23 0L-25 11H-21L-17 3L-6 4L-9 25H-3L6 4H12Q24 4 26 0Z"
-              fill="#e8452b"
+              fill="#14171a"
               stroke="#fff"
               strokeWidth="2"
             />
@@ -183,7 +203,7 @@ export function RangeFigure({
               width="184"
               height="48"
               rx="8"
-              fill="#153442"
+              fill="#14171a"
             />
             <text x={mid} y={Y - 63} fontSize="24" fill="white">
               {toText(km)} km
@@ -218,7 +238,7 @@ export function RangeFigure({
                   d="M0 0C-5 -8 -21 -23 -21 -36A21 21 0 0 1 21 -36C21 -23 5 -8 0 0Z"
                   stroke="white"
                   strokeWidth="3"
-                  fill="#dc4528"
+                  fill="#14171a"
                 />
                 <circle cy="-36" r="7" fill="#fff" />
                 <text y="43" stroke="white" strokeWidth="6" paintOrder="stroke">
@@ -238,25 +258,25 @@ export function RangeFigure({
             </text>
             <path
               d={`M0 -6V0H${(WIDTH * tick) / scale}v-6`}
-              stroke="#173746"
+              stroke="#14171a"
               fill="none"
               strokeWidth="3"
             />
           </g>
         </svg>
-        {online && (
-          <a
-            className="absolute bottom-0 right-0 bg-white/95 px-2 py-1 text-[11px] text-ink underline"
-            target="_blank"
-            rel="noreferrer"
-            href="https://www.openstreetmap.org/copyright"
-          >
-            © OpenStreetMap contributors
-          </a>
-        )}
       </div>
+      {online && (
+        <a
+          className="absolute bottom-0 right-0 bg-studio-panel/90 px-2 py-0.5 text-small text-ink underline lg:right-[328px]"
+          target="_blank"
+          rel="noreferrer"
+          href="https://www.openstreetmap.org/copyright"
+        >
+          © OpenStreetMap contributors
+        </a>
+      )}
       {map && !online && (
-        <p className="mt-2 text-body text-ink-muted">
+        <p className="studio-panel absolute left-1/2 top-3 m-0 w-max max-w-[90%] -translate-x-1/2 px-3.5 py-2 lg:left-[calc(50%-48px)]">
           Map unavailable at this scale or connection. Showing the distance
           diagram.
         </p>

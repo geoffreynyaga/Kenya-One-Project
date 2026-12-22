@@ -10,7 +10,7 @@ import { CheckList } from "../ui/CheckList";
 import { Notice } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
 import { PhaseTable } from "../ui/PhaseTable";
-import { SheetFrame } from "../ui/SheetFrame";
+import { StepFrame } from "../ui/StepFrame";
 
 export function EnergyStep() {
   const { draft } = useStudy().study;
@@ -19,7 +19,7 @@ export function EnergyStep() {
   const drawn = ok && Math.max(...ok.packs.map(({ drawnWh }) => drawnWh));
 
   return (
-    <SheetFrame
+    <StepFrame
       step="energy"
       title="Energy"
       summary={[
@@ -55,6 +55,6 @@ export function EnergyStep() {
         </div>
       ) : null}
       {result.status === "ok" ? null : <CalculationGate result={result} />}
-    </SheetFrame>
+    </StepFrame>
   );
 }

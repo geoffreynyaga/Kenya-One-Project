@@ -9,7 +9,7 @@ export function UndoButton() {
       type="button"
       disabled={!canUndo}
       onClick={undo}
-      className="uppercase text-panel hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:text-ink-faint disabled:no-underline"
+      className="font-medium text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:font-normal disabled:text-ink-muted disabled:no-underline"
     >
       Undo
     </button>
@@ -19,7 +19,7 @@ export function UndoButton() {
 export function SaveStatus() {
   const { saveState } = useStudy();
   return (
-    <span role="status" className="whitespace-nowrap uppercase">
+    <span role="status" className="whitespace-nowrap">
       {saveState === "saving" ? "Saving" : null}
       {saveState === "saved" ? "Saved locally" : null}
       {saveState === "failed" || saveState === "conflict" ? "Not saved" : null}
@@ -33,7 +33,8 @@ export function SaveProblem() {
   if (saveState !== "failed" && saveState !== "conflict") return null;
 
   return (
-    <Notice
+    <div className="z-20 m-3 shadow-panel lg:absolute lg:left-[232px] lg:right-[328px] lg:top-0">
+      <Notice
         actions={
           <>
             <Button onClick={() => downloadJson(`${study.name}.json`, study)}>
@@ -52,6 +53,7 @@ export function SaveProblem() {
         {saveState === "failed"
           ? "Your latest edits are not saved. They will be lost if you close this tab."
           : "This study was changed in another tab. Your latest edits are only in this one."}
-    </Notice>
+      </Notice>
+    </div>
   );
 }

@@ -20,7 +20,8 @@ import { Notice } from "../ui/controls";
 import { FigureNote } from "../ui/DragPart";
 import { EntryRow } from "../ui/EntryRow";
 import { Segmented } from "../ui/Segmented";
-import { SheetFrame, Unavailable } from "../ui/SheetFrame";
+import { StepFrame } from "../ui/StepFrame";
+import { Unavailable } from "../ui/Unavailable";
 
 const CAPTIONS = {
   endurance: "airborne, at least",
@@ -90,9 +91,16 @@ export function TimeStep() {
     );
 
   return (
-    <SheetFrame
+    <StepFrame
       step="time"
       title="Time"
+      alerts={
+        time.conflicts.length
+          ? time.conflicts.map((message) => (
+              <Notice key={message}>{message}</Notice>
+            ))
+          : null
+      }
       summary={summary}
       rail={
         <>
@@ -117,12 +125,7 @@ export function TimeStep() {
         </>
       }
     >
-      {time.conflicts.map((message) => (
-        <div key={message} className="mb-3">
-          <Notice>{message}</Notice>
-        </div>
-      ))}
       {figure}
-    </SheetFrame>
+    </StepFrame>
   );
 }

@@ -101,9 +101,10 @@ test("keep, change and go back from the page", async () => {
     await screen.findByRole("button", { name: "Keep as revision" })
   );
   expect(await screen.findByText("Same as revision A")).toBeVisible();
-  await user.click(screen.getByRole("link", { name: "07 Layout" }));
+  await user.click(screen.getByRole("button", { name: /^Mission/ }));
+  await user.click(screen.getByRole("link", { name: /^Layout/ }));
   await user.click(screen.getByRole("radio", { name: /Flying wing/ }));
-  await user.click(screen.getByRole("link", { name: /^10 Revisions/ }));
+  await user.click(screen.getByRole("link", { name: "Revisions" }));
   await user.click(screen.getByRole("button", { name: "Keep as revision" }));
   expect(await screen.findByText("Same as revision B")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Continue from A" }));

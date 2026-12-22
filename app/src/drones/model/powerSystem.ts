@@ -16,12 +16,12 @@ export function powerConflict(draft: Draft) {
     (!countSchema.safeParse(draft.choices.motorCount).success ||
       draft.provisional.includes("motorCount"))
   )
-    return "Choose a motor count in the X-ray view.";
+    return "Choose a motor count on Equipment.";
   if (
     draft.choices.hardwareId &&
     (!selectedHardware(draft) || draft.provisional.includes("hardwareId"))
   )
-    return "Choose a current power system in the X-ray view.";
+    return "Choose a current power system on Equipment.";
   return null;
 }
 

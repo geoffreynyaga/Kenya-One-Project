@@ -31,9 +31,9 @@ export function NameForm({
   };
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-panel bg-draft bg-grid-32 px-5 py-10">
-      <form noValidate onSubmit={submit} className="w-full max-w-[520px]">
-        <h1 className="m-0 mb-7 text-[30px] font-normal leading-[1.15]">
+    <main className="flex flex-1 items-center justify-center px-5 py-10">
+      <form noValidate onSubmit={submit} className="studio-panel w-full max-w-[440px] p-6">
+        <h1 className="m-0 mb-4 text-lead font-semibold text-ink">
           <label htmlFor="study-name">{title}</label>
         </h1>
         <input
@@ -47,18 +47,18 @@ export function NameForm({
           }}
           aria-describedby={error ? "study-name-error" : undefined}
           aria-invalid={Boolean(error)}
-          className="w-full border-b border-dashed border-series-compare bg-transparent px-0.5 pb-2 text-[22px] leading-[1.3] text-ink outline-none focus:border-accent"
+          className="w-full border-b border-dashed border-ink bg-transparent pb-2 text-lead text-ink outline-none"
         />
         {error ? (
           <p
             id="study-name-error"
             role="alert"
-            className="m-0 mt-2 font-mono text-meta text-accent-dark"
+            className="m-0 mt-2 text-small text-accent-dark"
           >
             {error}
           </p>
         ) : null}
-        <div className="mb-5 mt-[26px]">
+        <div className="mt-5">
           <Button primary type="submit" disabled={pending}>
             {submitLabel}
           </Button>

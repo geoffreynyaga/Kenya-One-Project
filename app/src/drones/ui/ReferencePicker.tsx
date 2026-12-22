@@ -3,6 +3,7 @@ import { LAYOUT } from "../model/layoutFields";
 import { referenceOptions } from "../model/onboarding";
 import { referenceOf } from "../model/referenceAirframes";
 import { useStudy } from "../state/StudyProvider";
+import { SELECT } from "./controls";
 
 export function ReferencePicker() {
   const {
@@ -16,11 +17,11 @@ export function ReferencePicker() {
     ({ frame }) => frame.id === selected?.id
   )?.reasons;
   return (
-    <div className="mb-3 text-body">
-      <label className="flex flex-wrap items-center gap-3">
+    <div className="px-[18px] py-2">
+      <label className="flex flex-col gap-1.5">
         Starting geometry
         <select
-          className="max-w-full border-b border-rule bg-field px-2 py-1 text-ink"
+          className={`w-full ${SELECT}`}
           disabled={isLocked(draft, "referenceAirframe")}
           value={selected?.id ?? "mission"}
           onChange={(event) => {
@@ -46,7 +47,7 @@ export function ReferencePicker() {
           {first ? ` Try ${first.name}.` : " Adjust the dimensions in Design."}
         </p>
       ) : null}
-      <p className="mb-0 mt-2 text-ink-muted">
+      <p className="mb-0 mt-2 text-small text-ink-muted">
         Only provisional dimensions change.{" "}
         {selected && (
           <>

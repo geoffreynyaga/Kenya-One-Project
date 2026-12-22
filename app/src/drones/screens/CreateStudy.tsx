@@ -21,7 +21,9 @@ export function CreateStudy() {
 
   return (
     <>
-      <StudyHeader />
+      <div className="m-3">
+        <StudyHeader />
+      </div>
       <NameForm
         title="Name this drone study"
         submitLabel="Create study →"

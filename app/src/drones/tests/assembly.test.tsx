@@ -176,7 +176,7 @@ test("pinned revisions and reviewed proposals retain the actual drive configurat
 test("changing drive count keeps both revisions and requires a new layout check", async () => {
   const study = example();
   const user = userEvent.setup();
-  const { rows } = renderDrones("/design?view=xray", study);
+  const { rows } = renderDrones("/equipment", study);
   await user.selectOptions(
     await screen.findByRole("combobox", { name: "Motors" }),
     "2"
@@ -188,7 +188,8 @@ test("changing drive count keeps both revisions and requires a new layout check"
   );
   expect(screen.queryByText("Motor + propeller 3")).toBeNull();
   await user.click(screen.getByRole("button", { name: /Confirm layout/ }));
-  expect(await screen.findByText(/Centre of gravity · X/)).toBeVisible();
+  expect(await screen.findByText("Centre of gravity")).toBeVisible();
+  await user.click(screen.getByRole("link", { name: "Export" }));
   expect(screen.getByRole("button", { name: "STEP assembly" })).toBeEnabled();
 });
 

@@ -61,14 +61,13 @@ test.each(["1", "2", "4"])("mass is conserved for %s motors", (motorCount) => {
   expect(balance(equipment(moved, g, null))).toBeNull();
 });
 
-test("the X-ray editor confirms component stations and shows the CG", async () => {
+test("the equipment step confirms component stations and shows the CG", async () => {
   const user = userEvent.setup();
-  renderDrones("/design", testStudy(FLYING_WING));
-  await user.click(await screen.findByRole("button", { name: "X-ray" }));
-  await user.click(screen.getByRole("button", { name: /Confirm layout/ }));
-  expect(await screen.findByText(/Centre of gravity · X/)).toBeVisible();
+  renderDrones("/equipment", testStudy(FLYING_WING));
+  await user.click(await screen.findByRole("button", { name: /Confirm layout/ }));
+  expect(await screen.findByText("Centre of gravity")).toBeVisible();
   await user.click(screen.getByRole("button", { name: /Radio receiver/ }));
-  expect(screen.getByLabelText(/Aft \[mm\]/)).toBeVisible();
+  expect(screen.getByLabelText("Aft [mm]")).toBeVisible();
 });
 
 const FITTED = {
@@ -154,16 +153,16 @@ test("optional parts divide the same mass and need a new layout check", () => {
   ).toEqual(["Companion computer extends outside the wing section."]);
 });
 
-test("the legend lists and selects parts, and reference sizes can be confirmed", async () => {
+test("the parts list selects parts, and reference sizes can be confirmed", async () => {
   const user = userEvent.setup();
   const study = testStudy(FLYING_WING);
-  const { rows } = renderDrones("/design?view=xray", study);
+  const { rows } = renderDrones("/equipment", study);
   await user.click(await screen.findByLabelText("Companion computer"));
-  const legend = await screen.findByRole("list", { name: "Colour legend" });
+  const list = await screen.findByRole("list", { name: "Parts" });
   expect(
-    within(legend).getByRole("button", { name: "Companion computer" })
+    within(list).getByRole("button", { name: /Companion computer/ })
   ).toHaveAttribute("aria-pressed", "true");
-  await user.click(within(legend).getByRole("button", { name: /^Motor/ }));
+  await user.click(within(list).getByRole("button", { name: /Motor \+ propeller 1/ }));
   expect(screen.getByText(/Choose a power system to fix it/)).toBeVisible();
   await user.click(
     screen.getByRole("button", { name: "Confirm reference sizes" })
@@ -179,4 +178,12 @@ test("the legend lists and selects parts, and reference sizes can be confirmed",
   expect(
     screen.queryByRole("button", { name: "Confirm reference sizes" })
   ).toBeNull();
+});
+
+test("a study without an airframe points to Design", async () => {
+  renderDrones("/equipment", testStudy());
+  expect(
+    await screen.findByText(/goes inside the airframe/)
+  ).toBeVisible();
+  expect(screen.getAllByRole("link", { name: "Go to Design" })[0]).toBeVisible();
 });

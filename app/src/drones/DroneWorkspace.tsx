@@ -7,7 +7,7 @@ import { StudyWorkspace } from "./screens/StudyWorkspace";
 /** Everything under /drones. Reads and writes no project state. */
 export default function DroneWorkspace() {
   return (
-    <div className="flex flex-1 flex-col bg-paper text-ink">
+    <div className="studio flex flex-1 flex-col">
       <Routes>
         <Route index element={<StudyList />} />
         <Route path="create" element={<CreateStudy />} />

@@ -73,7 +73,7 @@ export function DragPart({
       aria-valuemax={max}
       aria-valuenow={value}
       aria-valuetext={text}
-      className="cursor-grab touch-none select-none outline-none active:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+      className="cursor-grab touch-none select-none outline-none active:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -96,7 +96,7 @@ export function Grip({ x, y }: { x: number; y: number }) {
   return (
     <>
       <circle cx={x} cy={y} r="22" fill="transparent" />
-      <circle cx={x} cy={y} r="8" fill="#fff" stroke="#e8452b" strokeWidth="2.5" />
+      <circle cx={x} cy={y} r="8" fill="#fff" stroke="#14171a" strokeWidth="2.5" />
     </>
   );
 }
@@ -120,9 +120,9 @@ export function FigureNote({
 }) {
   if (!provisional && !children) return null;
   return (
-    <p className="m-0 mt-3 text-center text-body leading-[1.5] text-ink-muted">
+    <p className="m-0 mt-3 text-center text-copy leading-[1.5] text-ink-muted">
       {provisional ? (
-        <span className="mr-2 font-mono text-micro text-accent-dark">
+        <span className="mr-2 text-small text-accent-dark">
           PROVISIONAL
         </span>
       ) : null}

@@ -29,7 +29,7 @@ export function PayloadFigure({
       viewBox="20 20 600 210"
       role="group"
       aria-label="Payload carried in each flight phase"
-      className="mx-auto block w-full max-w-[900px] font-mono"
+      className="mx-auto block w-full max-w-[900px]"
       fill="none"
       fontSize="12"
     >
@@ -47,11 +47,11 @@ export function PayloadFigure({
                   y={y}
                   width={width}
                   height={BASE - y}
-                  fill="#fbeae5"
+                  fill="#dcdad4"
                 />
                 <path
                   d={`M${x} ${y}H${x + width}`}
-                  stroke="#e8452b"
+                  stroke="#14171a"
                   strokeWidth="2"
                 />
               </>

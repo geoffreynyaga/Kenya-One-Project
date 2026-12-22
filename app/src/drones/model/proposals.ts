@@ -54,7 +54,7 @@ function proposalFields(draft: Draft): FieldSpec[] {
         kind: "number",
         label: part.name + " " + axis.toUpperCase(),
         unit: "mm",
-        step: "design",
+        step: "equipment",
         schema: coordinate,
         hint: "Component centre from the wing root leading edge. X aft, Y right and Z up.",
       })
@@ -65,7 +65,7 @@ function proposalFields(draft: Draft): FieldSpec[] {
     {
       id: "motorCount",
       kind: "choice",
-      step: "design",
+      step: "equipment",
       label: "Motor count",
       hint: "Number of forward drives. Changing count can reset affected mounting positions.",
       options: counts.map((value) => ({
@@ -77,7 +77,7 @@ function proposalFields(draft: Draft): FieldSpec[] {
     {
       id: "hardwareId",
       kind: "choice",
-      step: "design",
+      step: "equipment",
       label: "Power system",
       hint: "One controller and propeller per motor, with one shared pack.",
       options: HARDWARE.map((kit) => ({
@@ -90,7 +90,7 @@ function proposalFields(draft: Draft): FieldSpec[] {
       (id): FieldSpec => ({
         id: fittedKey(id),
         kind: "choice",
-        step: "design",
+        step: "equipment",
         label: OPTIONAL_PARTS[id],
         hint: "Whether this part is fitted. Its mass comes out of the existing mass total.",
         options: [

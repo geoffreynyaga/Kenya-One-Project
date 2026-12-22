@@ -33,7 +33,7 @@ export function PlanView({
   const { wing, surfaces, body } = geometry;
   if (!wing)
     return (
-      <div className="flex aspect-[4/3] items-center justify-center text-body text-ink-muted">
+      <div className="flex aspect-[4/3] items-center justify-center text-copy text-ink-muted">
         No dimensions yet
       </div>
     );

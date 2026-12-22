@@ -19,7 +19,8 @@ import { FigureNote } from "../ui/DragPart";
 import { EntryRow } from "../ui/EntryRow";
 import { EnvelopeFigure } from "../ui/EnvelopeFigure";
 import { PayloadFigure } from "../ui/PayloadFigure";
-import { SheetFrame, Unavailable } from "../ui/SheetFrame";
+import { StepFrame } from "../ui/StepFrame";
+import { Unavailable } from "../ui/Unavailable";
 
 const kg = (value: number | null) =>
   value === null ? null : `${toText(value)} kg`;
@@ -59,9 +60,16 @@ export function PayloadStep() {
     );
 
   return (
-    <SheetFrame
+    <StepFrame
       step="payload"
       title="Payload"
+      alerts={
+        plan.conflicts.length
+          ? plan.conflicts.map((message) => (
+              <Notice key={message}>{message}</Notice>
+            ))
+          : null
+      }
       summary={[
         { label: "Heaviest load", value: kg(plan.heaviestKg) },
         { label: "At landing", value: kg(plan.landingKg) },
@@ -73,7 +81,7 @@ export function PayloadStep() {
           {delivers(preview) ? <EntryRow field={DELIVERED_MASS} /> : null}
           {collects(preview) ? <EntryRow field={COLLECTED_MASS} /> : null}
           {drawn.carriesLoad ? (
-            <div className="mt-2 border-t border-rule-mid pt-2">
+            <div className="mt-2 border-t border-rule-hair pt-2">
               {Object.values(ENVELOPE).map((field) => (
                 <EntryRow key={field.id} field={field} />
               ))}
@@ -83,11 +91,6 @@ export function PayloadStep() {
         </>
       }
     >
-      {plan.conflicts.map((message) => (
-        <div key={message} className="mb-3">
-          <Notice>{message}</Notice>
-        </div>
-      ))}
       {figure}
       {sides && drawn.carriesLoad ? (
         <>
@@ -95,6 +98,6 @@ export function PayloadStep() {
           <FigureNote provisional={envelopeMm(draft) === null} />
         </>
       ) : null}
-    </SheetFrame>
+    </StepFrame>
   );
 }

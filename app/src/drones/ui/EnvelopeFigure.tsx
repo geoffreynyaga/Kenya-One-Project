@@ -32,7 +32,7 @@ export function EnvelopeFigure({
       viewBox="20 20 600 200"
       role="img"
       aria-label={`Payload box ${length} by ${width} by ${height} mm`}
-      className="mx-auto block w-full max-w-[900px] font-mono"
+      className="mx-auto block w-full max-w-[900px]"
       fill="none"
       fontSize="12"
     >

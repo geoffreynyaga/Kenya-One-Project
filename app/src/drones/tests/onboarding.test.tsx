@@ -39,8 +39,8 @@ test("a brief stays a note until the proposed choices are confirmed", async () =
   );
   await user.click(screen.getByRole("radio", { name: /Conventional/ }));
   expect(
-    screen.getByRole("link", { name: /Equipment and CAD/ })
-  ).toHaveAttribute("href", `/drones/${study.id}/design?view=xray`);
+    screen.getByRole("link", { name: /Place equipment/ })
+  ).toHaveAttribute("href", `/drones/${study.id}/equipment`);
 });
 
 test("suggestions leave entered and locked fields alone and reject repeated quantities", () => {
@@ -64,7 +64,7 @@ test("suggestions leave entered and locked fields alone and reject repeated quan
 test("the guided route skips distance for a local flight without hiding the Range tab", async () => {
   const user = userEvent.setup();
   renderDrones("/mission", testStudy({ profile: "overhead" }));
-  expect(await screen.findByRole("link", { name: "02 Range" })).toBeVisible();
+  expect(await screen.findByRole("link", { name: /^Range(, incomplete)?$/ })).toBeVisible();
   await user.click(screen.getByRole("link", { name: "Altitude →" }));
   expect(screen.getByRole("link", { name: "← Mission" })).toBeVisible();
 });

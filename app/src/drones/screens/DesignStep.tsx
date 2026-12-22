@@ -1,4 +1,3 @@
-import { useSearchParams } from "react-router-dom";
 import { useMemo, useState } from "react";
 
 import { designGroups, geometryOf } from "../model/designFields";
@@ -6,15 +5,21 @@ import { readChoice, toText } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
 import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
 import { openStarts } from "../model/starts";
-import { AssemblyRail } from "../ui/AssemblyRail";
-import { ReferencePicker } from "../ui/ReferencePicker";
 import { useStudy } from "../state/StudyProvider";
+import { AirframeDimensions } from "../ui/AirframeDimensions";
+import { ChordGraph } from "../ui/ChordGraph";
 import { ButtonLink } from "../ui/controls";
-import { DesignViews, viewShowing, type View } from "../ui/DesignViews";
+import {
+  DesignViews,
+  isSolid,
+  viewShowing,
+  type View,
+} from "../ui/DesignViews";
 import { FigureNote } from "../ui/DragPart";
 import { FieldGroups } from "../ui/FieldGroups";
-import { RevisionBar } from "../ui/RevisionBar";
-import { SheetFrame, Unavailable } from "../ui/SheetFrame";
+import { ReferencePicker } from "../ui/ReferencePicker";
+import { PanelSection, StepFrame } from "../ui/StepFrame";
+import { Unavailable } from "../ui/Unavailable";
 
 const shown = (
   value: number | null | undefined,
@@ -30,20 +35,24 @@ export function DesignStep() {
   const { draft } = study;
   const geometry = useMemo(() => geometryOf(draft), [draft]);
   const drawn = useMemo(() => geometryOf(starts.preview), [starts]);
-  const [params] = useSearchParams();
-  const [view, setView] = useState<View>(
-    params.get("view") === "xray" ? "xray" : "3d"
-  );
+  const [view, setView] = useState<{ name: View }>({ name: "3D" });
   const parent = hasChanges(study)
     ? revisionOf(study, draft.parent)
     : undefined;
+  const ghost = useMemo(
+    () => (parent ? geometryOf(parent.draft) : undefined),
+    [parent]
+  );
+  const chosen = readChoice(draft, LAYOUT);
+  const drawable = Boolean(chosen && drawn.wing);
+  const provisional = openStarts(draft, starts, "design").length > 0;
 
   let figure = (
     <Unavailable>
       Enter the wing outline, span, chords and sweep to draw the aircraft.
     </Unavailable>
   );
-  if (!readChoice(draft, LAYOUT))
+  if (!chosen)
     figure = (
       <Unavailable>
         <p className="m-0 mb-4">
@@ -54,32 +63,24 @@ export function DesignStep() {
         </ButtonLink>
       </Unavailable>
     );
-  else if (drawn.wing)
+  else if (drawable)
     figure = (
       <>
-        <RevisionBar />
-        {view !== "xray" && <ReferencePicker />}
         <DesignViews
           geometry={drawn}
-          parent={parent && geometryOf(parent.draft)}
+          parent={ghost}
           view={view}
           onView={setView}
         />
-        <FigureNote
-          provisional={openStarts(draft, starts, "design").length > 0}
-        />
-        {parent && view !== "xray" ? (
-          <p className="m-0 mt-2 text-center text-body text-ink-muted">
-            The dashed outline is revision {revisionLabel(study, parent.id)}.
-          </p>
-        ) : null}
+        {isSolid(view.name) ? null : <FigureNote provisional={provisional} />}
       </>
     );
 
   return (
-    <SheetFrame
+    <StepFrame
       step="design"
       title="Design"
+      bleed={drawable && drawn.thickness !== null && isSolid(view.name)}
       summary={[
         { label: "Wing area", value: shown(geometry.areaM2, 3, " m²") },
         { label: "Aspect ratio", value: shown(geometry.aspectRatio, 2) },
@@ -88,15 +89,40 @@ export function DesignStep() {
       ]}
       rail={
         <>
-          {view === "xray" && <AssemblyRail />}
+          <ReferencePicker />
           <FieldGroups
             groups={designGroups(starts.preview)}
-            onEdit={(id) => setView(viewShowing(id, view))}
+            onEdit={(id) => {
+              const name = viewShowing(id, view.name);
+              if (name !== view.name) setView({ name });
+            }}
           />
         </>
       }
+      after={
+        drawable ? (
+          <>
+            {geometry.wing && geometry.areaM2 !== null ? (
+              <PanelSection title="Chord along half the span">
+                <ChordGraph wing={geometry.wing} areaM2={geometry.areaM2} />
+              </PanelSection>
+            ) : null}
+            <PanelSection title="Outside dimensions">
+              <AirframeDimensions hasBody={Boolean(drawn.body)} />
+            </PanelSection>
+            {parent ? (
+              <PanelSection>
+                <p className="m-0 text-small text-ink-muted">
+                  The dashed outline is revision{" "}
+                  {revisionLabel(study, parent.id)}.
+                </p>
+              </PanelSection>
+            ) : null}
+          </>
+        ) : null
+      }
     >
-      <div className="flex flex-col lg:sticky lg:top-[18px]">{figure}</div>
-    </SheetFrame>
+      {figure}
+    </StepFrame>
   );
 }

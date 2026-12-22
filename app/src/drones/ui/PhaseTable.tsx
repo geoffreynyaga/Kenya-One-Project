@@ -51,15 +51,15 @@ export function PhaseTable({ phases }: { phases: PhaseEnergy[] }) {
   });
   return (
     <div className="relative overflow-x-auto">
-      <table className="w-full min-w-[720px] border-collapse border border-rule bg-field">
-        <thead className="bg-ink text-panel">
+      <table className="w-full min-w-[560px] border-collapse">
+        <thead className="border-b border-rule text-ink-muted">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {group.headers.map((header) => (
                 <th
                   key={header.id}
                   scope="col"
-                  className="px-[14px] py-2 text-right font-mono text-micro font-medium uppercase tracking-band first:text-left"
+                  className="px-2 py-2 text-right text-small font-medium first:text-left"
                 >
                   {flexRender(
                     header.column.columnDef.header,
@@ -76,7 +76,7 @@ export function PhaseTable({ phases }: { phases: PhaseEnergy[] }) {
               {row.getVisibleCells().map((cell) => (
                 <td
                   key={cell.id}
-                  className="px-[14px] py-2.5 text-right font-mono text-value text-ink first:text-left"
+                  className="px-2 py-2.5 text-right text-copy text-ink first:text-left"
                 >
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>

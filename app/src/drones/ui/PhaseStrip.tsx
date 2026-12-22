@@ -17,7 +17,7 @@ export function PhaseStrip() {
   return (
     <ol
       aria-label="Phases in order"
-      className="m-0 flex list-none flex-wrap items-center gap-y-3 p-0 text-value text-ink"
+      className="m-0 flex list-none flex-wrap items-center gap-y-3 p-0 text-copy text-ink"
     >
       {steps.map(({ id, label }, index) => (
         <li key={id} className="flex items-center">

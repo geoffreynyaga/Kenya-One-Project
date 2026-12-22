@@ -22,7 +22,7 @@ export function BriefEditor() {
   return (
     <div className="max-w-[860px]">
       <div className="mb-[14px] flex items-center gap-3">
-        <label htmlFor="brief" className="text-sheet text-ink">
+        <label htmlFor="brief" className="text-lead text-ink">
           Brief
         </label>
         <Hint
@@ -34,8 +34,8 @@ export function BriefEditor() {
         />
         <span
           role="status"
-          className={`font-mono text-meta ${
-            changed ? "text-accent-dark" : "text-ink-faint"
+          className={`text-small ${
+            changed ? "text-accent-dark" : "text-ink-muted"
           }`}
         >
           {status}
@@ -47,7 +47,7 @@ export function BriefEditor() {
         placeholder="Carry 5 kg, fly 20 km each way on the same battery. Hand launch."
         value={text}
         onChange={(event) => setText(event.target.value)}
-        className="block w-full resize-y border border-rule bg-field px-[14px] py-3 text-[14px] leading-[1.6] text-ink outline-none focus:border-accent"
+        className="block w-full resize-y studio-panel px-3.5 py-3 text-copy text-ink outline-none focus:ring-2 focus:ring-ink"
       />
       {changed ? (
         <div className="mt-3 flex gap-2">
@@ -66,11 +66,11 @@ export function BriefEditor() {
         </div>
       ) : null}
       {suggestions.length > 0 && (
-        <div className="mt-3 border-l-2 border-accent pl-3">
-          <p className="m-0 font-mono text-micro text-accent-dark">
+        <div className="mt-3 rounded-lg bg-accent-wash px-[18px] py-3">
+          <p className="m-0 text-small text-accent-dark">
             PROVISIONAL · FROM YOUR BRIEF
           </p>
-          <ul className="my-2 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-body text-ink-body">
+          <ul className="my-2 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-copy text-ink-body">
             {suggestions.map(({ id, label, display }) => (
               <li key={id}>
                 {label}{" "}

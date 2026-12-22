@@ -9,15 +9,15 @@ export function ChoiceRows({ field }: { field: ChoiceField }) {
   const { start, confirm } = useEstimate(field);
   const selected = start?.value ?? readChoice(study.draft, field);
   return (
-    <fieldset className="m-0 border-0 px-[18px] py-[9px]">
-      <legend className="float-left mb-2 flex w-full items-center gap-2 p-0 text-value text-ink-body">
+    <fieldset className="m-0 border-0 px-[18px] py-2">
+      <legend className="float-left mb-2 flex w-full items-center gap-2 p-0 text-copy text-ink-body">
         {field.label}
         <Hint
           inputId={field.id}
           spec={{ label: field.label, body: field.hint }}
         />
         {selected ? null : (
-          <span className="ml-auto font-mono text-micro text-accent-dark">
+          <span className="ml-auto text-small text-accent-dark">
             Choose one.
           </span>
         )}
@@ -25,7 +25,7 @@ export function ChoiceRows({ field }: { field: ChoiceField }) {
       {field.options.map((option) => (
         <label
           key={option.value}
-          className="clear-both flex cursor-pointer items-start gap-2.5 py-1.5 text-value text-ink"
+          className="clear-both flex cursor-pointer items-start gap-2.5 py-1 text-copy text-ink"
         >
           <input
             type="radio"
@@ -40,11 +40,11 @@ export function ChoiceRows({ field }: { field: ChoiceField }) {
                 }),
               }))
             }
-            className="mt-0.5 accent-[#e8452b]"
+            className="mt-[3px] accent-ink"
           />
           <span>
             {option.label}
-            <span className="mt-1 block text-body leading-[1.4] text-ink-muted">
+            <span className="block text-small text-ink-muted">
               {option.note}
             </span>
           </span>
