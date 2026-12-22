@@ -1,3 +1,4 @@
+import { installedPower } from "./powerSystem";
 import { calculateUasSizing } from "../../compute/uasSizing";
 import { UasSizingError, type UasSizingResult } from "../../api/uasSizing";
 import { KG_PER_LB } from "../../domain/constants";
@@ -86,6 +87,39 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
     inducedFactor(aspectRatio, need(draft, SPAN_EFFICIENCY))
   );
   const distanceKm = batteryDistanceKm(draft, need(draft, CRUISE_SPEED));
+
+  const installed = installedPower(draft);
+  if (installed) {
+    const payload = heaviestPayload(draft);
+    const avionics = need(draft, AVIONICS_MASS);
+    const structure = needShare(draft, STRUCTURE_SHARE);
+    const systems = needShare(draft, SUBSYSTEMS_SHARE);
+    const fraction = 1 - structure - systems;
+    if (fraction <= 0)
+      return {
+        status: "failed",
+        message: "Structure and subsystems consume the entire mass budget.",
+      };
+    const batteryKg = installed.kit.battery.kg;
+    const loadedKg =
+      (payload + avionics + installed.driveKg + batteryKg) / fraction;
+    return {
+      status: "ok",
+      loadedKg,
+      batteryKg,
+      growth: 1 / fraction,
+      liftToDrag,
+      distanceKm,
+      items: [
+        { label: "Payload", kg: payload },
+        { label: "Battery", kg: batteryKg },
+        { label: "Structure", kg: structure * loadedKg },
+        { label: "Propulsion", kg: installed.driveKg },
+        { label: "Subsystems", kg: systems * loadedKg },
+        { label: "Avionics", kg: avionics },
+      ],
+    };
+  }
 
   let result: UasSizingResult;
   try {

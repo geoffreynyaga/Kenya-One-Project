@@ -122,9 +122,7 @@ export function score(
     if (weight === 0) return;
     total += weight;
     sum +=
-      weight *
-      objective.better *
-      Math.log(candidate[index] / baseline[index]);
+      weight * objective.better * Math.log(candidate[index] / baseline[index]);
   });
   return total > 0 ? Math.exp(sum / total) : null;
 }
@@ -188,4 +186,27 @@ export function judge(draft: Draft): Judged {
   else if (unknown.length)
     refusal = `Not checked: ${unknown[0].label.toLowerCase()}`;
   return { draft, result, values: valuesOf(draft, result), refusal };
+}
+
+// Keep the active mission, objectives and safety limits. Replace the entire
+// installation, including absent keys, so a removed motor cannot leak back.
+export function withAssemblyOf(draft: Draft, other: Draft): Draft {
+  const shape = withShapeOf(draft, other);
+  const physical = (key: string) =>
+    key.startsWith("equipment.") ||
+    ["motorCount", "equipmentSetup", "hardwareId", "payloadShape"].includes(
+      key
+    );
+  const choices = Object.fromEntries([
+    ...Object.entries(shape.choices).filter(([key]) => !physical(key)),
+    ...Object.entries(other.choices).filter(([key]) => physical(key)),
+  ]);
+  return {
+    ...shape,
+    choices,
+    provisional: [
+      ...shape.provisional.filter((key) => !physical(key)),
+      ...other.provisional.filter(physical),
+    ],
+  };
 }

@@ -6,7 +6,7 @@ import {
   OBJECTIVES,
   score,
   usedObjectives,
-  withShapeOf,
+  withAssemblyOf,
 } from "../model/objectives";
 import { revisionLabel, revisionOf } from "../model/revisions";
 import { useStudy } from "../state/StudyProvider";
@@ -28,25 +28,26 @@ export function ObjectivesStep() {
             {
               id,
               label: revisionLabel(study, id),
-              judged: judge(withShapeOf(draft, revision.draft)),
+              judged: judge(withAssemblyOf(draft, revision.draft)),
             },
           ]
         : [];
     });
-    return [{ id: "current", label: "Current", judged: current }, ...pinned].map(
-      (row) => ({
-        ...row,
-        score:
-          current.values && row.judged.values
-            ? score(draft, current.values, row.judged.values)
-            : null,
-      })
-    );
+    return [
+      { id: "current", label: "Current", judged: current },
+      ...pinned,
+    ].map((row) => ({
+      ...row,
+      score:
+        current.values && row.judged.values
+          ? score(draft, current.values, row.judged.values)
+          : null,
+    }));
   }, [draft, study]);
   const used = usedObjectives(draft);
   const { result, refusal } = rows[0].judged;
   let standing: string | null = null;
-  if (result.status === "ok") standing = refusal ?? "All checks met";
+  if (result.status === "ok") standing = refusal ?? "Meets checked limits";
 
   return (
     <SheetFrame
@@ -78,8 +79,8 @@ export function ObjectivesStep() {
           <p className="mb-0 mt-4 max-w-[72ch] text-value leading-[1.6] text-ink-muted">
             Overall is the weighted improvement on the current design.{" "}
             {study.pins.length
-              ? "Pinned revisions lend their shape only, and fly this mission with this battery."
-              : "Pin a revision to compare its shape here."}{" "}
+              ? "Pinned airframes and installed equipment fly the current mission with the same limits and efficiency assumptions."
+              : "Pin a revision to compare its airframe and equipment here."}{" "}
             A design that fails a check or a limit is not ranked, whatever the
             priorities.
           </p>

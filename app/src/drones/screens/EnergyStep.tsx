@@ -1,3 +1,4 @@
+import { powerFields } from "../model/powerSystem";
 import { evaluate } from "../model/evaluate";
 import { ENERGY_FIELDS } from "../model/energyFields";
 import { toText } from "../model/fields";
@@ -35,7 +36,7 @@ export function EnergyStep() {
         },
         { label: "Flight time", value: ok && durationLabel(ok.minutes) },
       ]}
-      rail={ENERGY_FIELDS.map((field) => (
+      rail={powerFields(draft, ENERGY_FIELDS).map((field) => (
         <EntryRow key={field.id} field={field} />
       ))}
     >
@@ -44,8 +45,8 @@ export function EnergyStep() {
           {ok.gaps.length ? (
             <Notice>
               Not included, because no method here covers it:{" "}
-              {ok.gaps.join(", ").toLowerCase()}. The battery needs more
-              than is shown.
+              {ok.gaps.join(", ").toLowerCase()}. The battery needs more than is
+              shown.
             </Notice>
           ) : null}
           <BatteryFigure result={ok} />

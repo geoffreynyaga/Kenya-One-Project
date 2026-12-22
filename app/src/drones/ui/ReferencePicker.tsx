@@ -1,6 +1,7 @@
-import { readChoice, writeChoices } from "../model/fields";
+import { isLocked, readChoice, writeChoices } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
-import { AIRFRAMES, referenceOf } from "../model/referenceAirframes";
+import { referenceOptions } from "../model/onboarding";
+import { referenceOf } from "../model/referenceAirframes";
 import { useStudy } from "../state/StudyProvider";
 
 export function ReferencePicker() {
@@ -10,12 +11,17 @@ export function ReferencePicker() {
   } = useStudy();
   if (readChoice(draft, LAYOUT) !== "conventional") return null;
   const selected = referenceOf(draft);
+  const { options, first } = referenceOptions(draft);
+  const conflicts = options.find(
+    ({ frame }) => frame.id === selected?.id
+  )?.reasons;
   return (
     <div className="mb-3 text-body">
       <label className="flex flex-wrap items-center gap-3">
         Starting geometry
         <select
-          className="border-b border-rule bg-field px-2 py-1 text-ink"
+          className="max-w-full border-b border-rule bg-field px-2 py-1 text-ink"
+          disabled={isLocked(draft, "referenceAirframe")}
           value={selected?.id ?? "mission"}
           onChange={(event) => {
             const referenceAirframe = event.target.value;
@@ -25,14 +31,21 @@ export function ReferencePicker() {
             }));
           }}
         >
-          {AIRFRAMES.map((a) => (
+          {options.map(({ frame: a, reasons }) => (
             <option key={a.id} value={a.id}>
               {a.name} · {a.span.toFixed(2)} m span
+              {reasons.length ? " · outside limits" : ""}
             </option>
           ))}
           <option value="mission">Estimate from mission</option>
         </select>
       </label>
+      {conflicts?.length ? (
+        <p className="mb-0 mt-2 text-accent-dark">
+          {conflicts.join(" ")}
+          {first ? ` Try ${first.name}.` : " Adjust the dimensions in Design."}
+        </p>
+      ) : null}
       <p className="mb-0 mt-2 text-ink-muted">
         Only provisional dimensions change.{" "}
         {selected && (

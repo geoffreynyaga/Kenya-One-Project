@@ -1,3 +1,4 @@
+import { AirframeDimensions } from "./AirframeDimensions";
 import { EquipmentView } from "./EquipmentView";
 import type { Geometry } from "../model/designFields";
 import { AirframeView } from "./AirframeView";
@@ -15,7 +16,8 @@ const VIEWS: { id: View; label: string }[] = [
 /** Dimensions that make no difference to the plan view. */
 const HIDDEN_IN_PLAN = ["dihedral", "thickness", "bodyHeight", "finSpan"];
 /** Dimensions that do make a difference to the front view. */
-const SHOWN_IN_FRONT = /^(dihedral|bodyWidth|bodyHeight|span|\w+Span)$/;
+const SHOWN_IN_FRONT =
+  /^(dihedral|bodyWidth|bodyHeight|thickness|rootChord|tipChord|breakChord|span|\w+Span)$/;
 
 /** The same view, or the 3D one when `view` cannot show a change to `id`. */
 export function viewShowing(id: string, view: View): View {
@@ -74,6 +76,7 @@ export function DesignViews({
           </button>
         ))}
       </div>
+      {view !== "plan" && <AirframeDimensions hasBody={!!geometry.body} />}
       {figure}
     </>
   );

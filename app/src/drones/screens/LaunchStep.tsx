@@ -1,3 +1,5 @@
+import { LIMITS } from "../model/limitFields";
+import { EntryRow } from "../ui/EntryRow";
 import { optionLabel } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
 import {
@@ -34,6 +36,16 @@ export function LaunchStep() {
           Landing · {optionLabel(LANDING, landing)}
         </p>
       ) : null}
+      <div>
+        <h2 className="m-0 mb-3 text-sheet font-normal">
+          Launch and transport limits
+        </h2>
+        <div className="grid max-w-[860px] bg-field sm:grid-cols-2">
+          {LIMITS.map((field) => (
+            <EntryRow key={field.id} field={field} />
+          ))}
+        </div>
+      </div>
     </StepFrame>
   );
 }

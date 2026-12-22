@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { readChoice } from "../model/fields";
+import { PROFILE } from "../model/missionFields";
 import { useStudy } from "../state/StudyProvider";
 import { STEPS } from "../steps";
 import { ButtonLink } from "./controls";
@@ -7,9 +9,15 @@ import { ButtonLink } from "./controls";
 /** Links to the steps either side of `step`. */
 export function StepFooter({ step }: { step: string }) {
   const { study } = useStudy();
-  const index = STEPS.findIndex(({ path }) => path === step);
-  const previous = STEPS[index - 1];
-  const next = STEPS[index + 1];
+  // A local flight has no route legs. Keep the Range tab available to experts.
+  const local = readChoice(study.draft, PROFILE) === "overhead";
+  const route =
+    local && step !== "range"
+      ? STEPS.filter(({ path }) => path !== "range")
+      : STEPS;
+  const index = route.findIndex(({ path }) => path === step);
+  const previous = route[index - 1];
+  const next = route[index + 1];
 
   return (
     <footer className="sticky bottom-0 flex flex-none items-center justify-between border-t border-rule bg-paper px-5 py-[14px] sm:px-[34px]">

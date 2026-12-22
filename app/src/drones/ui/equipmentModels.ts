@@ -1,9 +1,9 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import type { Kind } from "../model/equipment";
+import type { Kind, Part } from "../model/equipment";
 
-// Visual proxies only. No dimensions are used for fit or mass calculations.
-export function model(kind: Kind) {
+// Detail in local units. measuredModel maps it to the mounting envelope.
+export function model(kind: Kind, blades = true) {
   const group = new T.Group();
   const graphite = 0x202832,
     gold = 0xeab85c,
@@ -89,17 +89,18 @@ export function model(kind: Kind) {
       );
       winding.rotation.x = -a;
     }
-    for (const side of [-1, 1]) {
-      const blade = place(
-        new T.SphereGeometry(1, 16, 8),
-        0x435468,
-        -0.75,
-        side * 0.99,
-        0
-      );
-      blade.scale.set(0.048, 1.02, 0.145);
-      blade.rotation.y = 0.38;
-    }
+    if (blades)
+      for (const side of [-1, 1]) {
+        const blade = place(
+          new T.SphereGeometry(1, 16, 8),
+          0x435468,
+          -0.75,
+          side * 0.99,
+          0
+        );
+        blade.scale.set(0.048, 1.02, 0.145);
+        blade.rotation.y = 0.38;
+      }
   } else if (kind === "camera") {
     box(0.06, 0, 0, 0.82, 1, 0.85, graphite);
     barrel(-0.43, 0.38, 0.36, silver);
@@ -133,4 +134,41 @@ export function model(kind: Kind) {
     if (kind === "receiver") box(0.3, 0, 0.15, 0.065, 1.54, 0.055, graphite);
   }
   return group;
+}
+
+// Anchor the centre of the measured envelope, including off-centre connectors.
+// Unmeasured components retain their symbolic appearance and are omitted in CAD.
+export function measuredModel(part: Part, symbolScale: number) {
+  const asset = new T.Group();
+  const detail = model(part.kind, !part.sizeMm);
+  asset.add(detail);
+  if (!part.sizeMm) {
+    detail.scale.setScalar(symbolScale);
+    return asset;
+  }
+  const bounds = new T.Box3().setFromObject(detail, true);
+  const centre = bounds.getCenter(new T.Vector3());
+  detail.scale
+    .set(...part.sizeMm)
+    .multiplyScalar(0.001)
+    .divide(bounds.getSize(new T.Vector3()));
+  detail.position.copy(centre).multiply(detail.scale).negate();
+  if (part.propDiameterMm) {
+    const radius = part.propDiameterMm / 2000;
+    const disc = new T.Mesh(
+      new T.RingGeometry(radius * 0.985, radius, 64),
+      new T.MeshBasicMaterial({ color: 0xffc277, side: T.DoubleSide })
+    );
+    disc.rotation.y = Math.PI / 2;
+    disc.position.x = -part.sizeMm[0] / 2000;
+    asset.add(disc);
+    const blade = new T.Mesh(
+      new T.SphereGeometry(1, 24, 8),
+      new T.MeshStandardMaterial({ color: 0x7e929b })
+    );
+    blade.scale.set(radius * 0.018, radius, radius * 0.057);
+    blade.position.x = disc.position.x;
+    asset.add(blade);
+  }
+  return asset;
 }

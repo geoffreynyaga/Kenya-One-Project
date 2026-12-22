@@ -1,3 +1,7 @@
+import { counts, changeDriveCount } from "./powerSystem";
+import { HARDWARE } from "./hardware";
+import { geometryOf } from "./designFields";
+import { equipment, keyFor, axisKeys, coordinate } from "./equipment";
 import { z } from "zod";
 
 import { optionLabel, writeChoices, type FieldSpec } from "./fields";
@@ -34,6 +38,50 @@ const baseOf = (draft: Draft) => digestOf({ ...draft, parent: null });
 const fieldUnit = (draft: Draft, field: FieldSpec): string =>
   field.kind === "number" ? unitOf(draft, field.step, field.unit) : "";
 
+function proposalFields(draft: Draft): FieldSpec[] {
+  const positions = equipment(draft, geometryOf(draft), null).flatMap((part) =>
+    axisKeys.map(
+      (axis): FieldSpec => ({
+        id: keyFor(part.id, axis),
+        kind: "number",
+        label: part.name + " " + axis.toUpperCase(),
+        unit: "mm",
+        step: "design",
+        schema: coordinate,
+        hint: "Component centre from the wing root leading edge. X aft, Y right and Z up.",
+      })
+    )
+  );
+  return [
+    ...fieldsOf(draft),
+    {
+      id: "motorCount",
+      kind: "choice",
+      step: "design",
+      label: "Motor count",
+      hint: "Number of forward drives. Changing count can reset affected mounting positions.",
+      options: counts.map((value) => ({
+        value,
+        label: value,
+        note: "Forward drives",
+      })),
+    },
+    {
+      id: "hardwareId",
+      kind: "choice",
+      step: "design",
+      label: "Power system",
+      hint: "One controller and propeller per motor, with one shared pack.",
+      options: HARDWARE.map((kit) => ({
+        value: kit.id,
+        label: kit.name,
+        note: kit.battery.name,
+      })),
+    },
+    ...positions,
+  ];
+}
+
 /** What an outside author needs to write a proposal, and nothing personal. */
 export async function briefOf(draft: Draft) {
   const base = await baseOf(draft);
@@ -50,7 +98,7 @@ export async function briefOf(draft: Draft) {
       reason: "Why these changes help",
       changes: { "<entry ID>": { value: "<new value>", unit: "<its unit>" } },
     },
-    entries: fieldsOf(draft).map((field) => ({
+    entries: proposalFields(draft).map((field) => ({
       id: field.id,
       label: field.label,
       meaning: field.hint,
@@ -136,15 +184,22 @@ export async function reviewProposal(
       "The study has changed since this was written. Send a new brief."
     );
 
+  const count = String(changes.motorCount?.value ?? "");
+  const baseDraft = counts.some((n) => n === count)
+    ? changeDriveCount(draft, count)
+    : draft;
   const next = writeChoices(
-    draft,
+    baseDraft,
     Object.fromEntries(
       Object.entries(changes).map(([id, { value }]) => [id, String(value)])
     )
   );
   // A changed layout brings its own entries, so both sets count as known.
   const fields = new Map(
-    [...fieldsOf(draft), ...fieldsOf(next)].map((field) => [field.id, field])
+    [...proposalFields(draft), ...proposalFields(next)].map((field) => [
+      field.id,
+      field,
+    ])
   );
   const problems: string[] = [];
   const rows: Change[] = [];

@@ -1,3 +1,4 @@
+import { selectedHardware } from "../model/hardware";
 import { evaluate } from "../model/evaluate";
 import { evidenceFields } from "../model/evidenceFields";
 import { toText } from "../model/fields";
@@ -45,8 +46,18 @@ export function EvidenceStep() {
           <EvidenceList items={result.evidence} />
           <MassFigure items={result.items} />
           <p className="m-0 max-w-[68ch] text-value leading-[1.6] text-ink-muted">
-            Mass and battery were solved together in {result.rounds} rounds,
-            until the mass changed by less than one part in a billion.
+            {result.rounds === 0 ? (
+              <>
+                Using {selectedHardware(draft)?.name}. Installed mass includes
+                one pack and one motor, propeller and controller per drive.
+                Static test points cannot establish sustained thrust in flight.
+              </>
+            ) : (
+              <>
+                Mass and battery were solved together in {result.rounds} rounds,
+                until the mass changed by less than one part in a billion.
+              </>
+            )}
           </p>
         </div>
       ) : (

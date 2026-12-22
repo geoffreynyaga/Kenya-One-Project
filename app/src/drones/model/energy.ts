@@ -1,3 +1,5 @@
+import { installedPower, motorCount } from "./powerSystem";
+import { hardwareChecks } from "./hardware";
 import {
   densityAt,
   GRAVITY_MPS2,
@@ -195,9 +197,11 @@ export function flightModel(draft: Draft): FlightModel | Failed {
     needShare(draft, CONTROLLER_EFFICIENCY);
 
   const reserveShare = needShare(draft, RESERVE_SHARE);
-  const packPower = need(draft, PACK_POWER);
+  const installed = installedPower(draft);
+  const packPower = installed?.wattsPerKg ?? need(draft, PACK_POWER);
   const usableWhPerKg =
-    need(draft, SPECIFIC_ENERGY) * needShare(draft, USABLE_SHARE);
+    (installed?.whPerKg ?? need(draft, SPECIFIC_ENERGY)) *
+    needShare(draft, USABLE_SHARE);
   const time = timeRequirement(draft);
   const gaps: string[] = [];
   if (readChoice(draft, LAUNCH) === "vtol")
@@ -273,6 +277,10 @@ export function flightModel(draft: Draft): FlightModel | Failed {
         detail: `${round(peakW)} W at most, ${round(limitW)} W allowed`,
       },
     ];
+    if (installed)
+      checks.push(
+        ...hardwareChecks(installed.kit, motorCount(draft), peakW, auxiliaryW)
+      );
     if (time.measure === "deadline" && time.requiredMin !== null)
       checks.push({
         id: "deadline",

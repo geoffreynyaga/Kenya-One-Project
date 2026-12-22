@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Geometry } from "../model/designFields";
 import { meshOf, outlinesOf, type Point } from "../model/mesh";
 import type { Part } from "../model/equipment";
-import { model } from "./equipmentModels";
+import { measuredModel } from "./equipmentModels";
 
 type Props = {
   geometry: Geometry;
@@ -12,6 +12,7 @@ type Props = {
   selected: string;
   cg: Point | null;
   onSelect: (id: string) => void;
+  rail: boolean;
   onMove: (id: string, p: Point) => void;
 };
 
@@ -70,7 +71,11 @@ function createScene(host: HTMLDivElement, props: Props) {
     if (view === "Side") direction.set(0, -1, 0);
     camera.position.copy(target).addScaledVector(direction, span * 2);
     controls.target.copy(target);
-    camera.zoom = view === "Detail" ? span / (unit * 5) : 1;
+    const size = chosen
+      ? new T.Box3().setFromObject(chosen).getSize(new T.Vector3()).length()
+      : unit;
+    camera.zoom =
+      view === "Detail" ? Math.min(controls.maxZoom, span / (size * 3)) : 1;
     camera.far = span * 15 + 1;
     camera.updateProjectionMatrix();
     controls.update();
@@ -147,10 +152,11 @@ function createScene(host: HTMLDivElement, props: Props) {
     }
     current = next;
     for (const child of [...gear.children]) {
+      const part = next.parts.find((p) => p.id === child.name);
       if (
-        !next.parts.some(
-          (p) => p.id === child.name && p.kind === child.userData.kind
-        )
+        !part ||
+        child.userData.shape !==
+          JSON.stringify([part.kind, part.sizeMm, part.propDiameterMm, unit])
       ) {
         gear.remove(child);
         dispose(child);
@@ -159,24 +165,24 @@ function createScene(host: HTMLDivElement, props: Props) {
     for (const part of next.parts) {
       let asset = gear.getObjectByName(part.id);
       if (!asset) {
-        asset = model(part.kind);
+        const factor: Partial<Record<typeof part.kind, number>> = {
+          esc: 0.5,
+          receiver: 0.42,
+          servo: 0.4,
+          systems: 0.5,
+          computer: 0.7,
+          structure: 0.45,
+        };
+        asset = measuredModel(part, unit * (factor[part.kind] ?? 1));
         asset.name = part.id;
-        asset.userData.kind = part.kind;
+        asset.userData.shape = JSON.stringify([
+          part.kind,
+          part.sizeMm,
+          part.propDiameterMm,
+          unit,
+        ]);
         gear.add(asset);
       }
-      asset.scale.setScalar(
-        unit *
-          ((
-            {
-              esc: 0.5,
-              receiver: 0.42,
-              servo: 0.4,
-              systems: 0.5,
-              computer: 0.7,
-              structure: 0.45,
-            } as Partial<Record<string, number>>
-          )[part.kind] ?? 1)
-      );
       asset.position.set(...part.point);
       if (part.id === next.selected) halo.box.setFromObject(asset);
     }
@@ -229,7 +235,9 @@ function createScene(host: HTMLDivElement, props: Props) {
     const point = ray.ray.intersectPlane(plane, new T.Vector3());
     if (point) {
       moved = true;
-      drag.position.copy(point.sub(offset));
+      point.sub(offset);
+      if (current.rail && drag.name === "battery") drag.position.x = point.x;
+      else drag.position.copy(point);
       halo.box.setFromObject(drag);
       draw();
     }

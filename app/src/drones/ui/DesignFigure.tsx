@@ -49,7 +49,11 @@ function extent(shape: Geometry, view: "plan" | "front") {
       : parts.flatMap((part) =>
           part.vertical
             ? [-(finBase(part, shape) + tipOf(part).y)]
-            : [0, -riseOf(part)]
+            : part.stations.flatMap((s) => {
+                const up = s.y * Math.tan((part.dihedralDeg * Math.PI) / 180);
+                const radius = ((shape.thickness ?? 0) * s.chord) / 2;
+                return [-up - radius, -up + radius];
+              })
         );
   if (body)
     downs.push(
@@ -79,7 +83,8 @@ export function DesignFigure({
   const half = Math.max(...sizes.map((size) => size.half));
   const first = Math.min(...sizes.map((size) => size.first));
   const last = Math.max(...sizes.map((size) => size.last));
-  const room = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const room =
+    HEIGHT - MARGIN.top - MARGIN.bottom - (view === "front" ? 40 : 0);
   const scale = Math.min(
     (WIDTH / 2 - MARGIN.side) / half,
     last > first ? room / (last - first) : Infinity
@@ -104,6 +109,24 @@ export function DesignFigure({
     if (part.vertical) {
       const base = finBase(part, shape);
       return `M${centre} ${down(-base)}V${down(-base - y)}`;
+    }
+    if (shape.thickness) {
+      const angle = Math.tan((part.dihedralDeg * Math.PI) / 180);
+      const sections = [
+        ...part.stations
+          .slice(1)
+          .reverse()
+          .map((s) => ({ ...s, y: -s.y })),
+        ...part.stations,
+      ];
+      const side = (n: number) =>
+        sections.map(
+          (s) =>
+            across(s.y) +
+            "," +
+            down(-Math.abs(s.y) * angle + (n * s.chord * shape.thickness!) / 2)
+        );
+      return "M" + [...side(-1), ...side(1).reverse()].join("L") + "Z";
     }
     const tip = down(-riseOf(part));
     return `M${across(-y)} ${tip}L${centre} ${down(0)}L${across(y)} ${tip}`;
@@ -130,8 +153,8 @@ export function DesignFigure({
               key={part.id}
               d={frontOf(part, shape)}
               {...line}
-              fill="none"
-              strokeWidth={thick}
+              fill={part.vertical ? "none" : line.fill}
+              strokeWidth={part.vertical ? thick : 1.2}
             />
           )
         )}
@@ -167,7 +190,7 @@ export function DesignFigure({
     <>
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        role={view === "plan" ? "group" : "img"}
+        role="group"
         aria-label={`${view === "plan" ? "Plan" : "Front"} view, span ${toText(
           2 * tip.y
         )} m`}
@@ -243,6 +266,29 @@ export function DesignFigure({
           </>
         ) : (
           <>
+            {body && (
+              <>
+                {dimension(
+                  BODY.width,
+                  body.width,
+                  across(-body.width / 2),
+                  across(body.width / 2),
+                  HEIGHT - 10,
+                  down(0),
+                  scale,
+                  true
+                )}
+                {dimension(
+                  BODY.height,
+                  body.height,
+                  down(-body.height / 2),
+                  down(body.height / 2),
+                  left - 46,
+                  centre,
+                  scale
+                )}
+              </>
+            )}
             <path
               d={`M${left} 26H${right}M${left} 20v12M${right} 20v12`}
               stroke="#e8452b"
@@ -256,7 +302,7 @@ export function DesignFigure({
           </>
         )}
       </svg>
-      {view === "plan" && editor}
+      {editor}
       {view === "plan" && overlap && (
         <p className="mt-2 text-center text-body text-accent-dark">
           The tailplane overlaps the wing at the centreline. Set a positive

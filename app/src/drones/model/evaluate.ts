@@ -1,3 +1,6 @@
+import { balance, equipment, setupId } from "./equipment";
+import { cgLimits, cgKeys, clashes } from "./packaging";
+import { installedPower } from "./powerSystem";
 import { GRAVITY_MPS2, SECONDS_PER_HOUR } from "../../domain/constants";
 import { altitudeProfile } from "./altitudeFields";
 import { densityKgM3, flightModel, type EnergyResult } from "./energy";
@@ -178,8 +181,7 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
     blocksComparison,
   });
   const vertical =
-    readChoice(draft, LAUNCH) === "vtol" ||
-    landingOf(draft) === "vertical";
+    readChoice(draft, LAUNCH) === "vtol" || landingOf(draft) === "vertical";
   return [
     ...(vertical
       ? [
@@ -202,8 +204,8 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
       : []),
     item(
       "balance",
-      "Balance and stability",
-      "Needs the position of every part and a stability method"
+      "Flight stability",
+      "Checking centre of gravity against user limits does not establish stability."
     ),
     item(
       "control",
@@ -223,7 +225,7 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
  * hungriest charge with its reserve needs, or as the power limit needs if that
  * is more; a bigger battery makes a heavier aircraft, which needs more energy.
  */
-export function evaluate(
+export function evaluateFlight(
   draft: Draft,
   alsoNeeded: NumberField[] = []
 ): EvaluationResult {
@@ -238,9 +240,10 @@ export function evaluate(
   const avionicsKg = need(draft, AVIONICS_MASS);
   const structure = needShare(draft, STRUCTURE_SHARE);
   const subsystems = needShare(draft, SUBSYSTEMS_SHARE);
-  const propulsion = needShare(draft, PROPULSION_SHARE);
+  const installed = installedPower(draft);
+  const propulsion = installed ? 0 : needShare(draft, PROPULSION_SHARE);
   const free = 1 - structure - subsystems - propulsion;
-  const fixedKg = payloadKg + avionicsKg;
+  const fixedKg = payloadKg + avionicsKg + (installed?.driveKg ?? 0);
   const tooHeavy: Failed = {
     status: "failed",
     message:
@@ -256,10 +259,10 @@ export function evaluate(
     };
 
   const wattHoursPerKg =
-    need(draft, SPECIFIC_ENERGY) *
+    (installed?.whPerKg ?? need(draft, SPECIFIC_ENERGY)) *
     needShare(draft, USABLE_SHARE) *
     (1 - needShare(draft, RESERVE_SHARE));
-  const packPower = need(draft, PACK_POWER);
+  const packPower = installed?.wattsPerKg ?? need(draft, PACK_POWER);
   const fly = flightModel(draft);
   if (typeof fly !== "function") return fly;
   const batteryFor = (loadedKg: number): number => {
@@ -271,17 +274,23 @@ export function evaluate(
     return Math.max(drawn / wattHoursPerKg, peak / packPower);
   };
 
-  const solved = settle(
-    fixedKg / free,
-    fixedKg * RUNAWAY,
-    (loadedKg) => (fixedKg + batteryFor(loadedKg)) / free
-  );
+  const solved = installed
+    ? {
+        value: (fixedKg + installed.kit.battery.kg) / free,
+        rounds: 0,
+        residual: 0,
+      }
+    : settle(
+        fixedKg / free,
+        fixedKg * RUNAWAY,
+        (loadedKg) => (fixedKg + batteryFor(loadedKg)) / free
+      );
   if (solved === null) return tooHeavy;
   if (solved === "unsettled")
     return { status: "not-converged", rounds: MAX_ROUNDS };
 
   const loadedKg = solved.value;
-  const batteryKg = loadedKg * free - fixedKg;
+  const batteryKg = installed?.kit.battery.kg ?? loadedKg * free - fixedKg;
   const energy = fly(loadedKg - payloadKg, batteryKg);
 
   const { wingAreaM2 } = needGeometry(draft);
@@ -313,7 +322,7 @@ export function evaluate(
     ...unchecked(draft, energy.gaps),
   ];
 
-  return {
+  const result: Evaluation = {
     status: "ok",
     loadedKg,
     takeoffKg,
@@ -323,17 +332,98 @@ export function evaluate(
     evidence,
     rounds: solved.rounds,
     residual: solved.residual,
-    comparable: evidence.every(
-      ({ finding, blocksComparison }) =>
-        finding !== "not-met" && !blocksComparison
-    ),
+    comparable: false,
     items: [
       { label: "Payload", kg: payloadKg },
       { label: "Battery", kg: batteryKg },
       { label: "Structure", kg: structure * loadedKg },
-      { label: "Propulsion", kg: propulsion * loadedKg },
+      { label: "Propulsion", kg: installed?.driveKg ?? propulsion * loadedKg },
       { label: "Subsystems", kg: subsystems * loadedKg },
       { label: "Avionics", kg: avionicsKg },
     ],
+  };
+
+  result.comparable = evidence.every(passes);
+  return result;
+}
+
+function passes({ finding, blocksComparison }: EvidenceItem) {
+  return finding !== "not-met" && !blocksComparison;
+}
+
+export function evaluate(
+  draft: Draft,
+  alsoNeeded: NumberField[] = []
+): EvaluationResult {
+  return checkAssembly(draft, evaluateFlight(draft, alsoNeeded));
+}
+
+// Installation changes affect clearance and balance but never change the
+// mission power calculation. Do not mutate a cached flight result.
+export function checkAssembly(
+  draft: Draft,
+  result: EvaluationResult
+): EvaluationResult {
+  if (result.status !== "ok") return result;
+  const evidence = [...result.evidence];
+  if (
+    draft.choices.hardwareId ||
+    draft.choices.equipmentSetup ||
+    cgKeys.some((key) => draft.choices[key])
+  ) {
+    const { geometry } = needGeometry(draft);
+    const parts = equipment(draft, geometry, result);
+    const hits = clashes(draft, geometry, parts);
+    evidence.push({
+      id: "packaging",
+      label: "Equipment clearance",
+      finding: hits.length ? "not-met" : "not-checked",
+      detail: hits.length
+        ? hits.map((h) => h.message).join(" ")
+        : "Checks cover confirmed boxes, outer wing and body envelopes and projected propeller spacing. Skin thickness, spars, wiring and mounts need review.",
+    });
+    const limits = cgLimits(draft);
+    const x = [
+      balance(parts),
+      balance(equipment(draft, geometry, result, true)),
+    ];
+    const ready =
+      draft.choices.equipmentSetup === setupId(draft) && x[0] && x[1] && limits;
+    let finding: Finding = "not-checked";
+    if (ready)
+      finding = x.every(
+        (p) => p![0] * 1000 >= ready[0] && p![0] * 1000 <= ready[1]
+      )
+        ? "met"
+        : "not-met";
+    evidence.push({
+      id: "cg",
+      label: "Longitudinal centre of gravity",
+      finding,
+      detail: ready
+        ? "Launch and landing CG in mm · " +
+          x.map((p) => (p![0] * 1000).toFixed(1)).join(" / ") +
+          ". Limits " +
+          ready.join(" to ") +
+          " mm."
+        : "Confirm positions and enter forward and aft limits in X-ray.",
+      blocksComparison: !ready && cgKeys.some((key) => !!draft.choices[key]),
+    });
+  }
+  return { ...result, evidence, comparable: evidence.every(passes) };
+}
+
+// The equipment editor can change many coordinates in a row. Keep the
+// flight inputs stable through those edits, including their resolution state.
+export function flightInputs(draft: Draft): Draft {
+  const affectsFlight = (id: string) =>
+    !id.startsWith("equipment.") &&
+    !["equipmentSetup", "cgForwardMm", "cgAftMm", "payloadShape"].includes(id);
+  return {
+    ...draft,
+    choices: Object.fromEntries(
+      Object.entries(draft.choices).filter(([id]) => affectsFlight(id))
+    ),
+    provisional: draft.provisional.filter(affectsFlight),
   };
 }
