@@ -25,13 +25,13 @@ test("the estimate matches the electric sizing equation worked by hand", () => {
   const takeoff = (5 + 1) / (1 - battery - 0.4);
   const result = solved();
   expect(result.liftToDrag).toBeCloseTo(liftToDrag, 10);
-  expect(result.takeoffKg).toBeCloseTo(takeoff, 8);
+  expect(result.loadedKg).toBeCloseTo(takeoff, 8);
   expect(result.batteryKg).toBeCloseTo(battery * takeoff, 8);
 });
 
-test("the parts add up to the take-off mass", () => {
-  const { items, takeoffKg } = solved({ layout: "bwb", breakShare: "30", breakChord: "0.5", outerSweep: "0" });
-  expect(items.reduce((sum, { kg }) => sum + kg, 0)).toBeCloseTo(takeoffKg, 10);
+test("the parts add up to the loaded mass", () => {
+  const { items, loadedKg } = solved({ layout: "bwb", breakShare: "30", breakChord: "0.5", outerSweep: "0" });
+  expect(items.reduce((sum, { kg }) => sum + kg, 0)).toBeCloseTo(loadedKg, 10);
 });
 
 test("a swapped battery covers the longer part only", () => {

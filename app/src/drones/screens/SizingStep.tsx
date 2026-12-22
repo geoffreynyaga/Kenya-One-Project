@@ -18,8 +18,8 @@ export function SizingStep() {
       title="Sizing"
       summary={[
         {
-          label: "Take-off mass, first estimate",
-          value: ok && `${toText(ok.takeoffKg, 2)} kg`,
+          label: "Loaded mass, first estimate",
+          value: ok && `${toText(ok.loadedKg, 2)} kg`,
         },
         { label: "Battery", value: ok && `${toText(ok.batteryKg, 2)} kg` },
         { label: "Best lift to drag", value: ok && toText(ok.liftToDrag, 1) },
