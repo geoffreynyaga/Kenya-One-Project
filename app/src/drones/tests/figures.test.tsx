@@ -41,3 +41,31 @@ test("the time on the dial and the step's estimates are confirmed separately", a
   await user.click(screen.getByRole("button", { name: "Confirm 1 estimate" }));
   expect(screen.queryByText("PROVISIONAL")).toBeNull();
 });
+
+test("the landscape separates flight ASL from height over launch ground", async () => {
+  const user = userEvent.setup();
+  renderDrones(
+    "/altitude",
+    testStudy({
+      profile: "return",
+      launchElevation: "2400",
+      ceiling: "740",
+      ceilingDatum: "launch",
+      cruiseDatum: "sea",
+      outboundAltitude: "2500",
+      returnAltitude: "2300",
+    })
+  );
+  expect(await screen.findByText("2500 m")).toBeVisible();
+  expect(screen.getByText("100 m")).toBeVisible();
+  expect(screen.getByText("Launch · 2400 m ASL")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Return" }));
+  expect(screen.queryByText("Above ground · AGL")).toBeNull();
+  expect(screen.getByText(/Drag up to set return/)).toBeVisible();
+  const marker = screen.getByRole("slider", {
+    name: "Return altitude on the drawing",
+  });
+  marker.focus();
+  await user.keyboard("{ArrowUp}");
+  expect(screen.getByText("Above ground · AGL")).toBeVisible();
+});
