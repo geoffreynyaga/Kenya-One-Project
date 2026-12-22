@@ -9,4 +9,5 @@ export const STEPS = [
   { path: "payload", label: "Payload" },
   { path: "review", label: "Review" },
   { path: "design", label: "Design" },
+  { path: "revisions", label: "Revisions" },
 ];

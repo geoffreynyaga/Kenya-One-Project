@@ -12,6 +12,7 @@ import { studyKeys } from "../state/studyKeys";
 import { getStudyStore } from "../storage/studyStore";
 import { Button, ButtonLink, Notice } from "../ui/controls";
 import { downloadJson } from "../ui/download";
+import { ImportStudy } from "../ui/ImportStudy";
 
 const NO_STUDIES: StudyRecord[] = [];
 const column = createColumnHelper<StudyRecord>();
@@ -58,13 +59,16 @@ export function StudyList() {
   return (
     <main className="flex flex-1 flex-col items-center bg-panel bg-draft bg-grid-32 px-5 pb-11 pt-9 sm:px-[34px]">
       <div className="flex w-full max-w-[1080px] flex-col gap-[22px]">
-        <header className="flex items-end justify-between gap-6">
+        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <h1 className="m-0 text-[26px] font-normal leading-[1.15]">
             Drone studies
           </h1>
-          <ButtonLink primary to="/drones/create">
-            Create study +
-          </ButtonLink>
+          <div className="flex flex-wrap justify-end gap-3">
+            <ImportStudy />
+            <ButtonLink primary to="/drones/create">
+              Create study +
+            </ButtonLink>
+          </div>
         </header>
 
         {list.isError ? (

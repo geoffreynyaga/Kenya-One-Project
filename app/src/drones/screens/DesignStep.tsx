@@ -5,11 +5,13 @@ import { designGroups, geometryOf } from "../model/designFields";
 import { readChoice, toText } from "../model/fields";
 import { LAYOUT } from "../model/layoutFields";
 import { problemWith } from "../model/requirements";
+import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "../ui/ChoiceRows";
 import { ButtonLink } from "../ui/controls";
 import { DesignViews, viewShowing, type View } from "../ui/DesignViews";
 import { EntryRow } from "../ui/EntryRow";
+import { RevisionBar } from "../ui/RevisionBar";
 import { SheetFrame, Unavailable } from "../ui/SheetFrame";
 
 const shown = (value: number | null | undefined, decimals: number, unit = "") =>
@@ -22,6 +24,9 @@ export function DesignStep() {
   const { draft } = study;
   const geometry = useMemo(() => geometryOf(draft), [draft]);
   const [view, setView] = useState<View>("3d");
+  const parent = hasChanges(study)
+    ? revisionOf(study, draft.parent)
+    : undefined;
   const [closed, setClosed] = useState<string[]>([]);
 
   let figure = (
@@ -41,11 +46,20 @@ export function DesignStep() {
       </Unavailable>
     );
   else if (geometry.wing) figure = (
-      <DesignViews
-        geometry={geometry}
-        view={view}
-        onView={setView}
-      />
+      <>
+        <RevisionBar />
+        <DesignViews
+          geometry={geometry}
+          parent={parent && geometryOf(parent.draft)}
+          view={view}
+          onView={setView}
+        />
+        {parent ? (
+          <p className="m-0 mt-2 text-center text-body text-ink-muted">
+            The dashed outline is revision {revisionLabel(study, parent.id)}.
+          </p>
+        ) : null}
+      </>
     );
 
   return (
