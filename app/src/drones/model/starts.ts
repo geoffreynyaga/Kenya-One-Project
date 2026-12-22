@@ -20,6 +20,7 @@ import {
   DIHEDRAL,
   FIN,
   FOREPLANE,
+  geometryOf,
   hasBreak,
   OUTER_SWEEP,
   OUTLINE,
@@ -102,6 +103,8 @@ export interface Starts {
    * showing entries only, since nobody has confirmed those values.
    */
   preview: Draft;
+  /** Loaded mass of the preview, or what its wing lifts before that is known. */
+  loadedKg: number | null;
 }
 
 const KEANE = "Keane et al.";
@@ -294,20 +297,39 @@ function startFlight(fill: Filler) {
 /** Covers the rounding of the dimensions, so a check does not just miss. */
 const ROUNDING_ROOM = 1.01;
 
-/** The wing and tail for one loaded mass, around whatever is entered. */
-function startShape(fill: Filler, massKg: number) {
+/** Mass each square metre of wing lifts at the starting stall speed. */
+function wingLoading(draft: Draft): number {
   const value = (field: NumberField, otherwise: number) => {
-    const reading = readNumber(fill.draft, field);
+    const reading = readNumber(draft, field);
     return reading.status === "ok" ? reading.value : otherwise;
   };
-  const tailless = isTailless(fill.draft);
   const metres =
-    value(LAUNCH_ELEVATION, 0) *
-    (altitudeUnit(fill.draft) === "ft" ? M_PER_FT : 1);
-  const stall = value(LAUNCH_SPEED, 57.6) / KMH_PER_MPS / LAUNCH_MARGIN;
-  const area =
-    (ROUNDING_ROOM * 2 * massKg * GRAVITY_MPS2) /
-    (densityKgM3(metres) * stall ** 2 * value(MAX_LIFT, 1.3));
+    value(LAUNCH_ELEVATION, 0) * (altitudeUnit(draft) === "ft" ? M_PER_FT : 1);
+  return (
+    (densityKgM3(metres) * stallStart(draft) ** 2 * value(MAX_LIFT, 1.3)) /
+    (2 * GRAVITY_MPS2 * ROUNDING_ROOM)
+  );
+}
+
+/** Stall speed in m/s, a tenth under the launch speed. */
+function stallStart(draft: Draft): number {
+  const launch = readNumber(draft, LAUNCH_SPEED);
+  return (
+    (launch.status === "ok" ? launch.value : 57.6) / KMH_PER_MPS / LAUNCH_MARGIN
+  );
+}
+
+/** Loaded mass the drawn wing is big enough to lift. */
+function liftedMass(draft: Draft): number | null {
+  const { areaM2 } = geometryOf(draft);
+  return areaM2 === null ? null : areaM2 * wingLoading(draft);
+}
+
+/** The wing and tail for one loaded mass, around whatever is entered. */
+function startShape(fill: Filler, massKg: number) {
+  const tailless = isTailless(fill.draft);
+  const stall = stallStart(fill.draft);
+  const area = massKg / wingLoading(fill.draft);
 
   if (asksOutline(fill.draft))
     fill.choose(OUTLINE, "straight", "The simplest wing to build");
@@ -394,7 +416,8 @@ function startShape(fill: Filler, massKg: number) {
     )
   );
   startBodyAndTail(fill, {
-    massKg,
+    // A wing entered larger than the mission needs is for a heavier aircraft.
+    massKg: Math.max(massKg, liftedMass(fill.draft) ?? 0),
     span,
     area: 2 * (panels.reduce(
       (sum, { y, chord }, index) => {
@@ -552,11 +575,13 @@ export function startsOf(draft: Draft): Starts {
 
   let massKg = roughMass(mission.draft);
   let shape = new Filler(mission.draft);
+  let solved = false;
   if (readChoice(mission.draft, LAYOUT)) {
     for (let round = 0; round < MASS_ROUNDS; round += 1) {
       shape = new Filler(mission.draft);
       startShape(shape, massKg);
       const result = evaluate(shape.draft);
+      solved = result.status === "ok";
       if (result.status !== "ok") break;
       const change = Math.abs(result.loadedKg / massKg - 1);
       massKg = result.loadedKg;
@@ -573,6 +598,7 @@ export function startsOf(draft: Draft): Starts {
   return {
     byId: new Map(starts.map((start) => [start.field.id, start])),
     preview: shape.draft,
+    loadedKg: solved ? massKg : liftedMass(shape.draft),
   };
 }
 
@@ -594,3 +620,15 @@ export const confirmStarts = (draft: Draft, starts: Start[]): Draft =>
     draft,
     Object.fromEntries(starts.map(({ field, value }) => [field.id, value]))
   );
+
+/** Power part masses to draw at, until the flight can be worked out. */
+export function roughMasses({ preview, loadedKg }: Starts) {
+  if (loadedKg === null) return {};
+  const propulsion = readNumber(preview, PROPULSION_SHARE);
+  return {
+    Battery: BATTERY_SHARE * loadedKg,
+    ...(propulsion.status === "ok" && {
+      Propulsion: (propulsion.value / 100) * loadedKg,
+    }),
+  };
+}
