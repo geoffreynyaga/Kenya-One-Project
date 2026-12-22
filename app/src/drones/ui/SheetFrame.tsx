@@ -19,11 +19,11 @@ export function SheetFrame({
 }) {
   return (
     <main className="flex flex-1 flex-col">
-      <dl className="m-0 grid flex-none grid-flow-col auto-cols-fr gap-px border-b border-rule-mid bg-rule-cell">
+      <dl className="m-0 grid flex-none grid-cols-2 gap-px sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none border-b border-rule-mid bg-rule-cell">
         {summary.map(({ label, value }, index) => (
           <div
             key={label}
-            className={`min-w-0 bg-paper px-[18px] py-[11px] font-mono ${
+            className={`min-w-0 bg-paper px-[18px] py-[11px] font-mono max-sm:last:odd:col-span-2 ${
               index === 0 ? "shadow-edited" : ""
             }`}
           >

@@ -27,6 +27,9 @@ export interface NumberField extends FieldBase {
   unit: string;
   /** Hard physical limits only. Typical ranges are advice, not limits. */
   schema: z.ZodType<number, number>;
+  /** Advice on usual values, from the source in `cite`. Never a limit. */
+  typical?: string;
+  cite?: string;
 }
 
 export type FieldSpec = ChoiceField | NumberField;
@@ -72,6 +75,16 @@ export function optionLabel(field: ChoiceField, value: string | null): string {
   const option = field.options.find((item) => item.value === value);
   return option?.label ?? "Not chosen";
 }
+
+export const isLocked = (draft: Draft, id: string): boolean =>
+  draft.locked.includes(id);
+
+export const toggleLock = (draft: Draft, id: string): Draft => ({
+  ...draft,
+  locked: isLocked(draft, id)
+    ? draft.locked.filter((item) => item !== id)
+    : [...draft.locked, id],
+});
 
 /** Writes entries. Whatever a person enters is no longer provisional. */
 export function writeChoices(

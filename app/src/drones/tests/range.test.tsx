@@ -46,7 +46,7 @@ test("blank is missing rather than zero, and bad text is refused", () => {
 test("a provisional number is not usable", () => {
   expect(
     readNumber(
-      { choices: { outboundKm: "200" }, provisional: ["outboundKm"] },
+      { choices: { outboundKm: "200" }, provisional: ["outboundKm"], locked: [] },
       OUTBOUND_KM
     ).status
   ).toBe("provisional");

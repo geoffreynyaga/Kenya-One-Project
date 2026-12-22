@@ -2,9 +2,11 @@ import { useState } from "react";
 
 import { Hint } from "../../components/sheet/Hint";
 import {
+  isLocked,
   readNumber,
   readText,
   toText,
+  toggleLock,
   writeChoices,
   type NumberField,
 } from "../model/fields";
@@ -24,7 +26,15 @@ function niceStep(size: number): number {
  * zero to double the value it had when last grabbed, so its reach comes from
  * this design rather than from a stored range.
  */
-export function EntryRow({ field, unit }: { field: NumberField; unit?: string }) {
+export function EntryRow({
+  field,
+  unit,
+  lockable = false,
+}: {
+  field: NumberField;
+  unit?: string;
+  lockable?: boolean;
+}) {
   const { study, update } = useStudy();
   const text = study.draft.choices[field.id] ?? "";
   const reading = readNumber(study.draft, field);
@@ -39,6 +49,7 @@ export function EntryRow({ field, unit }: { field: NumberField; unit?: string })
       ...current,
       draft: writeChoices(current.draft, { [field.id]: next }),
     }));
+  const locked = isLocked(study.draft, field.id);
   const unresolved = reading.status !== "ok";
   const step = reach ? niceStep(Math.abs(reach) / 100) : 1;
 
@@ -54,18 +65,40 @@ export function EntryRow({ field, unit }: { field: NumberField; unit?: string })
           </label>
           <Hint
             inputId={field.id}
-            spec={{ label: field.label, body: field.hint }}
+            spec={{
+              label: field.label,
+              body: field.hint,
+              typical: field.typical,
+              cite: field.cite,
+            }}
           />
         </span>
+        {lockable && value !== null ? (
+          <button
+            type="button"
+            aria-pressed={locked}
+            aria-label={`Lock ${field.label.toLowerCase()}`}
+            onClick={() =>
+              update((current) => ({
+                ...current,
+                draft: toggleLock(current.draft, field.id),
+              }))
+            }
+            className="ml-auto font-mono text-micro text-ink-faint hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:text-accent-dark"
+          >
+            {locked ? "LOCKED" : "LOCK"}
+          </button>
+        ) : null}
         <input
           id={field.id}
+          readOnly={locked}
           inputMode="decimal"
           autoComplete="off"
           value={text}
           onChange={(event) => write(event.target.value)}
           aria-invalid={unresolved}
           aria-describedby={unresolved ? `${field.id}-status` : undefined}
-          className="w-[92px] border-b border-dashed border-ink-faint bg-transparent pb-1 text-right font-mono text-value-lg text-ink outline-none focus:border-accent aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
+          className="w-[92px] border-b border-dashed border-ink-faint bg-transparent pb-1 text-right font-mono text-value-lg text-ink outline-none read-only:border-transparent focus:border-accent aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
         />
       </div>
       {unresolved ? (
@@ -76,7 +109,7 @@ export function EntryRow({ field, unit }: { field: NumberField; unit?: string })
           {reading.message}
         </p>
       ) : null}
-      {reach && reach > 0 ? (
+      {reach && reach > 0 && !locked ? (
         <input
           type="range"
           aria-label={`${field.label} slider`}

@@ -8,6 +8,8 @@ export const draftSchema = z.object({
   choices: z.record(z.string(), z.string()),
   /** Field IDs holding a suggested value nobody has confirmed. */
   provisional: z.array(z.string()),
+  /** Field IDs nothing may change until they are unlocked. */
+  locked: z.array(z.string()).default([]),
 });
 
 export const studySchema = z.object({
@@ -39,6 +41,6 @@ export function createStudy(name: string, now = new Date()): StudyRecord {
     createdAt: stamp,
     updatedAt: stamp,
     version: 0,
-    draft: { choices: {}, provisional: [] },
+    draft: { choices: {}, provisional: [], locked: [] },
   };
 }

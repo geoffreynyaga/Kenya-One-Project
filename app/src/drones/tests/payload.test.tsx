@@ -103,5 +103,7 @@ test("the review names what is open and links to its step", async () => {
   await user.click(screen.getByRole("radio", { name: /Inside the airframe/ }));
   await user.click(screen.getByRole("link", { name: "Review →" }));
   expect(screen.getByText("All requirements entered")).toBeVisible();
-  expect(screen.queryByText(", incomplete")).toBeNull();
+  expect(
+    screen.getByRole("link", { name: "07 Payload" })
+  ).toBeVisible();
 });

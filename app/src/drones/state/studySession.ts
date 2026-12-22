@@ -10,6 +10,8 @@ export interface StudySession {
   store: ReturnType<typeof createStore>;
   update(change: (study: StudyRecord) => StudyRecord): void;
   retry(): void;
+  /** Puts back the choices as they were before the last change. */
+  undo(): void;
 }
 
 const recordAtom = atom<StudyRecord | null>(null);
@@ -21,6 +23,26 @@ export const studyAtom = atom((get) => {
 });
 export const draftAtom = atom<Draft>((get) => get(studyAtom).draft);
 export const saveStateAtom = atom<SaveState>("saved");
+
+interface PastDraft {
+  draft: Draft;
+  /** The choices the change touched, and when. */
+  changed: string;
+  at: number;
+}
+
+const pastAtom = atom<PastDraft[]>([]);
+export const canUndoAtom = atom((get) => get(pastAtom).length > 0);
+
+const UNDO_LIMIT = 100;
+/** Changes to the same choice closer together than this undo as one. */
+const SAME_EDIT_MS = 1000;
+
+const changedChoices = (from: Draft, to: Draft): string =>
+  Object.keys({ ...from.choices, ...to.choices })
+    .filter((id) => from.choices[id] !== to.choices[id])
+    .sort()
+    .join();
 
 /**
  * Holds one open study. An update shows at once and is then saved; updates
@@ -63,15 +85,42 @@ export function openStudySession(
     }
   };
 
+  const remember = (from: Draft, to: Draft) => {
+    const past = store.get(pastAtom);
+    const last = past.at(-1);
+    const changed = changedChoices(from, to);
+    const at = Date.now();
+    const continues =
+      last && changed && last.changed === changed && at - last.at < SAME_EDIT_MS;
+    store.set(
+      pastAtom,
+      continues
+        ? [...past.slice(0, -1), { ...last, at }]
+        : [...past, { draft: from, changed, at }].slice(-UNDO_LIMIT)
+    );
+  };
+
+  const write = (next: StudyRecord) => {
+    store.set(recordAtom, { ...next, updatedAt: new Date().toISOString() });
+    dirty = true;
+    if (store.get(saveStateAtom) !== "conflict") void flush();
+  };
+
   return {
     store,
     update(change) {
       const current = store.get(studyAtom);
       const next = change(current);
       if (next === current) return;
-      store.set(recordAtom, { ...next, updatedAt: new Date().toISOString() });
-      dirty = true;
-      if (store.get(saveStateAtom) !== "conflict") void flush();
+      if (next.draft !== current.draft) remember(current.draft, next.draft);
+      write(next);
+    },
+    undo() {
+      const past = store.get(pastAtom);
+      const last = past.at(-1);
+      if (!last) return;
+      store.set(pastAtom, past.slice(0, -1));
+      write({ ...store.get(studyAtom), draft: last.draft });
     },
     retry() {
       dirty = true;

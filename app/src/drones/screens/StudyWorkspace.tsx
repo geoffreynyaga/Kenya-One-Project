@@ -7,7 +7,7 @@ import { getStudyStore, StudyUnreadableError } from "../storage/studyStore";
 import { Button, ButtonLink, Notice } from "../ui/controls";
 import { downloadJson } from "../ui/download";
 import { StudyHeader } from "../ui/StudyHeader";
-import { SaveProblem, SaveStatus } from "../ui/SaveStatus";
+import { SaveProblem, SaveStatus, UndoButton } from "../ui/SaveStatus";
 import { StepNav } from "../ui/StepNav";
 import { LaunchStep } from "./LaunchStep";
 import { LayoutStep } from "./LayoutStep";
@@ -17,6 +17,7 @@ import { AltitudeStep } from "./AltitudeStep";
 import { TimeStep } from "./TimeStep";
 import { PayloadStep } from "./PayloadStep";
 import { ReviewStep } from "./ReviewStep";
+import { DesignStep } from "./DesignStep";
 import { RenameStudy } from "./RenameStudy";
 
 function StudyScreens() {
@@ -31,6 +32,7 @@ function StudyScreens() {
         >
           {study.name}
         </Link>
+        <UndoButton />
         <SaveStatus />
       </StudyHeader>
       <StepNav />
@@ -44,6 +46,7 @@ function StudyScreens() {
         <Route path="time" element={<TimeStep />} />
         <Route path="payload" element={<PayloadStep />} />
         <Route path="review" element={<ReviewStep />} />
+        <Route path="design" element={<DesignStep />} />
         <Route path="name" element={<RenameStudy />} />
         <Route path="*" element={<Navigate to="../launch" replace />} />
       </Routes>

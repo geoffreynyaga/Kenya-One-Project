@@ -2,6 +2,20 @@ import { useStudy } from "../state/StudyProvider";
 import { Button, Notice } from "./controls";
 import { downloadJson } from "./download";
 
+export function UndoButton() {
+  const { canUndo, undo } = useStudy();
+  return (
+    <button
+      type="button"
+      disabled={!canUndo}
+      onClick={undo}
+      className="uppercase text-panel hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:text-ink-faint disabled:no-underline"
+    >
+      Undo
+    </button>
+  );
+}
+
 export function SaveStatus() {
   const { saveState } = useStudy();
   return (
