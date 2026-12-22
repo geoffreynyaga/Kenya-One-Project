@@ -93,7 +93,8 @@ export interface Requirement {
   problem: string | null;
 }
 
-const unitOf = (draft: Draft, step: string, unit: string) => {
+/** The unit an entry is in now, which for height and time is a choice. */
+export const unitOf = (draft: Draft, step: string, unit: string) => {
   if (step === ALTITUDE_UNIT.step) return altitudeUnit(draft);
   return step === REQUIRED_TIME.step ? timeUnit(draft) : unit;
 };
@@ -122,10 +123,20 @@ export function missionConflicts(draft: Draft): Conflict[] {
   ];
 }
 
+/** Every entry this study has in use, given the choices made so far. */
+export const fieldsOf = (draft: Draft): FieldSpec[] => [
+  ...requiredFields(draft),
+  ...designFields(draft),
+  ...SIZING_FIELDS,
+  ...ENERGY_FIELDS,
+  ...evidenceFields(draft),
+  ...LIMITS,
+];
+
 /** Steps with something still to enter or a contradiction to settle. */
 export function openSteps(draft: Draft): Set<string> {
   return new Set([
-    ...[...requiredFields(draft), ...designFields(draft), ...SIZING_FIELDS, ...ENERGY_FIELDS, ...evidenceFields(draft), ...LIMITS]
+    ...fieldsOf(draft)
       .filter((field) => problemWith(draft, field))
       .map(({ step }) => step),
     ...missionConflicts(draft).map(({ step }) => step),
