@@ -2,8 +2,8 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { toggleLock, writeChoices } from "../model/fields";
-import { judge } from "../model/objectives";
-import { runSearch, searchKey, type SearchState } from "../model/search";
+import { judge, score as scoreOf } from "../model/objectives";
+import { runSearch, sameStart, searchKey, type SearchState } from "../model/search";
 import { variablesOf } from "../model/searchFields";
 import type { Draft } from "../model/study";
 import { searchLoop, type SearchReport } from "../state/searchLoop";
@@ -21,6 +21,7 @@ const CHOICES = {
   mount: "belly",
   rootChord: "0.6",
   tipChord: "0.4",
+  searchMethod: "random",
   searchReach: "30",
   "weight.mass": "60",
   "weight.span": "30",
@@ -101,6 +102,47 @@ test("using a find keeps its results, changing the mission does not", () => {
   expect(searchKey(draftWith({ "weight.mass": "10" }))).not.toBe(
     searchKey(draft)
   );
+});
+
+test("evolution replays, keeps locks and starts from the random designs", () => {
+  const draft = toggleLock(draftWith({ searchMethod: "evolution" }), "tipChord");
+  const first = finish(draft, 150);
+  expect(first).toEqual(finish(draft, 150));
+  first.best.forEach(({ choices }) =>
+    expect(choices).not.toHaveProperty("tipChord")
+  );
+  const random = toggleLock(draftWith(), "tipChord");
+  expect(finish(draft, 10)).toEqual(finish(random, 10));
+  expect(first.best).not.toEqual(finish(random, 150).best);
+});
+
+test("evolution stays between the bounds and finds what passes", () => {
+  const draft = draftWith({ searchMethod: "evolution" });
+  const baseline = judge(draft).values ?? [];
+  const bounds = variablesOf(draft);
+  const { best, tried } = finish(draft, 200);
+  expect(tried).toBe(200);
+  best.forEach(({ choices, point, values, score }) => {
+    point.forEach((value) => {
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThanOrEqual(1);
+    });
+    bounds.forEach(({ id, low, high }) => {
+      expect(Number(choices[id])).toBeGreaterThanOrEqual(low - 1e-4);
+      expect(Number(choices[id])).toBeLessThanOrEqual(high + 1e-4);
+    });
+    const again = judge(writeChoices(draft, choices));
+    expect(again.refusal).toBeNull();
+    expect(scoreOf(draft, baseline, values)).toBe(score);
+  });
+});
+
+test("methods are compared only from the same start", () => {
+  const random = draftWith();
+  const evolution = draftWith({ searchMethod: "evolution" });
+  expect(sameStart(random, evolution)).toBe(true);
+  expect(sameStart(random, draftWith({ span: "4.2" }))).toBe(false);
+  expect(sameStart(random, draftWith({ searchSeed: "3" }))).toBe(false);
 });
 
 test("pausing holds the search and resuming gives the same end", async () => {

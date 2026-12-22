@@ -1,7 +1,7 @@
 import { BREAK_CHORD, hasBreak, ROOT_CHORD, TIP_CHORD } from "./designFields";
-import { readNumber, toText, writeChoices } from "./fields";
+import { readChoice, readNumber, toText, writeChoices } from "./fields";
 import { judge, score, usedObjectives, OBJECTIVES } from "./objectives";
-import { SEED, variablesOf, type Variable } from "./searchFields";
+import { METHOD, SEED, variablesOf, type Variable } from "./searchFields";
 import type { Draft } from "./study";
 
 export const BUDGET = 600;
@@ -169,6 +169,69 @@ function* sweep(
     );
 }
 
+/** Step length, crossover share and members per variable, as in Storn and Price. */
+const STEP = 0.5;
+const CROSSOVER = 0.9;
+const MEMBERS_PER_VARIABLE = 5;
+
+/** Folds a coordinate that stepped past a bound back inside. */
+const reflect = (value: number): number => {
+  if (value < 0) return -value;
+  return value > 1 ? 2 - value : value;
+};
+
+/** A design that passes every check always replaces one that does not. */
+const replaces = (next: Trial, current: Trial): boolean =>
+  current.score === null || (next.score !== null && next.score >= current.score);
+
+/**
+ * Differential evolution (Storn and Price 1997, DE/rand/1/bin). Each new design
+ * is one member moved along the difference between two others, then mixed with
+ * the member it may replace. It begins with the same designs as the sweep.
+ */
+function* evolve(
+  draft: Draft,
+  variables: Variable[],
+  baseline: number[]
+): Generator<Trial, void> {
+  const random = randomFrom(seedOf(draft));
+  const members: Trial[] = [];
+  const size = MEMBERS_PER_VARIABLE * variables.length;
+  while (members.length < size) {
+    const trial = tryPoint(
+      draft,
+      variables,
+      baseline,
+      variables.map(() => random())
+    );
+    members.push(trial);
+    yield trial;
+  }
+  const pick = (except: number[]): number => {
+    let at = Math.floor(random() * size);
+    while (except.includes(at)) at = (at + 1) % size;
+    return at;
+  };
+  for (let target = 0; ; target = (target + 1) % size) {
+    const a = pick([target]);
+    const b = pick([target, a]);
+    const c = pick([target, a, b]);
+    const forced = Math.floor(random() * variables.length);
+    const point = members[target].point.map((own, axis) => {
+      const crossed = random() < CROSSOVER || axis === forced;
+      return crossed
+        ? reflect(
+            members[a].point[axis] +
+              STEP * (members[b].point[axis] - members[c].point[axis])
+          )
+        : own;
+    });
+    const trial = tryPoint(draft, variables, baseline, point);
+    if (replaces(trial, members[target])) members[target] = trial;
+    yield trial;
+  }
+}
+
 /**
  * Judges the current design and then one new design at a time until the budget
  * is spent, giving the running result after each. It depends on the spec alone,
@@ -190,7 +253,8 @@ export function* runSearch({
   };
   yield state;
   const variables = variablesOf(draft);
-  const trials = sweep(draft, variables, current.values);
+  const method = readChoice(draft, METHOD) === "evolution" ? evolve : sweep;
+  const trials = method(draft, variables, current.values);
   while (state.tried < budget) {
     const { value } = trials.next();
     if (!value) return;
@@ -199,17 +263,22 @@ export function* runSearch({
   }
 }
 
-/**
- * What a result depends on. The searched dimensions are left out, so entering
- * a candidate does not turn its own result out of date.
- */
-export function searchKey(draft: Draft): string {
-  const moved = variablesOf(draft).map(({ id }) => id);
-  return JSON.stringify([
+const keyWithout = (draft: Draft, skip: string[]): string =>
+  JSON.stringify([
     Object.entries(draft.choices)
-      .filter(([id]) => !moved.includes(id))
+      .filter(([id]) => !skip.includes(id))
       .sort(([a], [b]) => (a < b ? -1 : 1)),
     [...draft.locked].sort(),
     [...draft.provisional].sort(),
   ]);
-}
+
+/**
+ * What a result depends on. The searched dimensions are left out, so entering
+ * a candidate does not turn its own result out of date.
+ */
+export const searchKey = (draft: Draft): string =>
+  keyWithout(draft, [METHOD.id, ...variablesOf(draft).map(({ id }) => id)]);
+
+/** Two searches started from the same design, bounds and repeat number. */
+export const sameStart = (a: Draft, b: Draft): boolean =>
+  keyWithout(a, [METHOD.id]) === keyWithout(b, [METHOD.id]);

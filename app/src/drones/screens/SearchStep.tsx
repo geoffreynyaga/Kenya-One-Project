@@ -1,7 +1,12 @@
 import { useState, type ReactNode } from "react";
 
 import { geometryOf } from "../model/designFields";
-import { toText, writeChoices } from "../model/fields";
+import {
+  optionLabel,
+  readChoice,
+  toText,
+  writeChoices,
+} from "../model/fields";
 import { judge, usedObjectives } from "../model/objectives";
 import {
   PIN_LIMIT,
@@ -9,14 +14,15 @@ import {
   togglePin,
 } from "../model/revisions";
 import { problemWith } from "../model/requirements";
-import { BUDGET, searchKey, type Candidate } from "../model/search";
-import { REACH, SEED, variablesOf } from "../model/searchFields";
+import { BUDGET, sameStart, searchKey, type Candidate } from "../model/search";
+import { METHOD, REACH, SEED, variablesOf } from "../model/searchFields";
 import { useStudy } from "../state/StudyProvider";
 import { useSearch, type SearchRun } from "../state/useSearch";
 import { AirframeView } from "../ui/AirframeView";
 import { CalculationGate } from "../ui/CalculationGate";
 import { CandidateGrid } from "../ui/CandidateGrid";
 import { CompareTable, scoreLabel } from "../ui/CompareTable";
+import { ChoiceRows } from "../ui/ChoiceRows";
 import { Button, ButtonLink, Notice } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
 import { SheetFrame, Unavailable } from "../ui/SheetFrame";
@@ -96,17 +102,45 @@ function CandidateDetail({
   );
 }
 
+/** The best find of each method, started from the same design. */
+function MethodComparison({ runs }: { runs: SearchRun[] }) {
+  const { draft } = runs[0].spec;
+  return (
+    <section aria-labelledby="methods">
+      <h3 id="methods" className="m-0 mb-2 text-value text-ink">
+        Best of each method
+      </h3>
+      <CompareTable
+        draft={draft}
+        rows={runs.flatMap(({ spec, state }) => {
+          const best = state?.best[0];
+          if (!best) return [];
+          const method = readChoice(spec.draft, METHOD);
+          return [
+            {
+              id: method ?? "",
+              label: `${optionLabel(METHOD, method)}, no. ${best.index}`,
+              judged: judge(writeChoices(spec.draft, best.choices)),
+              score: best.score,
+            },
+          ];
+        })}
+      />
+    </section>
+  );
+}
+
 export function SearchStep() {
   const { study } = useStudy();
   const { draft } = study;
   const search = useSearch();
-  const { run, status } = search;
+  const { run, other, status } = search;
   const [selected, setSelected] = useState<number | null>(null);
 
   const ready = judge(draft);
   const variables = variablesOf(draft);
   const used = usedObjectives(draft);
-  const entriesOpen = [REACH, SEED].some((field) => problemWith(draft, field));
+  const entriesOpen = [METHOD, REACH, SEED].some((field) => problemWith(draft, field));
   const canStart =
     ready.values !== null &&
     used.length > 0 &&
@@ -134,7 +168,7 @@ export function SearchStep() {
     );
   else if (entriesOpen)
     waiting = (
-      <Unavailable>Enter how far to look around the current design.</Unavailable>
+      <Unavailable>Choose a method and how far to look around the current design.</Unavailable>
     );
   else if (variables.length === 0)
     waiting = (
@@ -159,6 +193,7 @@ export function SearchStep() {
       ]}
       rail={
         <>
+          <ChoiceRows field={METHOD} />
           <EntryRow field={REACH} />
           <EntryRow field={SEED} />
           {variables.length ? (
@@ -258,6 +293,12 @@ export function SearchStep() {
                 setSelected(index);
               }}
             />
+          ) : null}
+          {status === "done" &&
+          run &&
+          other &&
+          sameStart(run.spec.draft, other.spec.draft) ? (
+            <MethodComparison runs={[other, run]} />
           ) : null}
           {refusals.length ? (
             <section aria-labelledby="left-out" className="max-w-[640px]">
