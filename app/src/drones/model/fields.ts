@@ -102,17 +102,8 @@ export function writeChoices(
   };
 }
 
-/** Enters each field's published value, marked as not confirmed. */
-export const writeStarts = (draft: Draft, fields: NumberField[]): Draft => {
-  const started = fields.filter(({ start }) => start !== undefined);
-  return {
-    ...draft,
-    choices: {
-      ...draft.choices,
-      ...Object.fromEntries(started.map(({ id, start }) => [id, start ?? ""])),
-    },
-    provisional: [
-      ...new Set([...draft.provisional, ...started.map(({ id }) => id)]),
-    ],
-  };
-};
+/** Takes an entry out, so its estimate stands in for it again. */
+export function clearChoice(draft: Draft, id: string): Draft {
+  const { [id]: _, ...choices } = draft.choices;
+  return { ...draft, choices };
+}

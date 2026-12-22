@@ -1,11 +1,13 @@
 import { Hint } from "../../components/sheet/Hint";
 import { readChoice, writeChoices, type ChoiceField } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
+import { EstimateNote, useEstimate } from "./Estimate";
 
 /** A choice field as a compact radio list for the entry rail. */
 export function ChoiceRows({ field }: { field: ChoiceField }) {
   const { study, update } = useStudy();
-  const selected = readChoice(study.draft, field);
+  const { start, confirm } = useEstimate(field);
+  const selected = start?.value ?? readChoice(study.draft, field);
   return (
     <fieldset className="m-0 border-0 px-[18px] py-[9px]">
       <legend className="float-left mb-2 flex w-full items-center gap-2 p-0 text-value text-ink-body">
@@ -48,6 +50,13 @@ export function ChoiceRows({ field }: { field: ChoiceField }) {
           </span>
         </label>
       ))}
+      {start ? (
+        <EstimateNote
+          label={field.label}
+          basis={start.basis}
+          onConfirm={confirm}
+        />
+      ) : null}
     </fieldset>
   );
 }

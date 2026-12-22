@@ -1,33 +1,54 @@
 import { durationLabel } from "../model/timeFields";
+import { DragPart, Grip, useHeldScale } from "./DragPart";
+import { niceStep } from "./niceStep";
 
 const CENTRE = { x: 320, y: 190 };
 const RADIUS = 140;
 
-/** The first whole-hour dial the time fits on, doubling from one hour. */
+/** The first dial with room beyond the time, doubling from one hour. */
 const dialHours = (minutes: number) =>
-  2 ** Math.max(0, Math.ceil(Math.log2(minutes / 60)));
+  2 ** Math.max(0, Math.floor(Math.log2(minutes / 60)) + 1);
 
 const point = (share: number, radius: number) => {
   const angle = share * 2 * Math.PI - Math.PI / 2;
-  return `${CENTRE.x + radius * Math.cos(angle)} ${
-    CENTRE.y + radius * Math.sin(angle)
-  }`;
+  return {
+    x: CENTRE.x + radius * Math.cos(angle),
+    y: CENTRE.y + radius * Math.sin(angle),
+  };
 };
 
-/** A dial sized to the entered time. `caption` says what the time limits. */
+const tick = (share: number) => {
+  const outer = point(share, RADIUS - 14);
+  const inner = point(share, RADIUS - 24);
+  return `M${outer.x} ${outer.y}L${inner.x} ${inner.y}`;
+};
+
+/**
+ * A dial sized to the time, with its end to drag round. `caption` says what the
+ * time limits.
+ */
 export function ClockFigure({
   minutes,
   caption,
+  onMinutes,
 }: {
   minutes: number;
   caption: string;
+  onMinutes: (minutes: number) => void;
 }) {
-  const hours = dialHours(minutes);
+  const { scale: hours, onHold } = useHeldScale(dialHours(minutes));
   const share = minutes / (hours * 60);
+  const shareAt = ({ x, y }: { x: number; y: number }) => {
+    const turn = Math.atan2(x - CENTRE.x, CENTRE.y - y) / (2 * Math.PI);
+    const next = (turn + 1) % 1;
+    // A jump of over half the dial means the pointer crossed the top.
+    if (Math.abs(next - share) > 0.5) return share > 0.5 ? 1 : 0;
+    return next;
+  };
   return (
     <svg
       viewBox="140 20 360 345"
-      role="img"
+      role="group"
       aria-label={`${durationLabel(minutes)}, ${caption}`}
       className="mx-auto block max-h-[60vh] w-full max-w-[640px] font-mono"
       fill="none"
@@ -52,7 +73,7 @@ export function ClockFigure({
       {[0, 0.25, 0.5, 0.75].map((mark) => (
         <path
           key={mark}
-          d={`M${point(mark, RADIUS - 14)}L${point(mark, RADIUS - 24)}`}
+          d={tick(mark)}
           stroke="#14171a"
         />
       ))}
@@ -83,6 +104,18 @@ export function ClockFigure({
       >
         Full circle {hours} h
       </text>
+      <DragPart
+        label="Required time on the dial"
+        text={durationLabel(minutes)}
+        value={minutes}
+        max={hours * 60}
+        step={niceStep(hours)}
+        valueAt={(at) => shareAt(at) * hours * 60}
+        onChange={onMinutes}
+        onHold={onHold}
+      >
+        <Grip {...point(share, RADIUS)} />
+      </DragPart>
     </svg>
   );
 }

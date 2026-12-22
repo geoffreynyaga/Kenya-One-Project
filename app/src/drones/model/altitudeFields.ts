@@ -172,6 +172,18 @@ export function altitudeProfile(draft: Draft): AltitudeProfile {
   return { elevationM: elevation, ceilingM, phases, conflicts };
 }
 
+/** What to enter, in the study's unit and reference, for a height above launch. */
+export function altitudeEntry(
+  draft: Draft,
+  datum: ChoiceField,
+  heightM: number
+): number {
+  const elevationM = altitudeProfile(draft).elevationM ?? 0;
+  const metres =
+    heightM + (readChoice(draft, datum) === "sea" ? elevationM : 0);
+  return altitudeUnit(draft) === "ft" ? metres / M_PER_FT : metres;
+}
+
 /** A height in metres as text in the study's unit. */
 export function heightLabel(metres: number, unit: AltitudeUnit): string {
   return `${toText(unit === "ft" ? metres / M_PER_FT : metres, 1)} ${unit}`;

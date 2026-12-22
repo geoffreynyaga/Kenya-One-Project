@@ -59,15 +59,15 @@ test("a mission the battery cannot carry fails with a reason", () => {
   expect(size({ outboundKm: "900", returnKm: "900" }).status).toBe("failed");
 });
 
-test("published values stay provisional until each is confirmed", async () => {
+test("an estimate stays provisional until it is confirmed", async () => {
   const user = userEvent.setup();
-  renderDrones("/sizing", testStudy({ ...FLYING_WING, friction: "" }));
+  const { friction: _, ...rest } = FLYING_WING;
+  renderDrones("/sizing", testStudy(rest));
   expect(await screen.findByText("This result waits for:")).toBeVisible();
-  await user.click(
-    screen.getByRole("button", { name: "Fill in published values" })
+  expect(screen.getByLabelText(/^Friction coefficient \[?/)).toHaveValue(
+    "0.0055"
   );
   expect(screen.getByText("PROVISIONAL")).toBeVisible();
-  expect(screen.getByText("This result waits for:")).toBeVisible();
   await user.click(
     screen.getByRole("button", { name: "Confirm friction coefficient" })
   );

@@ -1,4 +1,4 @@
-import { toText } from "../model/fields";
+import { toText, writeChoices } from "../model/fields";
 import {
   collects,
   COLLECTED_MASS,
@@ -15,6 +15,7 @@ import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "../ui/ChoiceRows";
 import { ChooseProfile } from "../ui/ChooseProfile";
 import { Notice } from "../ui/controls";
+import { FigureNote } from "../ui/DragPart";
 import { EntryRow } from "../ui/EntryRow";
 import { EnvelopeFigure } from "../ui/EnvelopeFigure";
 import { PayloadFigure } from "../ui/PayloadFigure";
@@ -24,18 +25,38 @@ const kg = (value: number | null) =>
   value === null ? null : `${toText(value)} kg`;
 
 export function PayloadStep() {
-  const { draft } = useStudy().study;
+  const { study, starts, update } = useStudy();
+  const { draft } = study;
+  const { preview } = starts;
   const plan = payloadPlan(draft);
-  const sides = envelopeMm(draft);
+  const drawn = payloadPlan(preview);
+  const sides = envelopeMm(preview);
 
   let figure = (
     <Unavailable>
       Enter the payload at launch to draw what each phase carries.
     </Unavailable>
   );
-  if (plan.phases.length === 0) figure = <ChooseProfile />;
-  else if (plan.phases[0].massKg !== null)
-    figure = <PayloadFigure plan={plan} />;
+  if (drawn.phases.length === 0) figure = <ChooseProfile />;
+  else if (drawn.phases[0].massKg !== null)
+    figure = (
+      <>
+        <PayloadFigure
+          plan={drawn}
+          onLaunchMass={(mass) =>
+            update((current) => ({
+              ...current,
+              draft: writeChoices(current.draft, {
+                [PAYLOAD_MASS.id]: toText(mass),
+              }),
+            }))
+          }
+        />
+        <FigureNote provisional={plan.phases.some(({ massKg }) => massKg === null)}>
+          Drag the dot to set the payload at launch.
+        </FigureNote>
+      </>
+    );
 
   return (
     <SheetFrame
@@ -49,9 +70,9 @@ export function PayloadStep() {
         <>
           <EntryRow field={PAYLOAD_MASS} />
           <ChoiceRows field={PAYLOAD_EVENT} />
-          {delivers(draft) ? <EntryRow field={DELIVERED_MASS} /> : null}
-          {collects(draft) ? <EntryRow field={COLLECTED_MASS} /> : null}
-          {plan.carriesLoad ? (
+          {delivers(preview) ? <EntryRow field={DELIVERED_MASS} /> : null}
+          {collects(preview) ? <EntryRow field={COLLECTED_MASS} /> : null}
+          {drawn.carriesLoad ? (
             <div className="mt-2 border-t border-rule-mid pt-2">
               {Object.values(ENVELOPE).map((field) => (
                 <EntryRow key={field.id} field={field} />
@@ -68,7 +89,12 @@ export function PayloadStep() {
         </div>
       ))}
       {figure}
-      {sides && plan.carriesLoad ? <EnvelopeFigure sidesMm={sides} /> : null}
+      {sides && drawn.carriesLoad ? (
+        <>
+          <EnvelopeFigure sidesMm={sides} />
+          <FigureNote provisional={envelopeMm(draft) === null} />
+        </>
+      ) : null}
     </SheetFrame>
   );
 }

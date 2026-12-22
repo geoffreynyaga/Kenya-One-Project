@@ -257,18 +257,19 @@ export function flightModel(draft: Draft): FlightModel | Failed {
     const left = usableWh - mostDrawn;
     const round = (value: number) => Math.round(value).toLocaleString("en-GB");
 
+    // A millionth covers rounding when the battery is sized to just fit.
+    const slack = 1e-6;
     const checks: Check[] = [
       {
         id: "reserve",
         label: "Reserve at landing",
-        // A millionth covers rounding when the battery is sized to just fit.
-        passed: left >= reserveWh - usableWh * 1e-6,
+        passed: left >= reserveWh - usableWh * slack,
         detail: `${round(Math.abs(left))} Wh ${left < 0 ? "short" : "left"}, ${round(reserveWh)} Wh required`,
       },
       {
         id: "pack-power",
         label: "Battery power",
-        passed: peakW <= limitW,
+        passed: peakW <= limitW * (1 + slack),
         detail: `${round(peakW)} W at most, ${round(limitW)} W allowed`,
       },
     ];

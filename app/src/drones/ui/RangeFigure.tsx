@@ -1,4 +1,5 @@
 import { toText } from "../model/fields";
+import { DragPart, Grip, useHeldScale } from "./DragPart";
 
 const HOME = { x: 260, y: 210 };
 const RADIUS = 160;
@@ -7,24 +8,27 @@ const head = (x: number, y: number, direction: 1 | -1) =>
   `M${x - 9 * direction} ${y - 5}L${x} ${y}L${x - 9 * direction} ${y + 5}`;
 
 /**
- * The route against distance rings. The outbound leg always reaches the outer
- * ring, and the ring labels carry the scale. The route's shape and bearing are
+ * The route against distance rings, with the site to drag in or out. At rest
+ * the site sits on the third ring, and the labels carry the scale. The route's shape and bearing are
  * not known, so the legs are drawn as plain lines.
  */
 export function RangeFigure({
   outboundKm,
   returnKm,
   returns,
+  onOutbound,
 }: {
   outboundKm: number;
   returnKm: number | null;
   returns: boolean;
+  onOutbound: (km: number) => void;
 }) {
-  const site = HOME.x + RADIUS;
+  const { scale, onHold } = useHeldScale((outboundKm * 4) / 3);
+  const site = HOME.x + (outboundKm / scale) * RADIUS;
   return (
     <svg
-      viewBox="90 30 550 360"
-      role="img"
+      viewBox="90 30 500 360"
+      role="group"
       aria-label={`Outbound ${toText(outboundKm)} km${
         returnKm ? `, return ${toText(returnKm)} km` : ""
       }`}
@@ -37,9 +41,8 @@ export function RangeFigure({
             cx={HOME.x}
             cy={HOME.y}
             r={RADIUS * share}
-            stroke={share === 1 ? "#14171a" : "#c9ccd0"}
-            strokeWidth={share === 1 ? 1.2 : 1}
-            strokeDasharray={share === 1 ? undefined : "4 4"}
+            stroke="#c9ccd0"
+            strokeDasharray="4 4"
           />
           <text
             x={HOME.x}
@@ -48,7 +51,7 @@ export function RangeFigure({
             fontSize="10.5"
             fill="#5a6068"
           >
-            {toText(outboundKm * share, 1)} km
+            {toText(scale * share, 1)} km
           </text>
         </g>
       ))}
@@ -66,7 +69,6 @@ export function RangeFigure({
         />
       ) : null}
       <circle cx={HOME.x} cy={HOME.y} r="4" fill="#14171a" />
-      <circle cx={site} cy={HOME.y} r="4" fill="#e8452b" />
       <g fontSize="12" fill="#14171a">
         <text x={HOME.x - 12} y={HOME.y + 4} textAnchor="end">
           Launch
@@ -85,6 +87,19 @@ export function RangeFigure({
           </text>
         ) : null}
       </g>
+      <DragPart
+        label="Outbound distance on the drawing"
+        text={`${toText(outboundKm)} km`}
+        value={outboundKm}
+        max={scale}
+        valueAt={({ x, y }) =>
+          (Math.hypot(x - HOME.x, y - HOME.y) / RADIUS) * scale
+        }
+        onChange={onOutbound}
+        onHold={onHold}
+      >
+        <Grip x={site} y={HOME.y} />
+      </DragPart>
     </svg>
   );
 }

@@ -5,6 +5,7 @@ import type { Blocked, Failed } from "../model/inputs";
 import { useStudy } from "../state/StudyProvider";
 import { STEPS } from "../steps";
 import { Notice } from "./controls";
+import { ConfirmStarts } from "./Estimate";
 import { Unavailable } from "./SheetFrame";
 
 /** Says what a result is waiting for and links to each step that owns it. */
@@ -13,7 +14,7 @@ export function CalculationGate({
 }: {
   result: Blocked | Failed | Unsettled;
 }) {
-  const { study } = useStudy();
+  const { study, starts } = useStudy();
   if (result.status === "failed") return <Notice>{result.message}</Notice>;
   if (result.status === "not-converged")
     return (
@@ -33,6 +34,9 @@ export function CalculationGate({
         .map((conflict) => conflict.message),
     ],
   })).filter(({ labels }) => labels.length > 0);
+  const unsourced = result.missing.filter(
+    ({ id, step }) => step === "sizing" && !starts.byId.has(id)
+  );
   return (
     <Unavailable>
       <p className="m-0 mb-4">This result waits for:</p>
@@ -51,6 +55,14 @@ export function CalculationGate({
           </div>
         ))}
       </dl>
+      {unsourced.length ? (
+        <p className="mb-0 mt-4">
+          There is no published estimate for{" "}
+          {unsourced.map(({ label }) => label.toLowerCase()).join(" or ")}.
+          Enter it from your battery data.
+        </p>
+      ) : null}
+      <ConfirmStarts />
     </Unavailable>
   );
 }

@@ -1,5 +1,7 @@
+import { M_PER_FT } from "../../domain/constants";
 import {
   ALTITUDE_UNIT,
+  altitudeEntry,
   altitudeProfile,
   altitudeUnit,
   CEILING,
@@ -11,20 +13,28 @@ import {
   LAUNCH_ELEVATION,
   type AltitudeUnit,
 } from "../model/altitudeFields";
-import { readChoice, writeChoices, type ChoiceField } from "../model/fields";
+import {
+  readChoice,
+  toText,
+  writeChoices,
+  type ChoiceField,
+  type NumberField,
+} from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
 import { AltitudeFigure } from "../ui/AltitudeFigure";
 import { ChooseProfile } from "../ui/ChooseProfile";
 import { Notice } from "../ui/controls";
+import { FigureNote } from "../ui/DragPart";
 import { EntryRow } from "../ui/EntryRow";
 import { Segmented } from "../ui/Segmented";
 import { SheetFrame, Unavailable } from "../ui/SheetFrame";
 
 export function AltitudeStep() {
-  const { study, update } = useStudy();
+  const { study, starts, update } = useStudy();
   const { draft } = study;
   const unit = altitudeUnit(draft);
   const profile = altitudeProfile(draft);
+  const drawn = altitudeProfile(starts.preview);
   const write = (changes: Record<string, string>) =>
     update((current) => ({
       ...current,
@@ -34,9 +44,13 @@ export function AltitudeStep() {
     <Segmented
       field={field}
       value={readChoice(draft, field)}
+      start={starts.byId.get(field.id)}
       onChange={(value) => write({ [field.id]: value })}
     />
   );
+  /** Enters a height above launch against the reference the study uses. */
+  const setHeight = (field: NumberField, from: ChoiceField, heightM: number) =>
+    write({ [field.id]: toText(altitudeEntry(starts.preview, from, heightM)) });
 
   const known = profile.phases
     .map(({ heightM }) => heightM)
@@ -44,7 +58,8 @@ export function AltitudeStep() {
   const complete =
     known.length > 0 && known.length === profile.phases.length;
   const drawable =
-    known.some((height) => height > 0) || (profile.ceilingM ?? 0) > 0;
+    drawn.phases.some(({ heightM }) => (heightM ?? 0) > 0) ||
+    (drawn.ceilingM ?? 0) > 0;
 
   let figure = (
     <Unavailable>
@@ -53,7 +68,35 @@ export function AltitudeStep() {
     </Unavailable>
   );
   if (profile.phases.length === 0) figure = <ChooseProfile />;
-  else if (drawable) figure = <AltitudeFigure profile={profile} unit={unit} />;
+  else if (drawable)
+    figure = (
+      <>
+        <AltitudeFigure
+          profile={drawn}
+          unit={unit}
+          onElevation={(metres) =>
+            write({
+              [LAUNCH_ELEVATION.id]: toText(
+                unit === "ft" ? metres / M_PER_FT : metres
+              ),
+            })
+          }
+          onCeiling={(heightM) => setHeight(CEILING, CEILING_DATUM, heightM)}
+          onPhase={(id, heightM) =>
+            setHeight(CRUISE_ALTITUDES[id], CRUISE_DATUM, heightM)
+          }
+        />
+        <FigureNote
+          provisional={
+            !complete ||
+            profile.ceilingM === null ||
+            profile.elevationM === null
+          }
+        >
+          Drag a dot to set that height.
+        </FigureNote>
+      </>
+    );
 
   return (
     <SheetFrame

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { ConfirmStarts } from "./Estimate";
 import { StepFooter } from "./StepFrame";
 
 /** A step with its entries in a rail and what they mean drawn beside them. */
@@ -42,6 +43,7 @@ export function SheetFrame({
           onSubmit={(event) => event.preventDefault()}
           className="bg-panel pb-5 pt-2 max-lg:order-2 max-lg:border-t lg:border-r border-rule-mid"
         >
+          <ConfirmStarts step={step} />
           {rail}
         </form>
         <div className="flex min-w-0 flex-col px-5 py-[18px] sm:px-[22px]">

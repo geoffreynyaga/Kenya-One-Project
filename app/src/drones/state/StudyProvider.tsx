@@ -9,6 +9,7 @@ import {
   canUndoAtom,
   openStudySession,
   saveStateAtom,
+  startsAtom,
   studyAtom,
   type StudySession,
 } from "./studySession";
@@ -45,6 +46,7 @@ export function useStudy() {
   if (!session) throw new Error("useStudy needs a StudyProvider.");
   return {
     study: useAtomValue(studyAtom),
+    starts: useAtomValue(startsAtom),
     saveState: useAtomValue(saveStateAtom),
     update: session.update,
     retry: session.retry,

@@ -11,15 +11,8 @@ import {
   type NumberField,
 } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
-
-/** Rounds a slider step to 1, 2 or 5 times a power of ten. */
-function niceStep(size: number): number {
-  const power = 10 ** Math.floor(Math.log10(size));
-  const lead = size / power;
-  if (lead < 1.5) return power;
-  if (lead < 3.5) return 2 * power;
-  return lead < 7.5 ? 5 * power : 10 * power;
-}
+import { EstimateNote, useEstimate } from "./Estimate";
+import { niceStep } from "./niceStep";
 
 /**
  * One number to enter, with a slider once it has a value. The slider runs from
@@ -36,7 +29,8 @@ export function EntryRow({
   lockable?: boolean;
 }) {
   const { study, update } = useStudy();
-  const text = study.draft.choices[field.id] ?? "";
+  const { start, confirm, restore } = useEstimate(field);
+  const text = start?.value ?? study.draft.choices[field.id] ?? "";
   const reading = readNumber(study.draft, field);
   const entered = readText(text, field.schema);
   const value = entered.status === "ok" ? entered.value : null;
@@ -75,7 +69,7 @@ export function EntryRow({
             }}
           />
         </span>
-        {lockable && value !== null ? (
+        {lockable && value !== null && !start ? (
           <button
             type="button"
             aria-pressed={locked}
@@ -103,33 +97,30 @@ export function EntryRow({
           className="w-[92px] border-b border-dashed border-ink-faint bg-transparent pb-1 text-right font-mono text-value-lg text-ink outline-none read-only:border-transparent focus:border-accent aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
         />
       </div>
-      {reading.status === "provisional" ? (
-        <p
+      {start || reading.status === "provisional" ? (
+        <EstimateNote
           id={`${field.id}-status`}
-          className="m-0 mt-2 flex items-baseline justify-between gap-3 border-l-2 border-dashed border-accent pl-2 text-body leading-[1.4] text-ink-body"
-        >
-          <span>
-            <span className="mr-2 font-mono text-micro text-accent-dark">
-              PROVISIONAL
-            </span>
-            {field.cite}
-          </span>
-          <button
-            type="button"
-            aria-label={`Confirm ${field.label.toLowerCase()}`}
-            onClick={() => write(text)}
-            className="font-mono text-micro text-accent-dark underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            CONFIRM
-          </button>
-        </p>
+          label={field.label}
+          basis={start?.basis ?? field.cite}
+          onConfirm={confirm}
+        />
       ) : null}
-      {unresolved && reading.status !== "provisional" ? (
+      {unresolved && !start && reading.status !== "provisional" ? (
         <p
           id={`${field.id}-status`}
-          className="m-0 mt-1.5 text-right font-mono text-micro text-accent-dark"
+          className="m-0 mt-1.5 flex justify-end gap-3 font-mono text-micro text-accent-dark"
         >
           {reading.message}
+          {restore ? (
+            <button
+              type="button"
+              aria-label={`Use the estimate for ${field.label.toLowerCase()}`}
+              onClick={restore}
+              className="underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              USE ESTIMATE
+            </button>
+          ) : null}
         </p>
       ) : null}
       {reach && reach > 0 && !locked ? (

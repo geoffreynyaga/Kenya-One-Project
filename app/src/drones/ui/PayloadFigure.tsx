@@ -1,20 +1,33 @@
 import { toText } from "../model/fields";
 import type { PayloadPlan } from "../model/payloadFields";
+import { DragPart, Grip, useHeldScale } from "./DragPart";
 
 const BASE = 190;
 const TOP = 60;
 const LEFT = 40;
 const RIGHT = 600;
 
-/** Payload carried through the flight, with mass to scale and time not. */
-export function PayloadFigure({ plan }: { plan: PayloadPlan }) {
+/**
+ * Payload carried through the flight, with mass to scale and time not. The
+ * launch load can be dragged up or down.
+ */
+export function PayloadFigure({
+  plan,
+  onLaunchMass,
+}: {
+  plan: PayloadPlan;
+  onLaunchMass: (kg: number) => void;
+}) {
   const masses = plan.phases.map(({ massKg }) => massKg);
-  const heaviest = Math.max(...masses.map((mass) => mass ?? 0)) || 1;
+  const { scale, onHold } = useHeldScale(
+    1.25 * Math.max(...masses.map((mass) => mass ?? 0)) || 1
+  );
+  const launchKg = masses[0];
   const width = (RIGHT - LEFT) / masses.length;
   return (
     <svg
       viewBox="20 20 600 210"
-      role="img"
+      role="group"
       aria-label="Payload carried in each flight phase"
       className="mx-auto block w-full max-w-[900px] font-mono"
       fill="none"
@@ -24,7 +37,7 @@ export function PayloadFigure({ plan }: { plan: PayloadPlan }) {
       {plan.phases.map(({ id, label, massKg }, index) => {
         const x = LEFT + index * width;
         const middle = x + width / 2;
-        const y = BASE - ((massKg ?? 0) / heaviest) * (BASE - TOP);
+        const y = BASE - ((massKg ?? 0) / scale) * (BASE - TOP);
         return (
           <g key={id}>
             {massKg ? (
@@ -58,6 +71,23 @@ export function PayloadFigure({ plan }: { plan: PayloadPlan }) {
           </g>
         );
       })}
+      {launchKg === null ? null : (
+        <DragPart
+          label="Payload at launch on the drawing"
+          text={`${toText(launchKg)} kg`}
+          value={launchKg}
+          min={0}
+          max={scale}
+          valueAt={({ y }) => ((BASE - y) / (BASE - TOP)) * scale}
+          onChange={onLaunchMass}
+          onHold={onHold}
+        >
+          <Grip
+            x={LEFT + width / 8}
+            y={BASE - (launchKg / scale) * (BASE - TOP)}
+          />
+        </DragPart>
+      )}
     </svg>
   );
 }
