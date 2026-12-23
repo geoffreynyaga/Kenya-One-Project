@@ -11,7 +11,6 @@ import { Link, Route, Routes } from "react-router-dom";
 
 import { aircraftTypeKeys, AircraftType } from "../api/aircraftTypes";
 import { getCalculationClient } from "../api/client";
-import ProjectDetail from "../containers/projectDetail";
 import {
   activateProjectAtom,
   aircraftTypeAtom,
@@ -26,6 +25,7 @@ import NotFound from "./NotFound";
 import { RouteMetadata } from "../seo/RouteMetadata";
 
 const DroneWorkspace = lazy(() => import("../drones/DroneWorkspace"));
+const ProjectDetail = lazy(() => import("../containers/projectDetail"));
 
 interface ProjectRow extends ProjectRecord {
   classLabel: string;
@@ -383,7 +383,14 @@ function LandingPage() {
           }
         />
         <Route path="/projects/create" element={<CreateProject />} />
-        <Route path="/projects/:id/*" element={<ProjectDetail />} />
+        <Route
+          path="/projects/:id/*"
+          element={
+            <Suspense fallback={null}>
+              <ProjectDetail />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </div>

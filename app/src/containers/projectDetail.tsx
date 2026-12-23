@@ -24,32 +24,35 @@
  * Copyright (c) 2020 KENYA ONE PROJECT
  */
 
-
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import { useAtomValue } from "jotai";
 import { aircraftTypeAtom } from "../domain/atoms";
 import { isUnmannedType } from "../domain/projects";
-import SrefDesign from "./sref/SrefDesign";
-import PerformanceConstraints from "./performanceConstraints/PerformanceConstraints";
-import StallLimits from "./stallLimits/StallLimits";
-import DetailedWeights from "./detailedWeights/DetailedWeights";
-import VnDiagram from "./vn/VnDiagram";
-import WingAndAirfoil from "./wingAndAirfoil/WingAndAirfoil";
-import DragAnalysis from "./drag/DragAnalysis";
-import WingStructural from "./wingAndAirfoil/WingStructural";
 import SheetIndex from "../navigation/SheetIndex";
-import MTOWSizing from "./InitialSizing/MTOWSizing";
-import UasSizing from "./uasSizing/UasSizing";
-import CostAnalysis from "./costs/CostAnalysis";
-import TakeOff from "./performance/takeOff/TakeOff";
-import Climb from "./performance/climb/Climb";
-import Cruise from "./performance/cruise/Cruise";
-import Range from "./performance/range/Range";
-import Landing from "./performance/landing/Landing";
-import TailArm from "./control/tailArm/TailArm";
-import Aileron from "./control/aileron/Aileron";
-import Elevator from "./control/elevator/Elevator";
-import Rudder from "./control/rudder/Rudder";
+
+const SrefDesign = lazy(() => import("./sref/SrefDesign"));
+const PerformanceConstraints = lazy(
+  () => import("./performanceConstraints/PerformanceConstraints")
+);
+const StallLimits = lazy(() => import("./stallLimits/StallLimits"));
+const DetailedWeights = lazy(() => import("./detailedWeights/DetailedWeights"));
+const VnDiagram = lazy(() => import("./vn/VnDiagram"));
+const WingAndAirfoil = lazy(() => import("./wingAndAirfoil/WingAndAirfoil"));
+const DragAnalysis = lazy(() => import("./drag/DragAnalysis"));
+const WingStructural = lazy(() => import("./wingAndAirfoil/WingStructural"));
+const MTOWSizing = lazy(() => import("./InitialSizing/MTOWSizing"));
+const UasSizing = lazy(() => import("./uasSizing/UasSizing"));
+const CostAnalysis = lazy(() => import("./costs/CostAnalysis"));
+const TakeOff = lazy(() => import("./performance/takeOff/TakeOff"));
+const Climb = lazy(() => import("./performance/climb/Climb"));
+const Cruise = lazy(() => import("./performance/cruise/Cruise"));
+const Range = lazy(() => import("./performance/range/Range"));
+const Landing = lazy(() => import("./performance/landing/Landing"));
+const TailArm = lazy(() => import("./control/tailArm/TailArm"));
+const Aileron = lazy(() => import("./control/aileron/Aileron"));
+const Elevator = lazy(() => import("./control/elevator/Elevator"));
+const Rudder = lazy(() => import("./control/rudder/Rudder"));
 
 /**
  * Sheet 01 depends on what is being designed. A crewed aircraft is sized by
@@ -67,7 +70,6 @@ const ProjectDetail = () => {
       path: "mtow",
       component: SizingSheet,
     },
-
     {
       path: "sref",
       component: SrefDesign,
@@ -76,12 +78,10 @@ const ProjectDetail = () => {
       path: "performance-constraints",
       component: PerformanceConstraints,
     },
-
     {
       path: "stall-limits",
       component: StallLimits,
     },
-
     {
       path: "detailed-weights",
       component: DetailedWeights,
@@ -147,15 +147,17 @@ const ProjectDetail = () => {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <SheetIndex />
-      <Routes>
-        {routes.map((route) => (
-          <Route
-            key={route.path}
-            path={route.path}
-            element={<route.component />}
-          />
-        ))}
-      </Routes>
+      <Suspense fallback={null}>
+        <Routes>
+          {routes.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={<route.component />}
+            />
+          ))}
+        </Routes>
+      </Suspense>
     </div>
   );
 };

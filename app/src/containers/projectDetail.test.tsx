@@ -34,12 +34,14 @@ function renderMtow(aircraftType: string) {
   );
 }
 
-test("an unmanned project opens on the mass-fraction sizing sheet", () => {
+test("an unmanned project opens on the mass-fraction sizing sheet", async () => {
   renderMtow("UAV_Small");
-  expect(screen.getByText(/SHEET 01 \/ UAS MTOW/)).toBeInTheDocument();
+  expect(await screen.findByText(/SHEET 01 \/ UAS MTOW/)).toBeInTheDocument();
 });
 
-test("a crewed project opens on the fuel-fraction sizing sheet", () => {
+test("a crewed project opens on the fuel-fraction sizing sheet", async () => {
   renderMtow("GA_Twin");
-  expect(screen.getByText(/SHEET 01 \/ MTOW & WEIGHTS/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/SHEET 01 \/ MTOW & WEIGHTS/)
+  ).toBeInTheDocument();
 });
