@@ -5,7 +5,10 @@ import { bodyLoop } from "./geometry";
 import { outlinesOf, type Point } from "./mesh";
 
 /** Plan projection with unscaled annotations. All labelled values are mm. */
-export function cadDrawing(geometry: Geometry, { components }: CadAssembly) {
+export function cadDrawing(
+  geometry: Geometry,
+  { bodies, components }: CadAssembly
+) {
   const { body, wing } = geometry;
   if (!wing) throw Error("Complete the wing before exporting.");
   const outlines = outlinesOf(geometry);
@@ -57,6 +60,15 @@ export function cadDrawing(geometry: Geometry, { components }: CadAssembly) {
         .join(" ")}"/>`
     );
   drawing.push("</g>");
+  for (const { origin, tube } of bodies) {
+    if (!tube) continue;
+    const [front, rear] = [-0.5, 0.5].map((at) =>
+      origin.map((n, i) => n + at * tube.along[i])
+    );
+    drawing.push(
+      `<path data-boom="" stroke="#152f3b" stroke-width="${tube.outerMm * scale}" d="M${x(front[1])} ${y(front[0])}L${x(rear[1])} ${y(rear[0])}"/>`
+    );
+  }
   for (const {
     centreMm: c,
     sizeMm: s,
@@ -89,7 +101,7 @@ export function cadDrawing(geometry: Geometry, { components }: CadAssembly) {
     "</g>",
     `<text x="500" y="79" text-anchor="middle">Wing span ${toText(2000 * tip.y, 2)}</text>`,
     `<text transform="translate(1005 ${(front + rear) / 2}) rotate(-90)" text-anchor="middle">Airframe length ${toText(length, 2)}</text>`,
-    '<text x="30" y="715">Green boxes show confirmed equipment. Orange lines show known propeller diameters.</text>',
+    '<text x="30" y="715">Green boxes show confirmed equipment. Orange lines show known propeller diameters. Dark lines show booms.</text>',
     '<text x="30" y="741">See the JSON manifest for missing parts and checks. This drawing is for layout only.</text>',
     "</g></svg>"
   );
