@@ -1,3 +1,4 @@
+import survey from "../model/designs/vtol-survey.json";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -104,4 +105,16 @@ test("lift motors are chosen on Equipment", async () => {
   await vi.waitFor(() =>
     expect(rows.get(study.id)?.draft.choices[LIFT_ID]).toBe(LIFT)
   );
+});
+
+test("a confirmed layout with all lift rotors aft of the CG fails hover balance", () => {
+  const draft = draftOf(survey);
+  const fails = () => solved(draft).evidence.some(
+    item => item.id === "hover-balance" && item.finding === "not-met"
+  );
+  expect(fails()).toBe(false);
+  draft.choices["equipment.lift0.x"] = "450";
+  draft.choices["equipment.lift2.x"] = "450";
+  expect(fails()).toBe(true);
+  expect(solved(draft).comparable).toBe(false);
 });

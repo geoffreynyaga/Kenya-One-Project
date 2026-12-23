@@ -1,3 +1,4 @@
+import { hoverBalance } from "./hover";
 import { balance, equipment, setupId } from "./equipment";
 import { largestCut, stretchHolding } from "./geometry";
 import { cgLimits, cgKeys, clashes } from "./packaging";
@@ -424,11 +425,26 @@ export function checkAssembly(
         ? hits.map((h) => h.message).join(" ")
         : "Checks cover confirmed boxes, outer wing and body envelopes, projected propeller spacing and propellers against the airframe. Skin thickness, spars, wiring and mounts need review.",
     });
+    const loads = [parts, equipment(draft, geometry, result, true)];
+    const x = loads.map(balance);
+    const lift = selectedLift(draft);
+    if (lift && draft.choices.equipmentSetup === setupId(draft)) {
+      const density = densityKgM3(altitudeProfile(draft).elevationM ?? 0);
+      const infeasible = loads.some((load, i) => {
+        const cg = x[i];
+        if (!cg) return false;
+        const mass = load.reduce((sum, part) => sum + part.kg!, 0);
+        return hoverBalance(load, cg, mass, density, lift.test.thrustKg).status === "infeasible";
+      });
+      if (infeasible)
+        evidence.push({
+          id: "hover-balance",
+          label: "Hover balance",
+          finding: "not-met",
+          detail: "The lift rotors cannot balance the launch or landing load within their bench thrust limits.",
+        });
+    }
     const limits = cgLimits(draft);
-    const x = [
-      balance(parts),
-      balance(equipment(draft, geometry, result, true)),
-    ];
     const ready =
       draft.choices.equipmentSetup === setupId(draft) && x[0] && x[1] && limits;
     let finding: Finding = "not-checked";
