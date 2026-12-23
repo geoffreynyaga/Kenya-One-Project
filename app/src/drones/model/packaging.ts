@@ -12,6 +12,7 @@ import { readChoice, readText } from "./fields";
 import { MOUNT } from "./payloadFields";
 import { stretchHolding } from "./geometry";
 import type { Draft } from "./study";
+import { readSpar, sparBox } from "./spar";
 
 export const pointMass = (p: Part) =>
   p.kind === "structure" || p.kind === "systems";
@@ -104,7 +105,17 @@ export function clashes(
   const known = parts.filter(
     (p) => !p.invalid && !p.provisional && p.sizeMm && !pointMass(p)
   );
+  const spar = readSpar(draft);
   for (const [i, a] of known.entries()) {
+    const tube =
+      geometry.wing && spar.status === "ok"
+        ? sparBox(geometry.wing, spar.tube.outerMm, a)
+        : null;
+    if (tube && overlaps(a, tube))
+      issues.push({
+        ids: [a.id],
+        message: a.name + " is in the way of the wing spar.",
+      });
     const internal =
       ["computer", "companion", "powerboard", "receiver", "battery"].includes(
         a.kind
@@ -201,7 +212,12 @@ export function batteryTravel(
     high = Math.min(high, (range[1] * mass - otherMoment) / battery.kg);
   }
   let segments: Interval[] = low > high ? [] : [[low, high]];
-  for (const other of launch) {
+  const spar = readSpar(draft);
+  const tube =
+    geometry.wing &&
+    spar.status === "ok" &&
+    sparBox(geometry.wing, spar.tube.outerMm, battery);
+  for (const other of [...launch, ...(tube ? [tube] : [])]) {
     if (
       other === battery ||
       !other.sizeMm ||

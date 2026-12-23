@@ -66,7 +66,7 @@ export function cadDrawing(
       origin.map((n, i) => n + at * tube.along[i])
     );
     drawing.push(
-      `<path data-boom="" stroke="#152f3b" stroke-width="${tube.outerMm * scale}" d="M${x(front[1])} ${y(front[0])}L${x(rear[1])} ${y(rear[0])}"/>`
+      `<path data-tube="" stroke="#152f3b" stroke-width="${tube.outerMm * scale}" d="M${x(front[1])} ${y(front[0])}L${x(rear[1])} ${y(rear[0])}"/>`
     );
   }
   for (const {
@@ -101,7 +101,7 @@ export function cadDrawing(
     "</g>",
     `<text x="500" y="79" text-anchor="middle">Wing span ${toText(2000 * tip.y, 2)}</text>`,
     `<text transform="translate(1005 ${(front + rear) / 2}) rotate(-90)" text-anchor="middle">Airframe length ${toText(length, 2)}</text>`,
-    '<text x="30" y="715">Green boxes show confirmed equipment. Orange lines show known propeller diameters. Dark lines show booms.</text>',
+    '<text x="30" y="715">Green boxes show confirmed equipment. Orange lines show known propeller diameters. Dark lines show spars and booms.</text>',
     '<text x="30" y="741">See the JSON manifest for missing parts and checks. This drawing is for layout only.</text>',
     "</g></svg>"
   );

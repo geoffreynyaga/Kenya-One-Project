@@ -22,6 +22,7 @@ import {
   type SizeEstimate,
 } from "./referenceParts";
 import { motorCount } from "./powerSystem";
+import { readSpar, sparBox } from "./spar";
 export { motorCount } from "./powerSystem";
 
 export const dimensions = ["length", "width", "height"] as const;
@@ -103,7 +104,9 @@ export function balance(parts: Part[]): Point | null {
 export const drawnSize = (part: Part) =>
   part.sizeMm ?? part.estimate?.sizeMm ?? null;
 
-export function overlaps(a: Part, b: Part) {
+type Solid = Pick<Part, "point" | "sizeMm">;
+
+export function overlaps(a: Solid, b: Solid) {
   if (!a.sizeMm || !b.sizeMm) return false;
   return a.point.every(
     (x, i) =>
@@ -121,7 +124,12 @@ const SPREAD_TRIES = 200;
  * Moves each suggested centreline position clear of the parts before it, along
  * a body or across a wing without one. Positions a person set never move.
  */
-function spread(parts: Part[], axis: 0 | 1) {
+function spread(
+  parts: Part[],
+  axis: 0 | 1,
+  /** What else is in the way of a part. */
+  obstacle: (part: Solid) => Solid | null
+) {
   const drawn = (part: Part) => ({ ...part, sizeMm: drawnSize(part) });
   const settled = parts.filter((part) => !part.provisional).map(drawn);
   for (const part of parts) {
@@ -132,7 +140,11 @@ function spread(parts: Part[], axis: 0 | 1) {
       for (let i = 0; i < SPREAD_TRIES; i++) {
         trial.point = [...part.point];
         trial.point[axis] += (i % 2 ? 1 : -1) * Math.ceil(i / 2) * SPREAD_STEP;
-        if (!settled.some((other) => overlaps(trial, other))) {
+        const fixed = obstacle(trial);
+        if (
+          !(fixed && overlaps(trial, fixed)) &&
+          !settled.some((other) => overlaps(trial, other))
+        ) {
           part.point = trial.point;
           break;
         }
@@ -399,6 +411,9 @@ export function equipment(
     0,
     0,
   ]);
-  spread(parts, body ? 0 : 1);
+  const spar = readSpar(preview);
+  spread(parts, body ? 0 : 1, (part) =>
+    spar.status === "ok" ? sparBox(wing, spar.tube.outerMm, part) : null
+  );
   return parts;
 }

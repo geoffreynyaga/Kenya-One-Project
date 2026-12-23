@@ -355,7 +355,7 @@ export function cadStep({ bodies }: CadAssembly, now = new Date()): string {
   return [
     "ISO-10303-21;",
     "HEADER;",
-    "FILE_DESCRIPTION(('DRAFT. Outside of the airframe, equipment envelopes and boom tubes only. No propeller solids. Not for manufacture.'),'2;1');",
+    "FILE_DESCRIPTION(('DRAFT. Outside of the airframe, equipment envelopes, spars and booms only. No propeller solids. Not for manufacture.'),'2;1');",
     `FILE_NAME('drone-draft.step','${now.toISOString().slice(0, 19)}',(''),(''),'Ostrich','Ostrich','');`,
     "FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));",
     "ENDSEC;",

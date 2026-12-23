@@ -47,6 +47,8 @@ type Props = {
   /** Lift rotors turning, with the air they push down. */
   hover?: boolean;
   lift?: LiftCurve[];
+  /** Round tubes inside the airframe, from end to end in metres. */
+  tubes?: { from: Point; to: Point; outerMm: number }[];
   /** Points named on the drawing. */
   marks?: { at: Point; text: string }[];
   /** Drawn behind as a dashed outline at the same scale. */
@@ -276,11 +278,11 @@ function createScene(host: HTMLDivElement, props: Props) {
   const { floor, place: placeFloor } = createFloor();
   const shell = new T.Group(),
     gear = new T.Group(),
-    booms = new T.Group(),
+    tubes = new T.Group(),
     washes = new T.Group(),
     curves = new T.Group(),
     ruler = new T.Group();
-  scene.add(floor, shell, gear, booms, washes, curves, ruler);
+  scene.add(floor, shell, gear, tubes, washes, curves, ruler);
   const halo = new T.Box3Helper(new T.Box3(), 0x14171a);
   const cg = cgMarker();
   scene.add(halo, cg);
@@ -640,9 +642,11 @@ function createScene(host: HTMLDivElement, props: Props) {
     });
     obj.clear();
   }
-  /** A tube under each pair of lift motors, from the front one to the rear. */
-  function layBooms() {
-    dispose(booms);
+  /** The booms under the lift motors, and any tubes inside the airframe. */
+  function layTubes() {
+    dispose(tubes);
+    for (const { from, to, outerMm } of current.tubes ?? [])
+      layTube(new T.Vector3(...from), new T.Vector3(...to), outerMm);
     for (const pair of boomPairs(current.parts)) {
       const { boomMm } = pair[0];
       if (!boomMm) continue;
@@ -651,30 +655,29 @@ function createScene(host: HTMLDivElement, props: Props) {
         const at = gear.getObjectByName(part.id)!.position.clone();
         return at.setZ(at.z - drop);
       });
-      const along = to.clone().sub(from);
-      const tube = new T.Mesh(
-        new T.CylinderGeometry(
-          boomMm / 2000,
-          boomMm / 2000,
-          along.length(),
-          20
-        ),
-        new T.MeshPhysicalMaterial({
-          color: 0x2b3035,
-          roughness: 0.5,
-          clearcoat: 0.8,
-          clearcoatRoughness: 0.15,
-        })
-      );
-      tube.castShadow = true;
-      tube.receiveShadow = true;
-      tube.position.copy(from).addScaledVector(along, 0.5);
-      tube.quaternion.setFromUnitVectors(
-        new T.Vector3(0, 1, 0),
-        along.normalize()
-      );
-      booms.add(tube);
+      layTube(from, to, boomMm);
     }
+  }
+  function layTube(from: T.Vector3, to: T.Vector3, outerMm: number) {
+    const along = to.clone().sub(from);
+    const radius = outerMm / 2000;
+    const tube = new T.Mesh(
+      new T.CylinderGeometry(radius, radius, along.length(), 20),
+      new T.MeshPhysicalMaterial({
+        color: 0x2b3035,
+        roughness: 0.5,
+        clearcoat: 0.8,
+        clearcoatRoughness: 0.15,
+      })
+    );
+    tube.castShadow = true;
+    tube.receiveShadow = true;
+    tube.position.copy(from).addScaledVector(along, 0.5);
+    tube.quaternion.setFromUnitVectors(
+      new T.Vector3(0, 1, 0),
+      along.normalize()
+    );
+    tubes.add(tube);
   }
   /** The faces of one part, with its covering laid over it at true size. */
   function surfaceOf(id: string, faces: Face[], repeat: number) {
@@ -931,7 +934,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       if (part.id === next.selected)
         halo.box.setFromObject(asset.children[0]).expandByScalar(unit * 0.12);
     }
-    layBooms();
+    layTubes();
     layWashes();
     layCurves();
     layGround();
@@ -999,7 +1002,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       if (current.rail && drag.name === "battery") drag.position.x = point.x;
       else drag.position.copy(point);
       drag.updateMatrixWorld(true);
-      layBooms();
+      layTubes();
       halo.box.setFromObject(drag.children[0]).expandByScalar(unit * 0.12);
       draw();
     }

@@ -176,7 +176,7 @@ const vtol = (changes: Record<string, string> = {}): CadInput => {
 test("each boom is a hollow tube from the front lift motor to the rear one", () => {
   const input = vtol();
   const assembly = cadAssembly(input);
-  const booms = assembly.bodies.filter(({ tube }) => tube);
+  const booms = assembly.bodies.filter(({ name }) => /boom/.test(name));
   expect(booms.map(({ name }) => name)).toEqual([
     "Lift boom, left",
     "Lift boom, right",
@@ -189,12 +189,13 @@ test("each boom is a hollow tube from the front lift motor to the rear one", () 
     front.point[2] * 1000
   );
   const step = cadStep(assembly);
-  expect(step.match(/CYLINDRICAL_SURFACE/g)).toHaveLength(4);
+  // An outer and an inner wall for both booms and both halves of the spar.
+  expect(step.match(/CYLINDRICAL_SURFACE/g)).toHaveLength(8);
   expect(step.match(/,1\.25000000000E\+1\)/g)).toHaveLength(6);
   const uses = step.match(/ORIENTED_EDGE\('',\*,\*,#\d+/g)!;
   expect(uses).toHaveLength(2 * step.match(/ EDGE_CURVE/g)!.length);
-  expect(cadDrawing(input.geometry, assembly).match(/data-boom/g)).toHaveLength(
-    2
+  expect(cadDrawing(input.geometry, assembly).match(/data-tube/g)).toHaveLength(
+    4
   );
 });
 
@@ -204,6 +205,6 @@ test.each([
   [{ equipmentSetup: "" }, "PROVISIONAL layout"],
 ])("booms are left out of CAD with a reason: %o", (changes, reason) => {
   const { bodies, checks } = cadAssembly(vtol(changes));
-  expect(bodies.some(({ tube }) => tube)).toBe(false);
+  expect(bodies.some(({ name }) => /boom/.test(name))).toBe(false);
   expect(checks).toContain(`Lift booms omitted from CAD. ${reason}.`);
 });

@@ -14,10 +14,11 @@ import type { Draft } from "./study";
 import {
   bendingMpa,
   endLoad,
-  TUBE_MATERIALS,
   tubeKg,
-  tubeSize,
+  tubeOf,
+  tubeOptions,
   type Tube,
+  type TubeReading,
 } from "./tube";
 
 const positive = z.number().positive("Enter a value above zero.");
@@ -29,13 +30,7 @@ export const BOOM_MATERIAL: ChoiceField = {
   step: "equipment",
   label: "Boom material",
   hint: "What the two tubes that carry the lift motors are made of. It sets their stiffness, strength and mass.",
-  options: TUBE_MATERIALS.map(
-    ({ id, label, density, modulusGpa, strengthMpa }) => ({
-      value: id,
-      label,
-      note: `${modulusGpa} GPa stiffness, ${strengthMpa} MPa strength, ${density} kg/m³`,
-    })
-  ),
+  options: tubeOptions,
 };
 export const BOOM_OUTER: NumberField = {
   id: "boomOuter",
@@ -60,27 +55,13 @@ export const BOOM_WALL: NumberField = {
 };
 export const BOOM_FIELDS = [BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL];
 
-export type BoomReading =
-  | { status: "ok"; tube: Tube }
-  | { status: "open" }
-  | { status: "invalid"; message: string };
-
 /** The tube under each pair of lift motors, once every entry is settled. */
-export function readBoom(draft: Draft): BoomReading {
-  const choice = readChoice(draft, BOOM_MATERIAL);
-  const material = TUBE_MATERIALS.find(({ id }) => id === choice);
-  const outer = readNumber(draft, BOOM_OUTER);
-  const wall = readNumber(draft, BOOM_WALL);
-  if (!material || outer.status !== "ok" || wall.status !== "ok")
-    return { status: "open" };
-  const size = tubeSize.safeParse({
-    outerMm: outer.value,
-    wallMm: wall.value,
-  });
-  return size.success
-    ? { status: "ok", tube: { ...size.data, material } }
-    : { status: "invalid", message: size.error.issues[0].message };
-}
+export const readBoom = (draft: Draft): TubeReading =>
+  tubeOf(
+    readChoice(draft, BOOM_MATERIAL),
+    readNumber(draft, BOOM_OUTER),
+    readNumber(draft, BOOM_WALL)
+  );
 
 /** Front and rear lift motor of each boom, left then right. */
 export function boomPairs(parts: Part[]): [Part, Part][] {
