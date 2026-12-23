@@ -314,6 +314,19 @@ export function bodyCuts({ length, sections }: BodyLine, steps: number) {
   );
 }
 
+/** Rise of the middle that makes a tail count as raised, over body height. */
+const RAISED = 0.05;
+
+/** Where the body starts to rise towards its tail, or null when it does not. */
+export function raisedTailX(body: BodyLine): number | null {
+  const cuts = bodyCuts(body, FIT_CUTS);
+  const raised = cuts.map(
+    (along) => bodyCutAt(body, along).centre > RAISED * body.height
+  );
+  const last = raised.lastIndexOf(false);
+  return last === cuts.length - 1 ? null : body.noseX + cuts[last + 1];
+}
+
 /** Seen from above, the edge of the body as distances aft and right. */
 export function bodyLoop(body: BodyLine, steps = 48): [number, number][] {
   const right = bodyCuts(body, steps).map((along): [number, number] => [

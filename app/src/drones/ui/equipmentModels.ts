@@ -2,7 +2,8 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { drawnSize, type Kind, type Part } from "../model/equipment";
 import type { Point } from "../model/mesh";
-import { LEGEND, PROPELLER } from "./equipmentLegend";
+import { LEGEND } from "./equipmentLegend";
+import { propeller } from "./sceneRotor";
 
 const DARK = 0x1d242c;
 const SILVER = 0xd5dde3;
@@ -174,72 +175,6 @@ export function partModel(kind: Kind, size: Point) {
   return group;
 }
 
-/** Two twisted blades, their hub and the swept disc, turning about X. */
-function propeller(diameter: number, pitch: number) {
-  const group = new T.Group();
-  const radius = diameter / 2;
-  const points: number[] = [];
-  const faces: number[] = [];
-  const steps = 14;
-  for (const side of [1, -1]) {
-    const first = points.length / 3;
-    for (let i = 0; i <= steps; i++) {
-      const at = 0.08 + (0.92 * i) / steps;
-      const chord =
-        radius * 0.24 * Math.sqrt(1 - at ** 4) * (0.45 + at * (1 - at) * 2.4);
-      const angle = Math.atan(pitch / (2 * Math.PI * at * radius));
-      for (const edge of [-0.5, 0.5])
-        points.push(
-          -edge * chord * Math.sin(angle),
-          side * at * radius,
-          side * edge * chord * Math.cos(angle)
-        );
-      if (i < steps) {
-        const a = first + 2 * i;
-        faces.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
-    }
-  }
-  const shape = new T.BufferGeometry();
-  shape.setAttribute("position", new T.Float32BufferAttribute(points, 3));
-  shape.setIndex(faces);
-  shape.computeVertexNormals();
-  const { color } = PROPELLER;
-  group.add(
-    new T.Mesh(
-      shape,
-      new T.MeshStandardMaterial({
-        color,
-        roughness: 0.45,
-        side: T.DoubleSide,
-      })
-    )
-  );
-  const spinner = new T.Mesh(
-    new T.ConeGeometry(radius * 0.085, radius * 0.16, 24),
-    new T.MeshStandardMaterial({ color, roughness: 0.35 })
-  );
-  spinner.rotation.z = Math.PI / 2;
-  spinner.position.x = -radius * 0.04;
-  const face = (inner: number, opacity: number) => {
-    const disc = new T.Mesh(
-      new T.RingGeometry(inner, radius, 72),
-      new T.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity,
-        side: T.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    disc.rotation.y = Math.PI / 2;
-    disc.raycast = () => {};
-    return disc;
-  };
-  group.add(spinner, face(radius * 0.08, 0.07), face(radius * 0.985, 0.6));
-  return group;
-}
-
 export const PROPELLER_NAME = "propeller";
 
 /**
@@ -267,7 +202,8 @@ export function measuredModel(part: Part, pointSize: number) {
   if (diameterMm) {
     const blades = propeller(
       diameterMm / 1000,
-      (part.propPitchMm ?? diameterMm / 2) / 1000
+      (part.propPitchMm ?? diameterMm / 2) / 1000,
+      upright
     );
     blades.name = PROPELLER_NAME;
     if (upright) {

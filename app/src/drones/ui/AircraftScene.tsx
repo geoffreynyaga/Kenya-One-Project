@@ -1,25 +1,48 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import type { Geometry } from "../model/designFields";
-import { meshOf, outlinesOf, type Point } from "../model/mesh";
+import { bodyLoop, bodyWidthAt, raisedTailX } from "../model/geometry";
+import {
+  meshOf,
+  outlinesOf,
+  partFaces,
+  SMOOTH,
+  type Face,
+  type Point,
+} from "../model/mesh";
 import { BOOM_MM, drawnSize, type Part } from "../model/equipment";
 import { toText } from "../model/fields";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
+import {
+  createFloor,
+  glassSkin,
+  patternMetres,
+  smoothNormals,
+  solidSkin,
+  studioLight,
+} from "./sceneStudio";
 
 export type SceneView = "3D" | "Top" | "Side" | "Front" | "Detail";
 
+/** How the airframe is covered. Open removes the top of the body. */
+export type Skin = "solid" | "glass" | "open" | "none";
+
 type Props = {
   geometry: Geometry;
+  /** What the airframe is made of, as named in the study. */
+  material?: string;
+  skin: Skin;
   /** Drawn behind as a dashed outline at the same scale. */
   parent?: Geometry;
   parts: Part[];
   /** A new object aims the camera again, even at the same view. */
   view: { name: SceneView };
-  /** An opaque airframe, with its parts fixed in place. */
-  solid?: boolean;
-  shell?: boolean;
+  /** Parts cannot be dragged. */
+  fixed?: boolean;
   dimensions: boolean;
   propellers: boolean;
   selected?: string;
@@ -70,6 +93,15 @@ function createOverlay(host: HTMLDivElement) {
   const spans = [0, 1].map(() =>
     label("-translate-x-1/2 -translate-y-1/2 bg-studio-canvas px-1.5")
   );
+  const axes = ["Aft", "Right", "Up"].map((name) => {
+    const element = label(
+      "-translate-x-1/2 -translate-y-1/2 !text-small !text-ink-muted"
+    );
+    element.textContent = name;
+    return element;
+  });
+  const scale = label("!text-small !text-ink-muted");
+  scale.textContent = "Grid 0.1 m and 1 m";
   const tag = label(
     "studio-panel -translate-x-1/2 -translate-y-full px-2.5 py-1"
   );
@@ -84,7 +116,8 @@ function createOverlay(host: HTMLDivElement) {
     layer,
     draw(
       measures: { from: T.Vector2; to: T.Vector2; text: string }[],
-      pinned: { at: T.Vector2; text: string } | null
+      pinned: { at: T.Vector2; text: string } | null,
+      compass: { at: T.Vector2; ends: T.Vector2[] }
     ) {
       let path = "";
       spans.forEach((element, index) => {
@@ -95,12 +128,20 @@ function createOverlay(host: HTMLDivElement) {
           return;
         }
         const { from, to, text } = measure;
-        const tick = to.clone().sub(from).normalize().multiplyScalar(6);
-        for (const end of [from, to])
-          path += `M${end.x - tick.y} ${end.y + tick.x}L${end.x + tick.y} ${end.y - tick.x}`;
-        path += `M${from.x} ${from.y}L${to.x} ${to.y}`;
         place(element, (from.x + to.x) / 2, (from.y + to.y) / 2, text);
       });
+      const { at, ends } = compass;
+      ends.forEach((end, index) => {
+        path += `M${at.x} ${at.y}L${at.x + end.x * 30} ${at.y + end.y * 30}`;
+        const seen = end.length() > 0.3;
+        axes[index].hidden = !seen;
+        axes[index].style.left =
+          `${at.x + end.x * 30 + (seen ? (end.x / end.length()) * 16 : 0)}px`;
+        axes[index].style.top =
+          `${at.y + end.y * 30 + (seen ? (end.y / end.length()) * 11 : 0)}px`;
+      });
+      scale.style.left = `${at.x - 38}px`;
+      scale.style.top = `${at.y + 52}px`;
       line.setAttribute("d", path);
       if (pinned) {
         place(tag, pinned.at.x, pinned.at.y - 10, pinned.text);
@@ -117,8 +158,14 @@ function createOverlay(host: HTMLDivElement) {
 }
 
 const FIELD_OF_VIEW = 30;
+/** So narrow that elevations are parallel to within 0.2%, as on a drawing. */
+const FLAT_VIEW = 0.2;
+const TURN_MS = 700;
+const fieldOf = (view: SceneView) =>
+  view === "3D" || view === "Detail" ? FIELD_OF_VIEW : FLAT_VIEW;
 /** Half the height in view at one metre. */
-const SLOPE = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+const slopeOf = (degrees: number) => Math.tan((degrees * Math.PI) / 360);
+const SLOPE_IN_3D = slopeOf(FIELD_OF_VIEW);
 
 /** The black and white quartered ball used on drawings for a CG. */
 function cgMarker() {
@@ -149,54 +196,146 @@ function cgMarker() {
   return marker;
 }
 
+interface Pose {
+  target: T.Vector3;
+  /** From the target to the camera. */
+  direction: T.Spherical;
+  /** Half the height in view at the target. */
+  half: number;
+  degrees: number;
+}
+
 function createScene(host: HTMLDivElement, props: Props) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  renderer.toneMapping = T.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.localClippingEnabled = true;
   const canvas = renderer.domElement;
   host.appendChild(canvas);
   const scene = new T.Scene();
+  const light = studioLight(renderer);
+  scene.environment = light.texture;
+  scene.environmentIntensity = 0.85;
   const camera = new T.PerspectiveCamera(FIELD_OF_VIEW);
   camera.up.set(0, 0, 1);
   const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.12;
+  controls.zoomToCursor = true;
   const overlay = createOverlay(host);
-  const fill = new T.HemisphereLight(0xffffff, 0xb9b4a8, 2.3);
-  const sun = new T.DirectionalLight(0xffffff, 2.2);
-  sun.position.set(-3, -4, 7);
-  scene.add(fill, sun);
+  const sun = new T.DirectionalLight(0xffffff, 1.7);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 5;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.004;
+  scene.add(sun, sun.target);
+  const { floor, place: placeFloor } = createFloor();
   const shell = new T.Group(),
     gear = new T.Group(),
-    booms = new T.Group();
-  scene.add(shell, gear, booms);
+    booms = new T.Group(),
+    ruler = new T.Group();
+  scene.add(floor, shell, gear, booms, ruler);
   const halo = new T.Box3Helper(new T.Box3(), 0x14171a);
   const cg = cgMarker();
   scene.add(halo, cg);
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let current = props;
   let span = 1;
   let focus = new T.Vector3();
   let bounds = new T.Box3();
+  let outline: T.Vector3[] = [];
+  let ground = 0;
   let unit = 1;
   let measures: { from: T.Vector3; to: T.Vector3; text: string }[] = [];
+  const inkLine = (extra: object = {}) =>
+    new LineMaterial({ color: 0x14171a, linewidth: 1.1, ...extra });
+  const front = inkLine();
+  const behind = inkLine({
+    depthFunc: T.GreaterDepth,
+    depthWrite: false,
+    transparent: true,
+    opacity: 0.16,
+  });
+  const faint = inkLine({ transparent: true, opacity: 0.28 });
+  const strokes = (points: T.Vector3[], ...materials: LineMaterial[]) => {
+    const shape = new LineSegmentsGeometry().setPositions(
+      points.flatMap((point) => point.toArray())
+    );
+    return materials.map((material) => {
+      const line = new LineSegments2(shape, material);
+      line.renderOrder = 6;
+      line.raycast = () => {};
+      return line;
+    });
+  };
   /** Lines beside the airframe, level with what they measure in this view. */
   function measure(view: SceneView) {
     const { min, max } = bounds;
     const gap = span * 0.06;
-    const tips = current.geometry.wing?.stations.at(-1)?.x ?? 0;
+    const tip = current.geometry.wing?.stations.at(-1);
+    const tips = tip?.x ?? 0;
     const at = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
     const below = min.z - gap;
+    const level = view === "3D" ? ground + 0.001 : 0;
     const across = {
-      from: view === "Front" ? at(tips, min.y, below) : at(max.x + gap, min.y, 0),
-      to: view === "Front" ? at(tips, max.y, below) : at(max.x + gap, max.y, 0),
+      from:
+        view === "Front"
+          ? at(tips, min.y, below)
+          : at(max.x + gap, min.y, level),
+      to:
+        view === "Front"
+          ? at(tips, max.y, below)
+          : at(max.x + gap, max.y, level),
       text: `Span ${toText(max.y - min.y, 3)} m`,
     };
     const along = {
-      from: view === "Side" ? at(min.x, 0, below) : at(min.x, min.y - gap, 0),
-      to: view === "Side" ? at(max.x, 0, below) : at(max.x, min.y - gap, 0),
+      from:
+        view === "Side" ? at(min.x, 0, below) : at(min.x, min.y - gap, level),
+      to: view === "Side" ? at(max.x, 0, below) : at(max.x, min.y - gap, level),
       text: `Length ${toText(max.x - min.x, 3)} m`,
     };
     measures = [
       ...(view === "Side" ? [] : [across]),
       ...(view === "Front" ? [] : [along]),
     ];
+    ruler.children.forEach((line) =>
+      (line as LineSegments2).geometry.dispose()
+    );
+    ruler.clear();
+    if (!current.dimensions || view === "Detail") {
+      measures = [];
+      return;
+    }
+    const tick = span * 0.012;
+    const ends = measures.flatMap(({ from, to }) => {
+      const side = to.clone().sub(from).normalize();
+      const lift = new T.Vector3(0, 0, 1);
+      const flat = view === "Side" || view === "Front";
+      const out = (flat ? lift : side.cross(lift)).multiplyScalar(tick);
+      return [
+        from,
+        to,
+        ...[from, to].flatMap((end) => [
+          end.clone().add(out),
+          end.clone().sub(out),
+        ]),
+      ];
+    });
+    ruler.add(...strokes(ends, front, behind));
+    if (view === "3D" && tip)
+      ruler.add(
+        ...strokes(
+          [min.y, max.y].flatMap((y) => [
+            at(tip.x + tip.chord, y, level),
+            at(max.x + gap, y, level),
+          ]),
+          faint
+        )
+      );
   }
   const onScreen = (point: T.Vector3) => {
     const { x, y } = point.clone().project(camera);
@@ -205,27 +344,65 @@ function createScene(host: HTMLDivElement, props: Props) {
       ((1 - y) / 2) * host.clientHeight
     );
   };
-  function draw() {
+  const turn = new T.Vector3();
+  function render() {
+    const distance = camera.position.distanceTo(controls.target);
+    camera.near = Math.max(distance * 0.01, distance - span * 8);
+    camera.far = distance + span * 12;
+    camera.updateProjectionMatrix();
     renderer.render(scene, camera);
     const asset = current.selected && gear.getObjectByName(current.selected);
     let pinned: { at: T.Vector2; text: string } | null = null;
     if (asset && current.tag) {
       const { min, max } = new T.Box3().setFromObject(asset.children[0]);
-      const top = new T.Vector3((min.x + max.x) / 2, (min.y + max.y) / 2, max.z);
+      const top = new T.Vector3(
+        (min.x + max.x) / 2,
+        (min.y + max.y) / 2,
+        max.z
+      );
       pinned = { at: onScreen(top), text: current.tag };
     }
+    const back = camera.quaternion.clone().invert();
+    const wide = host.clientWidth >= WIDE;
     overlay.draw(
-      current.dimensions
-        ? measures.map(({ from, to, text }) => ({
-            from: onScreen(from),
-            to: onScreen(to),
-            text,
-          }))
-        : [],
-      pinned
+      measures.map(({ from, to, text }) => ({
+        from: onScreen(from),
+        to: onScreen(to),
+        text,
+      })),
+      pinned,
+      {
+        at: new T.Vector2(wide ? 62 : 48, host.clientHeight - (wide ? 92 : 80)),
+        ends: [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ].map(([x, y, z]) => {
+          const seen = turn.set(x, y, z).applyQuaternion(back);
+          return new T.Vector2(seen.x, -seen.y);
+        }),
+      }
     );
   }
+  let frame = 0;
+  let motion: { from: Pose; to: Pose; start: number } | null = null;
+  function tick(now: number) {
+    frame = 0;
+    if (motion) {
+      const share = Math.min(1, (now - motion.start) / TURN_MS);
+      const eased = 1 - (1 - share) ** 3;
+      stand(between(motion.from, motion.to, eased));
+      if (share === 1) motion = null;
+    } else controls.update();
+    render();
+    if (motion) draw();
+  }
+  function draw() {
+    if (frame) return;
+    frame = requestAnimationFrame(tick);
+  }
   controls.addEventListener("change", draw);
+  controls.addEventListener("start", () => (motion = null));
   function resize() {
     const width = host.clientWidth,
       height = host.clientHeight;
@@ -241,12 +418,59 @@ function createScene(host: HTMLDivElement, props: Props) {
       width,
       height
     );
-    aim(current.view.name);
+    aim(current.view.name, false);
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
+  const UPRIGHT = new T.Quaternion().setFromUnitVectors(
+    new T.Vector3(0, 0, 1),
+    new T.Vector3(0, 1, 0)
+  );
+  const LEVEL = UPRIGHT.clone().invert();
+  /** Puts the camera at a pose. */
+  function stand({ target, direction, half, degrees }: Pose) {
+    camera.fov = degrees;
+    controls.target.copy(target);
+    camera.position
+      .setFromSpherical(direction)
+      .applyQuaternion(LEVEL)
+      .multiplyScalar(half / slopeOf(degrees))
+      .add(target);
+    const reach = SLOPE_IN_3D / slopeOf(degrees);
+    controls.minDistance = span * 0.02 * reach;
+    controls.maxDistance = span * 8 * reach;
+    camera.updateProjectionMatrix();
+    controls.update();
+  }
+  const between = (from: Pose, to: Pose, share: number): Pose => {
+    let sweep = to.direction.theta - from.direction.theta;
+    sweep -= 2 * Math.PI * Math.round(sweep / (2 * Math.PI));
+    const mix = (a: number, b: number) => a * (b / a) ** share;
+    return {
+      target: from.target.clone().lerp(to.target, share),
+      direction: new T.Spherical(
+        1,
+        T.MathUtils.lerp(from.direction.phi, to.direction.phi, share),
+        from.direction.theta + sweep * share
+      ),
+      half: mix(from.half, to.half),
+      degrees: mix(from.degrees, to.degrees),
+    };
+  };
+  const poseNow = (): Pose => {
+    const away = camera.position.clone().sub(controls.target);
+    const distance = away.length();
+    return {
+      target: controls.target.clone(),
+      direction: new T.Spherical().setFromVector3(
+        away.normalize().applyQuaternion(UPRIGHT)
+      ),
+      half: distance * slopeOf(camera.fov),
+      degrees: camera.fov,
+    };
+  };
   /** Fits the aircraft, or the selected part, between the panels. */
-  function aim(view: SceneView) {
+  function aim(view: SceneView, smooth = !calm) {
     measure(view);
     const chosen =
       view === "Detail" && current.selected
@@ -261,20 +485,23 @@ function createScene(host: HTMLDivElement, props: Props) {
         for (const y of [min.y, max.y])
           for (const z of [min.z, max.z]) corners.push(new T.Vector3(x, y, z));
     } else {
-      const at = shell.children[0].userData.corners as T.Vector3[];
-      corners.push(...at);
-      if (current.dimensions)
-        corners.push(...measures.flatMap(({ from, to }) => [from, to]));
+      corners.push(...outline);
+      corners.push(...measures.flatMap(({ from, to }) => [from, to]));
     }
     const { clientWidth: width, clientHeight: height } = host;
     const { left, right, top, bottom } = roomAround(width);
     const share = chosen ? 0.4 : 1;
-    const high = SLOPE * share * (1 - (top + bottom) / height);
-    const wide = SLOPE * share * camera.aspect * (1 - (left + right) / width);
-    camera.position.copy(target).add(direction);
-    camera.lookAt(target);
-    const turn = camera.quaternion.clone();
-    const back = turn.clone().invert();
+    const degrees = fieldOf(view);
+    const slope = slopeOf(degrees);
+    const high = slope * share * (1 - (top + bottom) / height);
+    const wide = slope * share * camera.aspect * (1 - (left + right) / width);
+    const looking = new T.Matrix4().lookAt(
+      direction,
+      new T.Vector3(),
+      camera.up
+    );
+    const facing = new T.Quaternion().setFromRotationMatrix(looking);
+    const back = facing.clone().invert();
     let distance = span;
     // Perspective shifts the middle of the outline, so centre it step by step.
     for (let pass = 0; pass < 8; pass++) {
@@ -298,17 +525,22 @@ function createScene(host: HTMLDivElement, props: Props) {
         target.add(
           new T.Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0)
             .multiplyScalar(distance)
-            .applyQuaternion(turn)
+            .applyQuaternion(facing)
         );
     }
-    camera.position.copy(target).addScaledVector(direction, distance);
-    controls.target.copy(target);
-    controls.minDistance = span * 0.02;
-    controls.maxDistance = span * 8;
-    camera.near = span * 0.002;
-    camera.far = span * 12;
-    camera.updateProjectionMatrix();
-    controls.update();
+    const to: Pose = {
+      target,
+      direction: new T.Spherical().setFromVector3(
+        direction.applyQuaternion(UPRIGHT)
+      ),
+      half: distance * slope,
+      degrees,
+    };
+    if (smooth) motion = { from: poseNow(), to, start: performance.now() };
+    else {
+      motion = null;
+      stand(to);
+    }
     draw();
   }
   function dispose(obj: T.Object3D) {
@@ -316,6 +548,10 @@ function createScene(host: HTMLDivElement, props: Props) {
       if (o instanceof T.Mesh || o instanceof T.Line) {
         o.geometry.dispose();
         o.material.dispose();
+        if (o.material instanceof T.MeshStandardMaterial) {
+          o.material.map?.dispose();
+          o.material.normalMap?.dispose();
+        }
       }
     });
     obj.clear();
@@ -338,8 +574,15 @@ function createScene(host: HTMLDivElement, props: Props) {
           along.length(),
           20
         ),
-        new T.MeshStandardMaterial({ color: 0x3a4148, roughness: 0.6 })
+        new T.MeshPhysicalMaterial({
+          color: 0x2b3035,
+          roughness: 0.5,
+          clearcoat: 0.8,
+          clearcoatRoughness: 0.15,
+        })
       );
+      tube.castShadow = true;
+      tube.receiveShadow = true;
       tube.position.copy(from).addScaledVector(along, 0.5);
       tube.quaternion.setFromUnitVectors(
         new T.Vector3(0, 1, 0),
@@ -348,76 +591,146 @@ function createScene(host: HTMLDivElement, props: Props) {
       booms.add(tube);
     }
   }
+  /** The faces of one part, with its covering laid over it at true size. */
+  function surfaceOf(id: string, faces: Face[], repeat: number) {
+    const vertices: number[] = [];
+    for (const face of faces)
+      for (let i = 1; i < face.length - 1; i++)
+        vertices.push(...face[0], ...face[i], ...face[i + 1]);
+    const surface = new T.BufferGeometry();
+    surface.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    surface.setAttribute("normal", smoothNormals(vertices));
+    const at = surface.getAttribute("position");
+    const normal = surface.getAttribute("normal");
+    const cloth: number[] = [];
+    for (let i = 0; i < at.count; i += 3) {
+      const upright =
+        id === "fin" || Math.abs(normal.getY(i)) > Math.abs(normal.getZ(i));
+      for (let k = i; k < i + 3; k++)
+        cloth.push(
+          at.getX(k) / repeat,
+          (upright ? at.getZ(k) : at.getY(k)) / repeat
+        );
+    }
+    surface.setAttribute("uv", new T.Float32BufferAttribute(cloth, 2));
+    return surface;
+  }
+  /** Cuts that take the top off the body and the wing out of it. */
+  function openings(id: string, { body, wing }: Geometry) {
+    if (!body) return {};
+    if (id === "body") {
+      const top = new T.Plane(new T.Vector3(0, 0, -1), 0);
+      const tail = raisedTailX(body);
+      if (tail === null) return { clippingPlanes: [top] };
+      // A raised tail stays whole, since the tail surfaces stand on it.
+      return {
+        clipIntersection: true,
+        clippingPlanes: [top, new T.Plane(new T.Vector3(1, 0, 0), -tail)],
+      };
+    }
+    if (id !== "wing" || !wing) return {};
+    const [{ chord }] = wing.stations;
+    const inside = bodyWidthAt(body, chord / 2) / 2;
+    return {
+      clipIntersection: true,
+      clippingPlanes: [1, -1].map(
+        (side) => new T.Plane(new T.Vector3(0, side, 0), -inside)
+      ),
+    };
+  }
+  function layShell(next: Props) {
+    dispose(shell);
+    const thickness = next.geometry.thickness!;
+    const solid = next.skin === "solid" || next.skin === "open";
+    const vertices = new Map<string, T.Vector3>();
+    for (const at of meshOf(next.geometry, thickness).flat())
+      vertices.set(at.map((n) => n.toFixed(4)).join(), new T.Vector3(...at));
+    outline = [...vertices.values()];
+    bounds = new T.Box3().setFromPoints(outline);
+    focus = bounds.getCenter(new T.Vector3());
+    span = Math.max(...bounds.getSize(new T.Vector3()).toArray());
+    unit = span * 0.018;
+    if (next.skin !== "none")
+      for (const { id, faces } of partFaces(next.geometry, thickness, SMOOTH)) {
+        const surface = surfaceOf(id, faces, patternMetres(next.material));
+        const material = solid ? solidSkin(next.material) : glassSkin();
+        const cut = next.skin === "open" ? openings(id, next.geometry) : {};
+        Object.assign(material, cut);
+        const skin = new T.Mesh(surface, material);
+        skin.castShadow = true;
+        skin.receiveShadow = solid;
+        skin.add(
+          new T.LineSegments(
+            new T.EdgesGeometry(surface, 32),
+            new T.LineBasicMaterial({
+              color: solid ? 0x14171a : 0x3d5560,
+              transparent: true,
+              opacity: solid ? 0.35 : 0.55,
+              ...cut,
+            })
+          )
+        );
+        shell.add(skin);
+      }
+    const { body } = next.geometry;
+    if (next.skin === "open" && body && raisedTailX(body) === null)
+      shell.add(
+        new T.LineLoop(
+          new T.BufferGeometry().setFromPoints(
+            bodyLoop(body).map(([x, y]) => new T.Vector3(x, y, 0))
+          ),
+          new T.LineBasicMaterial({ color: 0x14171a })
+        )
+      );
+    if (next.parent?.wing)
+      for (const path of outlinesOf(next.parent)) {
+        const ghost = new T.LineLoop(
+          new T.BufferGeometry().setFromPoints(
+            path.map((p) => new T.Vector3(...p))
+          ),
+          new T.LineDashedMaterial({
+            color: 0x5a6068,
+            dashSize: span / 90,
+            gapSize: span / 130,
+          })
+        );
+        ghost.computeLineDistances();
+        shell.add(ghost);
+      }
+  }
+  /** Clear of the lowest blade. */
+  function layGround() {
+    const lowest = Math.min(
+      bounds.min.z,
+      ...current.parts.map(({ kind, point, propDiameterMm }) =>
+        kind === "motor"
+          ? point[2] - (propDiameterMm ?? 0) / 2000
+          : bounds.min.z
+      )
+    );
+    ground = lowest - span * 0.02;
+    placeFloor(focus, ground, span);
+    sun.position
+      .copy(focus)
+      .add(turn.set(-0.45, -0.5, 1.5).multiplyScalar(span * 2));
+    sun.target.position.copy(focus);
+    const { camera: eye } = sun.shadow;
+    eye.left = eye.bottom = -span * 0.95;
+    eye.right = eye.top = span * 0.95;
+    eye.near = span * 0.5;
+    eye.far = span * 7;
+    eye.updateProjectionMatrix();
+  }
   function update(next: Props, initial = false) {
     const aimed = current.view !== next.view;
     if (
       initial ||
       current.geometry !== next.geometry ||
-      current.parent !== next.parent
-    ) {
-      dispose(shell);
-      const vertices: number[] = [];
-      for (const face of meshOf(next.geometry, next.geometry.thickness!)) {
-        for (let i = 1; i < face.length - 1; i++)
-          vertices.push(...face[0], ...face[i], ...face[i + 1]);
-      }
-      const flat = new T.BufferGeometry();
-      flat.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-      const surface = toCreasedNormals(flat, 0.5);
-      const skin = new T.Mesh(
-        surface,
-        new T.MeshStandardMaterial({
-          color: next.solid ? 0xd3d6d5 : 0x9fb2ba,
-          roughness: 0.75,
-          transparent: !next.solid,
-          opacity: next.solid ? 1 : 0.28,
-          side: T.DoubleSide,
-          depthWrite: !!next.solid,
-          polygonOffset: true,
-          polygonOffsetFactor: 1,
-          polygonOffsetUnits: 1,
-        })
-      );
-      skin.add(
-        new T.LineSegments(
-          new T.EdgesGeometry(surface, 24),
-          new T.LineBasicMaterial({
-            color: next.solid ? 0x7d858a : 0x6f838c,
-            transparent: true,
-            opacity: 0.8,
-          })
-        )
-      );
-      const seen = new Set<string>();
-      skin.userData.corners = [];
-      for (let i = 0; i < vertices.length; i += 3) {
-        const at = vertices.slice(i, i + 3);
-        const key = at.map((value) => value.toFixed(4)).join();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        skin.userData.corners.push(new T.Vector3(...at));
-      }
-      shell.add(skin);
-      bounds = new T.Box3().setFromObject(shell);
-      focus = bounds.getCenter(new T.Vector3());
-      span = Math.max(...bounds.getSize(new T.Vector3()).toArray());
-      unit = span * 0.018;
-      if (next.parent?.wing)
-        for (const path of outlinesOf(next.parent)) {
-          const ghost = new T.LineLoop(
-            new T.BufferGeometry().setFromPoints(
-              path.map((p) => new T.Vector3(...p))
-            ),
-            new T.LineDashedMaterial({
-              color: 0x5a6068,
-              dashSize: span / 90,
-              gapSize: span / 130,
-            })
-          );
-          ghost.computeLineDistances();
-          shell.add(ghost);
-        }
-    }
+      current.parent !== next.parent ||
+      current.material !== next.material ||
+      current.skin !== next.skin
+    )
+      layShell(next);
     current = next;
     const shapeOf = (part: Part) =>
       JSON.stringify([
@@ -443,6 +756,12 @@ function createScene(host: HTMLDivElement, props: Props) {
         asset.userData.shape = shapeOf(part);
         gear.add(asset);
       }
+      asset.traverse((item) => {
+        if (item instanceof T.Mesh && !item.material.depthWrite) return;
+        item.castShadow = true;
+        // A clear shell would otherwise darken what is inside it.
+        item.receiveShadow = next.skin !== "glass";
+      });
       asset.position.set(...part.point);
       asset.updateMatrixWorld(true);
       const blades = asset.getObjectByName(PROPELLER_NAME);
@@ -451,8 +770,8 @@ function createScene(host: HTMLDivElement, props: Props) {
         halo.box.setFromObject(asset.children[0]).expandByScalar(unit * 0.12);
     }
     layBooms();
+    layGround();
     halo.visible = !!next.selected;
-    shell.children[0].visible = next.solid || next.shell !== false;
     cg.visible = !!next.cg;
     if (next.cg) {
       cg.position.set(...next.cg);
@@ -484,7 +803,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     );
   };
   function down(e: PointerEvent) {
-    if (e.button !== 0 || current.solid) return;
+    if (e.button !== 0 || current.fixed) return;
     cast(e);
     let hit = ray.intersectObject(gear, true)[0]?.object;
     if (!hit) return;
@@ -502,6 +821,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     canvas.setPointerCapture(e.pointerId);
     moved = false;
     drag = hit;
+    motion = null;
     current.onSelect?.(hit.name);
   }
   function move(e: PointerEvent) {
@@ -535,8 +855,10 @@ function createScene(host: HTMLDivElement, props: Props) {
     update,
     close: () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       controls.dispose();
       dispose(scene);
+      light.dispose();
       renderer.dispose();
       canvas.remove();
       overlay.layer.remove();

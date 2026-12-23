@@ -8,6 +8,7 @@ import {
   bodyTopAt,
   bodyVolume,
   bodyWettedArea,
+  raisedTailX,
   type BodySection,
 } from "../model/geometry";
 import { normalOf, partFaces, SMOOTH, type Face } from "../model/mesh";
@@ -250,4 +251,20 @@ test("an older study keeps its ellipse, and sections start as an estimate", () =
   ).toEqual(["bodySections"]);
   expect(geometryOf(draft).body).toBeNull();
   expect(isShaped(geometryOf(starts.preview).body)).toBe(true);
+});
+
+test("a tail counts as raised from where the body starts to climb", () => {
+  const read = (sections: string) => ({
+    noseX: -0.5,
+    length: 2,
+    width: 0.2,
+    height: 0.2,
+    sections: parseSections(sections).data,
+  });
+  expect(
+    raisedTailX(read("0 50 50 50 0; 50 100 100 50 0; 100 20 20 50 0"))
+  ).toBeNull();
+  const x = raisedTailX(read("0 50 50 50 0; 50 100 100 50 0; 100 20 20 50 40"));
+  expect(x).toBeGreaterThan(0.5);
+  expect(x).toBeLessThan(1);
 });
