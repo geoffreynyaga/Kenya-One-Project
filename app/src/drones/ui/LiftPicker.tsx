@@ -56,8 +56,7 @@ export function LiftPicker({
             <p>
               The highest static test point per motor was {lift.test.thrustKg}{" "}
               kg at {lift.test.volts} V and {lift.test.amps} A. Each mass is
-              motor, propeller and controller together. The booms are for the
-              drawing only and add no mass.
+              motor, propeller and controller together.
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {lift.sources.map(({ name, url }) => (
