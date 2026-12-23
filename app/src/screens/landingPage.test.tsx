@@ -180,3 +180,30 @@ test("renders a not-found page with links back to workspaces on unknown routes",
       ?.getAttribute("content")
   ).toBe("noindex, nofollow");
 });
+
+test("describes conceptual aircraft design disciplines on the landing route", () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const store = createStore();
+
+  render(
+    <Provider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/"]}>
+          <LandingPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </Provider>
+  );
+
+  expect(
+    screen.getByRole("heading", { name: "CONCEPTUAL AIRCRAFT DESIGN WORKFLOW" })
+  ).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "SIZING & GEOMETRY" })
+  ).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "FLIGHT PERFORMANCE" })
+  ).toBeVisible();
+});
