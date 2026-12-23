@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { ChoiceOption, Reading } from "./fields";
 
-const MM_PER_M = 1000;
+export const MM_PER_M = 1000;
 
 export interface TubeMaterial {
   id: string;

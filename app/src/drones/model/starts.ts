@@ -60,7 +60,8 @@ import {
   referenceFuselage,
   startingTaper,
 } from "./referenceAirframes";
-import { LAYOUT } from "./layoutFields";
+import { LAYOUT, MATERIAL_ID } from "./layoutFields";
+import { coveringOf } from "./materials";
 import { hasLiftRotors } from "./liftSystem";
 import { SPAN_LIMIT } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
@@ -78,6 +79,12 @@ import {
 } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
 import { fieldsOf } from "./requirements";
+import {
+  RIB_GAP_BODY,
+  RIB_GAP_TIP,
+  RIB_MATERIAL,
+  RIB_THICKNESS,
+} from "./ribs";
 import { METHOD, REACH } from "./searchFields";
 import {
   AVIONICS_MASS,
@@ -571,6 +578,37 @@ function startBodyAndTail(
   );
 }
 
+function startRibs(fill: Filler) {
+  const { spanM, mac } = geometryOf(fill.draft);
+  if (!spanM || !mac) return;
+  const foam = coveringOf(fill.draft.choices[MATERIAL_ID]) === "foam";
+  const cut = `${KEANE} section 14.1`;
+  fill.choose(
+    RIB_MATERIAL,
+    foam ? "nylon" : "birch",
+    foam ? `As in ${KEANE} section 3.4` : `Laser-cut ribs, as in ${cut}`
+  );
+  if (foam) {
+    const basis = `Four or five ribs in each half of a foam wing, ${KEANE} section 3.4`;
+    const gap = threeFigures((spanM / 2 / 4) * 1000);
+    fill.put(RIB_GAP_BODY, gap, basis);
+    fill.put(RIB_GAP_TIP, gap, basis);
+  } else {
+    const chordMm = mac.chord * 1000;
+    fill.put(
+      RIB_GAP_BODY,
+      threeFigures(chordMm / 2),
+      "Half the mean chord. Gudmundsson section 6.5 spaces ribs by half the length of the wing box"
+    );
+    fill.put(
+      RIB_GAP_TIP,
+      threeFigures(chordMm),
+      "One mean chord, the average gap in the rib count of Gudmundsson section 6.5"
+    );
+  }
+  fill.put(RIB_THICKNESS, 3, `Thinnest plywood used for ribs, ${cut}`);
+}
+
 /** Battery share of the mass when the flight cannot be worked out yet. */
 const BATTERY_SHARE = 0.2;
 const MASS_ROUNDS = 12;
@@ -619,6 +657,7 @@ export function startsOf(draft: Draft): Starts {
     for (let round = 0; round < MASS_ROUNDS; round += 1) {
       shape = new Filler(mission.draft);
       startShape(shape, massKg);
+      startRibs(shape);
       const result = evaluate(shape.draft);
       solved = result.status === "ok";
       if (result.status !== "ok") break;

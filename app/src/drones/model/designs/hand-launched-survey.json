@@ -70,6 +70,7 @@
   "sparOuter": "14",
   "sparWall": "1",
   "loadFactor": "4",
+  "ribMaterial": "none",
   "hardwareId": "x2820-920-11-3700",
   "equipment.battery.x": "-200",
   "equipment.payload.x": "-50",

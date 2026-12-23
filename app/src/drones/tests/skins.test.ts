@@ -61,8 +61,11 @@ test("the smooth body stays within a fifth of a millimetre of its sections", () 
 test("the airframe leaves as smooth faces that close", () => {
   const assembly = cadAssembly({ draft, geometry, parts: [], issues: [] });
   const step = cadStep(assembly);
-  // Four sides of the body, then two sides of each half wing and tail.
-  expect(step.match(/B_SPLINE_SURFACE/g)).toHaveLength(4 + 4 + 4 + 4);
+  const ribs = assembly.bodies.filter(({ name }) => name.includes("rib"));
+  // Four sides of the body, two of each half wing and tail, two of each rib.
+  expect(step.match(/B_SPLINE_SURFACE/g)).toHaveLength(
+    4 + 4 + 4 + 4 + 2 * ribs.length
+  );
   const uses = new Map<string, string>();
   for (const [, id, way] of step.matchAll(
     /ORIENTED_EDGE\('',\*,\*,(#\d+),\.(T|F)\.\)/g

@@ -1,7 +1,11 @@
 import { useAtomValue } from "jotai";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
-import { geometryOf, type Surface } from "../model/designFields";
+import {
+  geometryOf,
+  type Geometry,
+  type Surface,
+} from "../model/designFields";
 import {
   balance,
   dimensions,
@@ -26,7 +30,9 @@ import { roughMasses } from "../model/starts";
 import type { Point } from "../model/mesh";
 import { clashes, pointMass } from "../model/packaging";
 import { counts, changeDriveCount } from "../model/powerSystem";
+import { readRibs, ribFaces, ribPlaces } from "../model/ribs";
 import { readSpar, sparLine } from "../model/spar";
+import type { Draft } from "../model/study";
 import type { Tube } from "../model/tube";
 import { hasChanges, saveRevision } from "../model/revisions";
 import { assemblyAtom, flightDraftAtom } from "../state/studySession";
@@ -43,6 +49,7 @@ import { BalanceLimits, PartSize } from "../ui/PackagingControls";
 import { PartPosition } from "../ui/PartPosition";
 import { massLabel, PartsList } from "../ui/PartsList";
 import { Segmented } from "../ui/Segmented";
+import { RibSize } from "../ui/RibSize";
 import { SparSize } from "../ui/SparSize";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
@@ -95,6 +102,19 @@ const sparHalves = (wing: Surface, { outerMm, material }: Tube) => {
   }));
 };
 
+/** The ribs as they are drawn, estimates included. */
+function plates(draft: Draft, geometry: Geometry, parts: Part[]) {
+  const { wing, body, thickness } = geometry;
+  const reading = readRibs(draft);
+  if (reading.status !== "ok" || !wing || !thickness) return undefined;
+  const { ribs } = reading;
+  const places = ribPlaces(wing, body, parts, ribs);
+  return {
+    faces: ribFaces(wing, thickness, places, ribs),
+    material: ribs.material.id,
+  };
+}
+
 /** Where everything inside the aircraft goes, what it weighs and where it balances. */
 export function EquipmentStep() {
   const { study, starts, update } = useStudy();
@@ -124,6 +144,7 @@ export function EquipmentStep() {
   const exact = useMemo(() => geometryOf(draft), [draft]);
   const cruise = useCruiseLift(exact);
   const spar = readSpar(starts.preview);
+  const ribs = plates(starts.preview, geometry, parts);
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
   const pending = parts.filter((part) => part.provisional);
@@ -291,6 +312,7 @@ export function EquipmentStep() {
               </>
             ) : null}
             <SparSize geometry={exact} cruise={cruise} />
+            <RibSize geometry={exact} parts={parts} />
             <PanelSection title={selected.name}>
               <PartPosition part={selected} geometry={geometry} write={write} />
               <PartSize part={selected} write={write} />
@@ -398,6 +420,7 @@ export function EquipmentStep() {
                   ? sparHalves(geometry.wing, spar.tube)
                   : undefined
               }
+              ribs={ribs}
               material={draft.choices.material}
               selected={selected.id}
               tag={

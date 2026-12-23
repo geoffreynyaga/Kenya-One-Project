@@ -34,6 +34,7 @@ import {
 } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
 import { SIZING_FIELDS } from "./sizingFields";
+import { ribFields } from "./ribs";
 import { sparFields } from "./spar";
 import type { Draft } from "./study";
 import {
@@ -132,6 +133,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...designFields(draft),
   ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
   ...sparFields(draft),
+  ...ribFields(draft),
   ...powerFields(draft, SIZING_FIELDS),
   ...powerFields(draft, ENERGY_FIELDS),
   ...evidenceFields(draft),

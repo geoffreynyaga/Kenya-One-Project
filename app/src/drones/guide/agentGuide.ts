@@ -60,6 +60,12 @@ import {
   SPECIFIC_ENERGY,
 } from "../model/sizingFields";
 import {
+  RIB_GAP_BODY,
+  RIB_GAP_TIP,
+  RIB_MATERIAL,
+  RIB_THICKNESS,
+} from "../model/ribs";
+import {
   LOAD_FACTOR,
   SPAR_MATERIAL,
   SPAR_OUTER,
@@ -133,6 +139,10 @@ export const WHEN: Record<string, string> = {
   ...each(
     [SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(({ id }) => id),
     "sparMaterial is not none"
+  ),
+  ...each(
+    [RIB_GAP_BODY, RIB_GAP_TIP, RIB_THICKNESS].map(({ id }) => id),
+    "ribMaterial is not none"
   ),
 };
 
@@ -337,6 +347,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       ),
       ...BOOM_FIELDS.map(entryOf),
       ...[SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(entryOf),
+      ...[RIB_MATERIAL, RIB_GAP_BODY, RIB_GAP_TIP, RIB_THICKNESS].map(entryOf),
       other(
         "payloadShape",
         ["How the load is drawn: cargo or camera. Optional, taken as cargo."],

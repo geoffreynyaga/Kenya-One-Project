@@ -50,6 +50,7 @@ const DRAFTS = values(LAUNCH).flatMap((launch) =>
                 hardwareId: "x2820-920-11-3700",
                 lift: "separate",
                 sparMaterial: "none",
+                ribMaterial: "none",
               }),
             })
           )
