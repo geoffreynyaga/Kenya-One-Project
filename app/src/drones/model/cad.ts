@@ -5,9 +5,10 @@ import { selectedHardware } from "./hardware";
 import { pointMass } from "./packaging";
 import { powerConflict } from "./powerSystem";
 import { LAYOUT } from "./layoutFields";
-import { meshOf, type Face, type Point } from "./mesh";
+import type { Face, Point } from "./mesh";
 import { problemWith } from "./requirements";
 import { exportStudy } from "./revisions";
+import { partSkins, type Patch } from "./skins";
 import type { Draft, StudyRecord } from "./study";
 
 /** STEP child geometry is in local mm. Its origin is expressed in aircraft mm. */
@@ -15,6 +16,8 @@ export interface CadBody {
   name: string;
   origin: Point;
   faces: Face[];
+  /** Smooth surfaces in place of the faces, in mm. Open ends are flat. */
+  skin?: Patch[];
   /** A round tube in place of the faces, with its middle at the origin. */
   tube?: CadTube;
 }
@@ -54,52 +57,19 @@ function box([length, width, height]: Point): Face[] {
   return [top, ...sides, base.reverse()];
 }
 
-// The viewer leaves the bottom of the fin open inside the fuselage. Walk its
-// free edges in reverse order to close that one loop at the foot of the fin.
-function finBase(faces: Face[]): Face {
-  const foot = Math.min(...faces.flat().map((p) => p[2]));
-  const next = new Map<string, Point>();
-  for (const face of faces) {
-    face.forEach((p, i) => {
-      const q = face[(i + 1) % face.length];
-      if (p[2] === foot && q[2] === foot) next.set(q.join(), p);
-    });
-  }
-  const loop: Face = [];
-  let point = next.values().next().value;
-  while (point && loop.length < next.size) {
-    loop.push(point);
-    point = next.get(point.join());
-  }
-  if (!loop.length || point?.join() !== loop[0].join())
-    throw Error("Could not close the fin at the body.");
-  return loop;
-}
-
-function airframe(geometry: Geometry) {
-  const { wing, surfaces, body, thickness } = geometry;
+function airframe(geometry: Geometry): CadBody[] {
+  const { wing, thickness } = geometry;
   if (!wing || !thickness || geometry.wettedM2 === null)
     throw Error("Complete the airframe dimensions before exporting.");
-  const bodies: CadBody[] = [];
-  const add = (name: string, faces: Face[]) => {
-    bodies.push({
-      name,
-      origin: [0, 0, 0],
-      faces: faces.map((face) => face.map(mm)),
-    });
-  };
-  const empty = { ...geometry, wing: null, surfaces: [] };
-  const hull = body ? meshOf(empty, thickness) : [];
-  if (body) add("Fuselage", hull);
-  for (const surface of [wing, ...surfaces]) {
-    // Keep the body when calculating the fin's attachment height. meshOf
-    // appends the body last, so remove its faces before exporting this part.
-    const faces = meshOf({ ...empty, wing: surface }, thickness);
-    faces.length -= hull.length;
-    if (surface.vertical) faces.push(finBase(faces));
-    add(surface.label, faces);
-  }
-  return bodies;
+  return partSkins(geometry, thickness).map(({ name, patches }) => ({
+    name,
+    origin: [0, 0, 0],
+    faces: [],
+    skin: patches.map((patch) => ({
+      ...patch,
+      points: patch.points.map((row) => row.map(mm)),
+    })),
+  }));
 }
 
 export function cadOmission(draft: Draft, p: Part): string | null {
@@ -191,7 +161,7 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
     units: "mm",
     datum: "Wing root leading edge. X aft, Y right, Z up.",
     limitations:
-      "Faceted airframe and axis-aligned equipment boxes. Lift booms pass through the wing without a cut-out. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
+      "Smooth airframe surfaces with a symmetric wing section and axis-aligned equipment boxes. Lift booms pass through the wing without a cut-out. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
     solids: assembly.bodies.map((b) => b.name),
     hardware: selectedHardware(study.draft),
     components: assembly.components,

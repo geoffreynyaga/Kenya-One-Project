@@ -58,7 +58,7 @@ export function sectionDepth(fraction: number) {
 }
 
 /** A symmetric section, as x and z shares of the chord. */
-function sectionLoop(thickness: number, steps: number): [number, number][] {
+export function sectionLoop(thickness: number, steps: number): [number, number][] {
   const upper = profileOf(steps).map(([x, z]): [number, number] => [x, z * thickness]);
   const lower = upper.slice(1, -1).map(([x, z]) => [x, -z] as [number, number]);
   return [...upper, ...lower.reverse()];
