@@ -1,5 +1,5 @@
-import type { CadAssembly, CadBody, CadTube } from "./cad";
-import { normalOf, type Face, type Point } from "./mesh";
+import type { CadAssembly, CadBody, CadHole, CadTube } from "./cad";
+import { dot, normalOf, type Face, type Point } from "./mesh";
 import type { Patch } from "./skins";
 import { fitSpline } from "./spline";
 
@@ -159,9 +159,15 @@ function knotLists(knots: number[]) {
 
 /**
  * Smooth surfaces sewn along the edges they share. Edges left over lie in
- * planes across the open ends and are closed with flat faces.
+ * planes across the open ends and are closed with flat faces. When `hole` is
+ * present, cuts a cylindrical through-hole between the two flat end caps.
  */
-function skinSolid(add: Add, name: string, patches: Patch[]) {
+function skinSolid(
+  add: Add,
+  name: string,
+  patches: Patch[],
+  hole?: CadHole
+) {
   const spot = (p: Point) => p.map((n) => Math.round(n * 1e6)).join();
   const vertices = new Map<string, { vertex: string; position: string }>();
   const vertexAt = (p: Point) => {
@@ -214,10 +220,16 @@ function skinSolid(add: Add, name: string, patches: Patch[]) {
     edge.uses.push(forward);
     return add(`ORIENTED_EDGE('',*,*,${edge.id},.${forward ? "T" : "F"}.)`);
   };
-  const face = (uses: (string | null)[], surface: string) => {
+  const face = (
+    uses: (string | null)[],
+    surface: string,
+    innerBounds: string[] = []
+  ) => {
     const loop = add(`EDGE_LOOP('',(${uses.filter((use) => use !== null)}))`);
-    const bound = add(`FACE_OUTER_BOUND('',${loop},.T.)`);
-    return add(`ADVANCED_FACE('',(${bound}),${surface},.T.)`);
+    const outer = add(`FACE_OUTER_BOUND('',${loop},.T.)`);
+    return add(
+      `ADVANCED_FACE('',(${[outer, ...innerBounds]}),${surface},.T.)`
+    );
   };
   const sides = patches.map(({ points, rows, columns }) => {
     const [u, v] = [rows, columns].map(fitSpline);
@@ -248,7 +260,13 @@ function skinSolid(add: Add, name: string, patches: Patch[]) {
   const open = [...edges.values()]
     .filter(({ uses }) => uses.length === 1)
     .map(({ row, uses }) => (uses[0] ? [...row].reverse() : row));
-  const caps: string[] = [];
+  interface CapSpec {
+    origin: Point;
+    normal: Point;
+    plane: string;
+    uses: (string | null)[];
+  }
+  const capSpecs: CapSpec[] = [];
   while (open.length) {
     const loop = [open.pop()!];
     for (;;) {
@@ -260,27 +278,118 @@ function skinSolid(add: Add, name: string, patches: Patch[]) {
       loop.push(...open.splice(next, 1));
     }
     const outline = loop.flatMap((row) => row.slice(1));
-    const z = add(direction(normalOf(outline)));
+    const rawNormal = normalOf(outline);
+    const norm = Math.hypot(...rawNormal);
+    const normal = rawNormal.map((n) => n / norm) as Point;
+    const z = add(direction(normal));
     const across = loop[0][loop[0].length - 1].map((n, i) => n - loop[0][0][i]);
     const x = add(direction(across as Point));
     const at = vertexAt(loop[0][0]).position;
     const plane = add(
       `PLANE('',${add(`AXIS2_PLACEMENT_3D('',${at},${z},${x})`)})`
     );
-    caps.push(
-      face(
-        loop.map((row) => edgeAlong(row, [])),
-        plane
-      )
-    );
+    capSpecs.push({
+      origin: loop[0][0],
+      normal,
+      plane,
+      uses: loop.map((row) => edgeAlong(row, [])),
+    });
   }
-  const shell = add(`CLOSED_SHELL('',(${[...sides, ...caps]}))`);
+  const boreFaces: string[] = [];
+  const capInner = capSpecs.map((): string[] => []);
+  if (hole && capSpecs.length === 2) {
+    const entryIndex = dot(capSpecs[0].normal, hole.axis) < 0 ? 0 : 1;
+    const exitIndex = 1 - entryIndex;
+    const ordered = [capSpecs[entryIndex], capSpecs[exitIndex]];
+    const k = ordered[1].normal;
+    const cosTilt = dot(hole.axis, k);
+    if (cosTilt <= 1e-6) throw notClosed(name);
+    const proj = hole.axis.map((n, i) => n - cosTilt * k[i]) as Point;
+    const projLen = Math.hypot(...proj);
+    const isEllipse = projLen > 1e-9;
+    let u: Point;
+    if (isEllipse) {
+      u = proj.map((n) => n / projLen) as Point;
+    } else {
+      const ref: Point = Math.abs(k[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1];
+      const ortho = normalOf([[0, 0, 0], k, ref]);
+      const orthoLen = Math.hypot(...ortho);
+      u = ortho.map((n) => n / orthoLen) as Point;
+    }
+    const radius = hole.radiusMm;
+    const major = radius / cosTilt;
+    const kDir = add(direction(k));
+    const uDir = add(direction(u));
+    const axisDir = add(direction(hole.axis));
+    const edgeUse = (edge: string, forward: boolean) =>
+      add(`ORIENTED_EDGE('',*,*,${edge},.${forward ? "T" : "F"}.)`);
+    const centers: Point[] = [];
+    const seamPoints: Point[] = [];
+    const seamPositions: string[] = [];
+    const seamVertices: string[] = [];
+    const rims: string[] = [];
+    for (let end = 0; end < 2; end++) {
+      const cap = ordered[end];
+      const delta = cap.origin.map((n, i) => n - hole.point[i]) as Point;
+      const t = dot(delta, k) / cosTilt;
+      const center = hole.point.map((n, i) => n + t * hole.axis[i]) as Point;
+      const seam = center.map((n, i) => n + major * u[i]) as Point;
+      const seamPos = add(point(seam));
+      const seamVert = add(`VERTEX_POINT('',${seamPos})`);
+      const frame = add(
+        `AXIS2_PLACEMENT_3D('',${add(point(center))},${kDir},${uDir})`
+      );
+      const curve = isEllipse
+        ? add(`ELLIPSE('',${frame},${real(major)},${real(radius)})`)
+        : add(`CIRCLE('',${frame},${real(radius)})`);
+      const rim = add(`EDGE_CURVE('',${seamVert},${seamVert},${curve},.T.)`);
+      centers.push(center);
+      seamPoints.push(seam);
+      seamPositions.push(seamPos);
+      seamVertices.push(seamVert);
+      rims.push(rim);
+      const capIdx = end === 0 ? entryIndex : exitIndex;
+      const innerLoop = add(
+        `EDGE_LOOP('',(${edgeUse(rim, end === 0)}))`
+      );
+      capInner[capIdx].push(add(`FACE_BOUND('',${innerLoop},.T.)`));
+    }
+    const line = add(
+      `LINE('',${seamPositions[0]},${add(`VECTOR('',${axisDir},1.)`)})`
+    );
+    const joint = add(
+      `EDGE_CURVE('',${seamVertices[0]},${seamVertices[1]},${line},.T.)`
+    );
+    const radialRaw = seamPoints[0].map((n, i) => n - centers[0][i]) as Point;
+    const alongAxis = dot(radialRaw, hole.axis);
+    const radial = radialRaw.map(
+      (n, i) => n - alongAxis * hole.axis[i]
+    ) as Point;
+    const cylFrame = add(
+      `AXIS2_PLACEMENT_3D('',${add(point(centers[0]))},${axisDir},${add(direction(radial))})`
+    );
+    const cylSurf = add(`CYLINDRICAL_SURFACE('',${cylFrame},${real(radius)})`);
+    const wallLoop = add(
+      `EDGE_LOOP('',(${[
+        edgeUse(rims[0], false),
+        edgeUse(joint, true),
+        edgeUse(rims[1], true),
+        edgeUse(joint, false),
+      ]}))`
+    );
+    const wallBound = add(`FACE_OUTER_BOUND('',${wallLoop},.T.)`);
+    boreFaces.push(add(`ADVANCED_FACE('',(${wallBound}),${cylSurf},.F.)`));
+  }
+  const caps = capSpecs.map((cap, index) =>
+    face(cap.uses, cap.plane, capInner[index])
+  );
+  const shell = add(`CLOSED_SHELL('',(${[...sides, ...caps, ...boreFaces]}))`);
   return add(`MANIFOLD_SOLID_BREP(${label(name)},${shell})`);
 }
 
 function solidOf(add: Add, body: CadBody) {
   if (body.tube) return tubeSolid(add, body.name, body.tube);
-  if (body.skin) return skinSolid(add, body.name, body.skin);
+  if (body.skin) return skinSolid(add, body.name, body.skin, body.hole);
   return solid(add, body);
 }
 

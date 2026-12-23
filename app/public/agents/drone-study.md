@@ -316,6 +316,25 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: About 4 for a small drone, and 3.8 at most for manoeuvres under FAR 25.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 11.3.
         "loadFactor": "4",
+        // Rib material. Ribs are the flat plates across the wing that hold its shape and join the skin to the spar. A foam wing needs only a few, where it is joined or where a servo or hinge pulls on it.
+        //   birch: Birch plywood. 720 kg/m^3.
+        //   nylon: Printed nylon. 930 kg/m^3.
+        //   carbon: Woven carbon fibre. 1600 kg/m^3.
+        //   aluminium: Aluminium 6061-T6. 2713 kg/m^3.
+        //   none: No ribs. The wing is solid foam or a moulded shell that holds its own shape.
+        "ribMaterial": "birch",
+        // Rib gap at the body, mm (above 0). Needed when ribMaterial is not none. The widest gap allowed between ribs beside the body, where the wing bends and twists hardest. The gap grows evenly from here to the tip.
+        //   Usual: About half the mean chord for a built-up wing. A foam wing needs only four or five ribs in each half.
+        //   Source: Gudmundsson, General Aviation Aircraft Design, section 6.5, and Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 3.4.
+        "ribGapBody": "160",
+        // Rib gap at the tip, mm (above 0). Needed when ribMaterial is not none. The widest gap allowed between ribs at the wing tip, where the loads are small.
+        //   Usual: About one mean chord for a built-up wing. A foam wing needs only four or five ribs in each half.
+        //   Source: Gudmundsson, General Aviation Aircraft Design, section 6.5, and Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 3.4.
+        "ribGapTip": "320",
+        // Rib thickness, mm (above 0). Needed when ribMaterial is not none. Thickness of the plate each rib is cut or printed from.
+        //   Usual: 3 to 10 mm for laser-cut plywood and 1.5 to 8 mm for printed parts, on aircraft up to 30 kg.
+        //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
+        "ribThickness": "3",
         // How the load is drawn: cargo or camera. Optional, taken as cargo.
         // "payloadShape": "cargo | camera",
         // Companion computer. Optional.

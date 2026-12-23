@@ -8,8 +8,9 @@ import { LAYOUT } from "./layoutFields";
 import type { Face, Point } from "./mesh";
 import { problemWith } from "./requirements";
 import { exportStudy } from "./revisions";
-import { partSkins, type Patch } from "./skins";
-import { readSpar, sparLine } from "./spar";
+import { partSkins, wingSlice, type Patch } from "./skins";
+import { readRibs, ribHasSparHole, ribPlan, type Ribs } from "./ribs";
+import { readSpar, sparLine, sparPlaneAxes } from "./spar";
 import type { Draft, StudyRecord } from "./study";
 import type { Tube } from "./tube";
 
@@ -20,8 +21,19 @@ export interface CadBody {
   faces: Face[];
   /** Smooth surfaces in place of the faces, in mm. Open ends are flat. */
   skin?: Patch[];
+  /** A round through-hole cut between the two flat end caps of `skin`, in mm. */
+  hole?: CadHole;
   /** A round tube in place of the faces, with its middle at the origin. */
   tube?: CadTube;
+}
+
+export interface CadHole {
+  /** A point on the hole axis, in mm. */
+  point: Point;
+  /** Unit direction along the hole axis, from entry cap toward exit cap. */
+  axis: Point;
+  /** Hole radius, in mm. */
+  radiusMm: number;
 }
 
 export interface CadTube {
@@ -59,19 +71,24 @@ function box([length, width, height]: Point): Face[] {
   return [top, ...sides, base.reverse()];
 }
 
+const skinBody = (name: string, patches: Patch[], hole?: CadHole): CadBody => ({
+  name,
+  origin: [0, 0, 0],
+  faces: [],
+  skin: patches.map((patch) => ({
+    ...patch,
+    points: patch.points.map((row) => row.map(mm)),
+  })),
+  ...(hole ? { hole } : {}),
+});
+
 function airframe(geometry: Geometry): CadBody[] {
   const { wing, thickness } = geometry;
   if (!wing || !thickness || geometry.wettedM2 === null)
     throw Error("Complete the airframe dimensions before exporting.");
-  return partSkins(geometry, thickness).map(({ name, patches }) => ({
-    name,
-    origin: [0, 0, 0],
-    faces: [],
-    skin: patches.map((patch) => ({
-      ...patch,
-      points: patch.points.map((row) => row.map(mm)),
-    })),
-  }));
+  return partSkins(geometry, thickness).map(({ name, patches }) =>
+    skinBody(name, patches)
+  );
 }
 
 export function cadOmission(draft: Draft, p: Part): string | null {
@@ -132,6 +149,60 @@ const spars = (wing: Surface, { outerMm, wallMm }: Tube): CadBody[] => {
   });
 };
 
+/** Each rib as a slice of the wing, numbered from the body outwards. */
+function ribBodies(
+  { wing, body, thickness }: Geometry,
+  parts: Part[],
+  ribs: Ribs,
+  sparTube: Tube | null,
+  checks: string[]
+): CadBody[] {
+  const plan = ribPlan(wing!, body, parts, ribs);
+  if (plan.status !== "ok") {
+    checks.push(`Wing ribs omitted from CAD. ${plan.message}`);
+    return [];
+  }
+  const half = ribs.thicknessMm / 2000;
+  const plane = sparTube ? sparPlaneAxes(wing!) : null;
+  const sparOriginMm = sparTube ? mm(sparLine(wing!)[0]) : null;
+  let uncutRibs = false;
+  const bodies = ([-1, 1] as const).flatMap((side) =>
+    plan.places.map((y, i) => {
+      let hole: CadHole | undefined;
+      if (sparTube && plane && sparOriginMm) {
+        if (
+          ribHasSparHole(
+            wing!,
+            thickness!,
+            y,
+            ribs.thicknessMm,
+            sparTube.outerMm,
+            plane
+          )
+        ) {
+          hole = {
+            point: [sparOriginMm[0], side * sparOriginMm[1], sparOriginMm[2]],
+            axis: [plane.axis[0], side * plane.axis[1], plane.axis[2]],
+            radiusMm: sparTube.outerMm / 2,
+          };
+        } else {
+          uncutRibs = true;
+        }
+      }
+      return skinBody(
+        `Wing rib ${i + 1}, ${side < 0 ? "left" : "right"}`,
+        wingSlice(wing!, thickness!, [y - half, y + half], side),
+        hole
+      );
+    })
+  );
+  if (uncutRibs)
+    checks.push(
+      "Some wing ribs omit the spar cut-out because the spar is wider than the wing section."
+    );
+  return bodies;
+}
+
 export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
   const missing = cadMissing(draft);
   if (missing.length)
@@ -167,6 +238,21 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
   if (spar.status === "ok") bodies.push(...spars(geometry.wing!, spar.tube));
   else if (spar.status !== "none")
     checks.push("Wing spar omitted from CAD. Spar size not confirmed.");
+  const ribs = readRibs(draft);
+  if (ribs.status === "ok")
+    bodies.push(
+      ...ribBodies(
+        geometry,
+        parts,
+        ribs.ribs,
+        spar.status === "ok" ? spar.tube : null,
+        checks
+      )
+    );
+  else if (ribs.status === "invalid")
+    checks.push(`Wing ribs omitted from CAD. ${ribs.message}`);
+  else if (ribs.status !== "none")
+    checks.push("Wing ribs omitted from CAD. Rib entries not confirmed.");
   if (parts.some(({ kind }) => kind === "lift")) {
     const tubes = booms(draft, parts);
     if (typeof tubes === "string")
@@ -185,7 +271,7 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
     units: "mm",
     datum: "Wing root leading edge. X aft, Y right, Z up.",
     limitations:
-      "Smooth airframe surfaces with a symmetric wing section and axis-aligned equipment boxes. Spars and lift booms overlap the wing without a cut-out. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
+      "Smooth airframe surfaces with a symmetric wing section and axis-aligned equipment boxes. Wing ribs include cylindrical spar cut-outs where the spar fits inside the section; spars, ribs and lift booms still overlap the wing skin and lift booms do not cut the ribs or wing. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
     solids: assembly.bodies.map((b) => b.name),
     hardware: selectedHardware(study.draft),
     components: assembly.components,

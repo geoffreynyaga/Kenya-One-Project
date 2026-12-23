@@ -30,6 +30,18 @@ The project began as Kenya One in the Aerospace Department at the Technical Univ
 
 </details>
 
+## Drone equipment layouts
+
+In the Equipment view, choose **Clear** to see the wing ribs, spar and equipment through the aircraft skin.
+
+### Tail-sitter inspection drone
+
+![A two-metre flying wing with twin motors, a central battery and ribs along the swept wing](docs/images/tail-sitter-inspection.png)
+
+### VTOL survey drone
+
+![A survey drone with four lift motors on two booms and paired ribs where the booms meet the wing](docs/images/vtol-survey.png)
+
 ## Run Ostrich locally
 
 Install Bun and Node.js 24. From a terminal, run the following commands.
