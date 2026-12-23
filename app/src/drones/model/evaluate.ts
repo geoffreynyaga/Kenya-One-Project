@@ -422,7 +422,7 @@ export function checkAssembly(
       finding: hits.length ? "not-met" : "not-checked",
       detail: hits.length
         ? hits.map((h) => h.message).join(" ")
-        : "Checks cover confirmed boxes, outer wing and body envelopes and projected propeller spacing. Skin thickness, spars, wiring and mounts need review.",
+        : "Checks cover confirmed boxes, outer wing and body envelopes, projected propeller spacing and propellers against the airframe. Skin thickness, spars, wiring and mounts need review.",
     });
     const limits = cgLimits(draft);
     const x = [
