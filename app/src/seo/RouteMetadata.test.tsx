@@ -95,7 +95,7 @@ describe("RouteMetadata", () => {
       document.head
         .querySelector('link[rel="canonical"]')
         ?.getAttribute("href")
-    ).toBe("https://ostrich-design.netlify.app/drones");
+    ).toBe("https://ostrich.geoffreynyaga.com/drones");
 
     await user.click(screen.getByRole("link", { name: "Missing" }));
 
