@@ -289,6 +289,17 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Motor, propeller and controller of the four lift rotors, from the table under Lift motors.
         //   Needed when lift is separate. Its voltage has to match the battery.
         "liftSystemId": "mn5008-340-18-6s",
+        // Boom material. Needed when lift is separate. What the two tubes that carry the lift motors are made of. It sets their stiffness, strength and mass.
+        //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
+        //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
+        "boomMaterial": "carbon",
+        // Boom outside diameter, mm (above 0). Needed when lift is separate. Each tube runs from the front lift motor to the rear one on its side. A wider tube bends far less for the same mass.
+        //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1.
+        "boomOuter": "25",
+        // Boom wall thickness, mm (above 0). Needed when lift is separate. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
+        //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
+        //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
+        "boomWall": "1.4",
         // How the load is drawn: cargo or camera. Optional, taken as cargo.
         // "payloadShape": "cargo | camera",
         // Companion computer. Optional.

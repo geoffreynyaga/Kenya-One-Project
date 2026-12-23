@@ -9,6 +9,7 @@ import {
   LAUNCH_ELEVATION,
 } from "../model/altitudeFields";
 import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
+import { BOOM_FIELDS } from "../model/boom";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import {
   BODY,
@@ -118,6 +119,10 @@ export const WHEN: Record<string, string> = {
   ...each(ids(FOREPLANE), "layout is canard"),
   ...each([PROPULSION_SHARE.id, SPECIFIC_ENERGY.id, PACK_POWER.id], NO_KIT),
   [LAUNCH_SPEED.id]: "launch is not vtol",
+  ...each(
+    BOOM_FIELDS.map(({ id }) => id),
+    "lift is separate"
+  ),
 };
 
 const OPTIONAL = new Set([
@@ -319,6 +324,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         ],
         "id"
       ),
+      ...BOOM_FIELDS.map(entryOf),
       other(
         "payloadShape",
         ["How the load is drawn: cargo or camera. Optional, taken as cargo."],

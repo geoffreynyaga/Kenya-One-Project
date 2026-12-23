@@ -1,4 +1,6 @@
 import { z } from "zod";
+
+import { readBoom } from "./boom";
 import type { Geometry } from "./designFields";
 import type { Evaluation } from "./evaluate";
 import { readText, toText } from "./fields";
@@ -71,6 +73,8 @@ export interface Part {
   estimate?: SizeEstimate | null;
   propDiameterMm: number | null;
   propPitchMm?: number | null;
+  /** Outside diameter of the tube below a lift motor. */
+  boomMm?: number;
   provisional: boolean;
   invalid: boolean;
 }
@@ -107,8 +111,6 @@ export function overlaps(a: Part, b: Part) {
   );
 }
 
-/** Tube under each pair of lift rotors. For drawing only. */
-export const BOOM_MM = 25;
 /** Space from a lift rotor tip to the wing, as a share of its radius. */
 const ROTOR_GAP = 0.1;
 
@@ -190,6 +192,8 @@ export function equipment(
   const budgets = new Map(result?.items.map((item) => [item.label, item.kg]));
   const payload = landing ? plan.landingKg : plan.phases[0]?.massKg;
   if (result && payload != null) budgets.set("Payload", payload);
+  const boom = readBoom(preview);
+  const boomMm = boom.status === "ok" ? boom.tube.outerMm : undefined;
   const estimate = (
     kind: Kind,
     group: string,
@@ -252,6 +256,7 @@ export function equipment(
           ),
       propDiameterMm: drive?.propDiameterMm ?? null,
       propPitchMm: drive?.propPitchMm ?? null,
+      ...(kind === "lift" && { boomMm }),
       provisional,
       invalid,
     });
@@ -354,7 +359,7 @@ export function equipment(
         [
           ahead ? Math.min(...edges) - reach : Math.max(...edges) + reach,
           side * out,
-          wingAt(out, 0)[2] + (BOOM_MM + liftShown.sizeMm[2]) / 2000,
+          wingAt(out, 0)[2] + ((boomMm ?? 0) + liftShown.sizeMm[2]) / 2000,
         ],
         1 / LIFT_ROTORS
       );

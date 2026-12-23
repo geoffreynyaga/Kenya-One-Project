@@ -13,6 +13,7 @@ import {
   LAUNCH_ELEVATION,
 } from "./altitudeFields";
 import { BODY_SECTIONS } from "./bodySections";
+import { BOOM_MATERIAL, BOOM_OUTER, BOOM_WALL } from "./boom";
 import {
   asksOutline,
   BODY,
@@ -60,6 +61,7 @@ import {
   startingTaper,
 } from "./referenceAirframes";
 import { LAYOUT } from "./layoutFields";
+import { hasLiftRotors } from "./liftSystem";
 import { SPAN_LIMIT } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
 import {
@@ -288,6 +290,12 @@ function startFlight(fill: Filler) {
     600,
     `Middle of 200 to 1900 for lithium-polymer, ${GUNDLACH} Table 8.2`
   );
+  if (hasLiftRotors(fill.draft)) {
+    const tube = `Tail booms of a 15 kg aircraft, ${KEANE} Table 15.1`;
+    fill.choose(BOOM_MATERIAL, "carbon", tube);
+    fill.put(BOOM_OUTER, 22, tube);
+    fill.put(BOOM_WALL, 1.4, tube);
+  }
   SIZING_FIELDS.forEach((field) => {
     if (field.start !== undefined)
       fill.put(field, Number(field.start), field.cite ?? "");
