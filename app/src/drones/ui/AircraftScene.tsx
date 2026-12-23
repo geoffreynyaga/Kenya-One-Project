@@ -17,11 +17,12 @@ import {
 import { BOOM_MM, drawnSize, type Part } from "../model/equipment";
 import { toText } from "../model/fields";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
+import { BLADES_NAME, BLUR_NAME, wash, WASH_RADII } from "./sceneRotor";
 import {
   createFloor,
   glassSkin,
-  patternMetres,
   smoothNormals,
+  patternMetres,
   solidSkin,
   studioLight,
 } from "./sceneStudio";
@@ -42,6 +43,8 @@ type Props = {
   /** What the airframe is made of, as named in the study. */
   material?: string;
   skin: Skin;
+  /** Lift rotors turning, with the air they push down. */
+  hover?: boolean;
   lift?: LiftCurve[];
   /** Points named on the drawing. */
   marks?: { at: Point; text: string }[];
@@ -192,6 +195,11 @@ const FIELD_OF_VIEW = 30;
 /** So narrow that elevations are parallel to within 0.2%, as on a drawing. */
 const FLAT_VIEW = 0.2;
 const TURN_MS = 700;
+/** Slowed so that the eye can follow the blades. */
+const TURNS_PER_SECOND = 1.6;
+/** Rotors on one diagonal turn the other way from those on the other. */
+const TURN_SIGN = [1, -1, -1, 1];
+
 const fieldOf = (view: SceneView) =>
   view === "3D" || view === "Detail" ? FIELD_OF_VIEW : FLAT_VIEW;
 /** Half the height in view at one metre. */
@@ -268,9 +276,10 @@ function createScene(host: HTMLDivElement, props: Props) {
   const shell = new T.Group(),
     gear = new T.Group(),
     booms = new T.Group(),
+    washes = new T.Group(),
     curves = new T.Group(),
     ruler = new T.Group();
-  scene.add(floor, shell, gear, booms, curves, ruler);
+  scene.add(floor, shell, gear, booms, washes, curves, ruler);
   const halo = new T.Box3Helper(new T.Box3(), 0x14171a);
   const cg = cgMarker();
   scene.add(halo, cg);
@@ -421,17 +430,49 @@ function createScene(host: HTMLDivElement, props: Props) {
     );
   }
   let frame = 0;
+  let last = 0;
+  let angle = 0;
   let motion: { from: Pose; to: Pose; start: number } | null = null;
+  const spinning = (kind: Part["kind"]) =>
+    Boolean(current.propellers && current.hover) && kind === "lift";
+  function turnBlades() {
+    let lifts = 0;
+    for (const part of current.parts) {
+      const order = part.kind === "lift" ? lifts++ : 0;
+      const turning = gear
+        .getObjectByName(part.id)
+        ?.getObjectByName(BLADES_NAME);
+      if (!turning) continue;
+      const on = spinning(part.kind);
+      const sign = TURN_SIGN[order % TURN_SIGN.length];
+      turning.scale.z = sign;
+      turning.getObjectByName(BLUR_NAME)!.visible = on;
+      // Stopped lift blades lie along the boom, where they drag the least.
+      const rest = part.kind === "lift" ? Math.PI / 2 : 0;
+      turning.rotation.x = on ? sign * angle + order * 0.6 : rest;
+    }
+    washes.children.forEach((column) => {
+      ((column as T.Mesh).material as T.ShaderMaterial).uniforms.time.value =
+        angle / 5;
+    });
+  }
   function tick(now: number) {
     frame = 0;
+    const step = Math.min(50, now - last) / 1000;
+    last = now;
     if (motion) {
       const share = Math.min(1, (now - motion.start) / TURN_MS);
       const eased = 1 - (1 - share) ** 3;
       stand(between(motion.from, motion.to, eased));
       if (share === 1) motion = null;
     } else controls.update();
+    const turning = !calm && current.parts.some(({ kind }) => spinning(kind));
+    if (turning) {
+      angle += step * TURNS_PER_SECOND * 2 * Math.PI;
+      turnBlades();
+    }
     render();
-    if (motion) draw();
+    if (turning || motion) draw();
   }
   function draw() {
     if (frame) return;
@@ -523,6 +564,12 @@ function createScene(host: HTMLDivElement, props: Props) {
     } else {
       corners.push(...outline);
       corners.push(...measures.flatMap(({ from, to }) => [from, to]));
+      if (current.hover)
+        for (const { position } of washes.children)
+          corners.push(
+            position,
+            position.clone().setZ(Math.max(ground, position.z - span * 0.3))
+          );
     }
     const { clientWidth: width, clientHeight: height } = host;
     const { left, right, top, bottom } = roomAround(width);
@@ -734,6 +781,20 @@ function createScene(host: HTMLDivElement, props: Props) {
         shell.add(ghost);
       }
   }
+  /** The moving air under each lift rotor. */
+  function layWashes() {
+    dispose(washes);
+    if (!current.hover || !current.propellers) return;
+    for (const part of current.parts) {
+      const diameter = part.propDiameterMm ?? part.estimate?.propDiameterMm;
+      if (part.kind !== "lift" || !diameter) continue;
+      const column = wash(diameter / 2000);
+      column.position
+        .set(...part.point)
+        .setZ(part.point[2] + (drawnSize(part)?.[2] ?? 0) / 2000);
+      washes.add(column);
+    }
+  }
   /** Lift as a sheet standing on each surface. */
   function layCurves() {
     dispose(curves);
@@ -790,7 +851,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       );
     }
   }
-  /** Clear of the lowest blade. */
+  /** Clear of the lowest blade, and well below an aircraft in the air. */
   function layGround() {
     const lowest = Math.min(
       bounds.min.z,
@@ -800,7 +861,14 @@ function createScene(host: HTMLDivElement, props: Props) {
           : bounds.min.z
       )
     );
-    ground = lowest - span * 0.02;
+    const radii = current.parts.map(({ kind, propDiameterMm }) =>
+      kind === "lift" ? (propDiameterMm ?? 0) / 2000 : 0
+    );
+    ground =
+      lowest -
+      (current.hover
+        ? Math.max(span * 0.02, ...radii.map((radius) => WASH_RADII * radius))
+        : span * 0.02);
     placeFloor(focus, ground, span);
     sun.position
       .copy(focus)
@@ -814,7 +882,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     eye.updateProjectionMatrix();
   }
   function update(next: Props, initial = false) {
-    const aimed = current.view !== next.view;
+    const aimed = current.view !== next.view || current.hover !== next.hover;
     if (
       initial ||
       current.geometry !== next.geometry ||
@@ -862,8 +930,10 @@ function createScene(host: HTMLDivElement, props: Props) {
         halo.box.setFromObject(asset.children[0]).expandByScalar(unit * 0.12);
     }
     layBooms();
+    layWashes();
     layCurves();
     layGround();
+    turnBlades();
     halo.visible = !!next.selected;
     cg.visible = !!next.cg;
     if (next.cg) {
