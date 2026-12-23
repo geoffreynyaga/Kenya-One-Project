@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://ostrich-design.netlify.app/sitemap.xml
+Sitemap: https://ostrich.geoffreynyaga.com/sitemap.xml

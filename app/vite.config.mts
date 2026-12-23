@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
-const DEFAULT_SITE_URL = "https://ostrich-design.netlify.app";
+const DEFAULT_SITE_URL = "https://ostrich.geoffreynyaga.com";
 const STATIC_SEO_FILES = ["robots.txt", "sitemap.xml", "llms.txt"];
 
 function normalizeSiteUrl(raw?: string): string {

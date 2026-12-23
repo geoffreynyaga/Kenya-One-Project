@@ -1,4 +1,4 @@
-export const DEFAULT_SITE_URL = "https://ostrich-design.netlify.app";
+export const DEFAULT_SITE_URL = "https://ostrich.geoffreynyaga.com";
 
 /**
  * Normalize a configured deployment origin (for example from VITE_SITE_URL)
