@@ -48,7 +48,7 @@ type Props = {
   hover?: boolean;
   lift?: LiftCurve[];
   /** Round tubes inside the airframe, from end to end in metres. */
-  tubes?: { from: Point; to: Point; outerMm: number }[];
+  tubes?: { from: Point; to: Point; outerMm: number; material: string }[];
   /** Points named on the drawing. */
   marks?: { at: Point; text: string }[];
   /** Drawn behind as a dashed outline at the same scale. */
@@ -645,31 +645,39 @@ function createScene(host: HTMLDivElement, props: Props) {
   /** The booms under the lift motors, and any tubes inside the airframe. */
   function layTubes() {
     dispose(tubes);
-    for (const { from, to, outerMm } of current.tubes ?? [])
-      layTube(new T.Vector3(...from), new T.Vector3(...to), outerMm);
+    for (const { from, to, outerMm, material } of current.tubes ?? [])
+      layTube(new T.Vector3(...from), new T.Vector3(...to), outerMm, material);
     for (const pair of boomPairs(current.parts)) {
-      const { boomMm } = pair[0];
+      const { boomMm, boomMaterial } = pair[0];
       if (!boomMm) continue;
       const [from, to] = pair.map((part) => {
         const drop = ((drawnSize(part)?.[2] ?? 0) + boomMm) / 2000;
         const at = gear.getObjectByName(part.id)!.position.clone();
         return at.setZ(at.z - drop);
       });
-      layTube(from, to, boomMm);
+      layTube(from, to, boomMm, boomMaterial);
     }
   }
-  function layTube(from: T.Vector3, to: T.Vector3, outerMm: number) {
+  function layTube(
+    from: T.Vector3,
+    to: T.Vector3,
+    outerMm: number,
+    material?: string
+  ) {
     const along = to.clone().sub(from);
     const radius = outerMm / 2000;
-    const tube = new T.Mesh(
-      new T.CylinderGeometry(radius, radius, along.length(), 20),
-      new T.MeshPhysicalMaterial({
-        color: 0x2b3035,
-        roughness: 0.5,
-        clearcoat: 0.8,
-        clearcoatRoughness: 0.15,
-      })
-    );
+    const surface = new T.CylinderGeometry(radius, radius, along.length(), 20);
+    const repeat = patternMetres(material);
+    const cloth = surface.getAttribute("uv");
+    // Whole repeats around the tube, so that the pattern meets itself.
+    const around = Math.max(1, Math.round((2 * Math.PI * radius) / repeat));
+    for (let i = 0; i < cloth.count; i++)
+      cloth.setXY(
+        i,
+        cloth.getX(i) * around,
+        (cloth.getY(i) * along.length()) / repeat
+      );
+    const tube = new T.Mesh(surface, solidSkin(material));
     tube.castShadow = true;
     tube.receiveShadow = true;
     tube.position.copy(from).addScaledVector(along, 0.5);
@@ -694,11 +702,13 @@ function createScene(host: HTMLDivElement, props: Props) {
     for (let i = 0; i < at.count; i += 3) {
       const upright =
         id === "fin" || Math.abs(normal.getY(i)) > Math.abs(normal.getZ(i));
-      for (let k = i; k < i + 3; k++)
-        cloth.push(
-          at.getX(k) / repeat,
-          (upright ? at.getZ(k) : at.getY(k)) / repeat
-        );
+      for (let k = i; k < i + 3; k++) {
+        const across = upright ? at.getZ(k) : at.getY(k);
+        // Grain runs along the body, and along the span of everything else.
+        const [u, v] =
+          id === "body" ? [at.getX(k), across] : [across, at.getX(k)];
+        cloth.push(u / repeat, v / repeat);
+      }
     }
     surface.setAttribute("uv", new T.Float32BufferAttribute(cloth, 2));
     return surface;

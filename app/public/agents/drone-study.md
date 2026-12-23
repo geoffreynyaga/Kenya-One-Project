@@ -110,7 +110,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Use the id of a design listed under Existing designs, or mission to size from the mission alone.
         "referenceAirframe": "decode1",
         // What the airframe is made of, in a few words. Optional. It changes no result.
-        //   Such as carbon fibre, fibreglass, composite, Kevlar, EPO foam or EPP foam.
+        //   Such as carbon fibre, fibreglass, Kevlar, composite, EPO foam, EPP foam, balsa and plywood, aluminium. It sets how the aircraft looks in 3D.
         //   To allow for a lighter or heavier airframe, change structureShare.
         "material": "carbon fibre",
 

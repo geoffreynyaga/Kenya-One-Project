@@ -18,6 +18,7 @@ import {
 } from "../ui/DesignViews";
 import { FigureNote } from "../ui/DragPart";
 import { FieldGroups } from "../ui/FieldGroups";
+import { MaterialPicker } from "../ui/MaterialPicker";
 import { ReferencePicker } from "../ui/ReferencePicker";
 import { ResizeWing } from "../ui/ResizeWing";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
@@ -95,6 +96,7 @@ export function DesignStep() {
       rail={
         <>
           <ReferencePicker />
+          <MaterialPicker />
           {drawable ? (
             <ResizeWing onResize={() => setView({ name: view.name })} />
           ) : null}

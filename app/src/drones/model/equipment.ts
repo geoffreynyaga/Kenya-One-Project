@@ -76,6 +76,8 @@ export interface Part {
   propPitchMm?: number | null;
   /** Outside diameter of the tube below a lift motor. */
   boomMm?: number;
+  /** The material of that tube. */
+  boomMaterial?: string;
   provisional: boolean;
   invalid: boolean;
 }
@@ -206,6 +208,8 @@ export function equipment(
   if (result && payload != null) budgets.set("Payload", payload);
   const boom = readBoom(preview);
   const boomMm = boom.status === "ok" ? boom.tube.outerMm : undefined;
+  const boomMaterial =
+    boom.status === "ok" ? boom.tube.material.id : undefined;
   const estimate = (
     kind: Kind,
     group: string,
@@ -268,7 +272,7 @@ export function equipment(
           ),
       propDiameterMm: drive?.propDiameterMm ?? null,
       propPitchMm: drive?.propPitchMm ?? null,
-      ...(kind === "lift" && { boomMm }),
+      ...(kind === "lift" && { boomMm, boomMaterial }),
       provisional,
       invalid,
     });

@@ -1,14 +1,6 @@
 import * as T from "three";
 
-/** Which covering the airframe is drawn with. */
-type Finish = "carbon" | "aramid" | "foam" | "paint";
-
-/** The covering that a material named in the study would show. */
-function finishOf(material?: string): Finish {
-  if (/foam|EPO|EPP/i.test(material ?? "")) return "foam";
-  if (/kevlar|aramid/i.test(material ?? "")) return "aramid";
-  return /carbon/i.test(material ?? "") ? "carbon" : "paint";
-}
+import { coveringOf, type Covering } from "../model/materials";
 
 /** A room with a pale floor and three soft lamps, for reflections. */
 export function studioLight(renderer: T.WebGLRenderer) {
@@ -64,6 +56,7 @@ const TOWS = 4;
 /** Two millimetre tows, the usual 3K cloth. */
 const CLOTH_METRES = 0.002 * TOWS;
 const FOAM_METRES = 0.05;
+const WOOD_METRES = 0.15;
 
 function texture(
   size: number,
@@ -88,21 +81,27 @@ function texture(
   return map;
 }
 
-/** A 2×2 twill, where each tow passes over two and under two. */
-function twill() {
+/**
+ * Woven cloth. In a 2×2 twill each tow passes over two and under two. In a
+ * plain weave it passes over one and under one.
+ */
+function weave(plain: boolean) {
   const size = TOW_PIXELS * TOWS;
   const cell = (x: number, y: number) => {
     const [i, j] = [x, y].map((n) => Math.floor(n / TOW_PIXELS));
     const [u, v] = [x, y].map(
       (n) => ((n % TOW_PIXELS) + 0.5) / TOW_PIXELS - 0.5
     );
-    return { lengthwise: (i + j) % TOWS < 2, u, v };
+    const lengthwise = plain ? (i + j) % 2 === 0 : (i + j) % TOWS < 2;
+    return { lengthwise, u, v };
   };
+  // Glass tows are clear enough that the two directions look nearly alike.
+  const [crosswise, gap] = plain ? [0.8, 0.45] : [0.72, 0.55];
   return {
     map: texture(size, true, (x, y) => {
       const { lengthwise, u, v } = cell(x, y);
-      const edge = 1 - 0.55 * (2 * Math.abs(lengthwise ? v : u)) ** 4;
-      return Array(3).fill((lengthwise ? 0.98 : 0.72) * edge);
+      const edge = 1 - gap * (2 * Math.abs(lengthwise ? v : u)) ** 4;
+      return Array(3).fill((lengthwise ? 0.98 : crosswise) * edge);
     }),
     normalMap: texture(size, false, (x, y) => {
       const { lengthwise, u, v } = cell(x, y);
@@ -111,6 +110,22 @@ function twill() {
       return [lengthwise ? 0 : lean, lengthwise ? lean : 0, up].map(
         (n) => (n + 1) / 2
       );
+    }),
+  };
+}
+
+/** Wood sheet, as wavy lines of grain along the first direction. */
+function grain() {
+  const size = 256;
+  const turn = (2 * Math.PI) / size;
+  return {
+    map: texture(size, true, (x, y) => {
+      const wave = 2 * Math.sin(x * turn) + Math.sin(2 * x * turn + 1);
+      const at = (y + wave) * turn;
+      const line =
+        Math.sin(9 * at) + Math.sin(23 * at + 2) + Math.sin(47 * at + 4);
+      const shade = 0.9 + 0.033 * line;
+      return [shade, shade * 0.985, shade * 0.95];
     }),
   };
 }
@@ -146,43 +161,47 @@ function beads() {
 }
 
 /** Metres of surface covered by one repeat of the covering's pattern. */
-export const patternMetres = (material?: string) =>
-  finishOf(material) === "foam" ? FOAM_METRES : CLOTH_METRES;
+export function patternMetres(material?: string) {
+  const covering = coveringOf(material);
+  if (covering === "foam") return FOAM_METRES;
+  return covering === "wood" ? WOOD_METRES : CLOTH_METRES;
+}
 
-/** The covering of a solid airframe. */
+/** The covering of a solid airframe, or of a tube. */
 export function solidSkin(material?: string) {
-  const finish = finishOf(material);
+  const covering = coveringOf(material);
   const common = {
     side: T.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
   };
-  if (finish === "foam")
-    return new T.MeshPhysicalMaterial({
-      ...common,
-      ...beads(),
-      color: 0xeeece6,
-      roughness: 0.92,
-      normalScale: new T.Vector2(0.5, 0.5),
-    });
-  if (finish === "paint")
-    return new T.MeshPhysicalMaterial({
-      ...common,
-      color: 0xd9dbd9,
-      roughness: 0.42,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.2,
-    });
-  return new T.MeshPhysicalMaterial({
-    ...common,
-    ...twill(),
-    color: finish === "aramid" ? 0xc79a3c : 0x5a5f66,
+  const cloth = {
     roughness: 0.46,
     normalScale: new T.Vector2(0.7, 0.7),
     clearcoat: 1,
     clearcoatRoughness: 0.07,
-  });
+  };
+  const looks: Record<Covering, () => T.MeshPhysicalMaterialParameters> = {
+    carbon: () => ({ ...cloth, ...weave(false), color: 0x5a5f66 }),
+    aramid: () => ({ ...cloth, ...weave(false), color: 0xc79a3c }),
+    glass: () => ({ ...cloth, ...weave(true), color: 0xc8cfba }),
+    foam: () => ({
+      ...beads(),
+      color: 0xeeece6,
+      roughness: 0.92,
+      normalScale: new T.Vector2(0.5, 0.5),
+    }),
+    wood: () => ({ ...grain(), color: 0xdac8a8, roughness: 0.78 }),
+    metal: () => ({ color: 0xc3c8cc, metalness: 0.9, roughness: 0.34 }),
+    paint: () => ({
+      color: 0xd9dbd9,
+      roughness: 0.42,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.2,
+    }),
+  };
+  return new T.MeshPhysicalMaterial({ ...common, ...looks[covering]() });
 }
 
 /** Clear where the surface faces the viewer and denser where it turns away. */
