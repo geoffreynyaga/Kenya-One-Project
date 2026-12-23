@@ -3,12 +3,54 @@
   <head>
     <meta charset="utf-8" />
     <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/logo192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#16265e" />
-    <!--
-      manifest.json provides metadata used when your web app is installed on a
-      user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
-    -->
+    <title>Ostrich — Conceptual Aircraft &amp; Drone Design</title>
+    <meta
+      name="description"
+      content="Open-source conceptual aircraft and drone design software in the browser. Size takeoff weight (MTOW), wing loading and power constraints, airfoils, drag, V-n envelopes, flight performance, and fixed-wing or VTOL UAV missions."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://ostrich.geoffreynyaga.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Ostrich" />
+    <meta
+      property="og:title"
+      content="Ostrich — Conceptual Aircraft &amp; Drone Design"
+    />
+    <meta
+      property="og:description"
+      content="Open-source browser application for conceptual aircraft design and fixed-wing or VTOL drone sizing: MTOW, wing and power constraints, drag, V-n diagrams, performance, and control surfaces."
+    />
+    <meta property="og:url" content="https://ostrich.geoffreynyaga.com/" />
+    <meta
+      property="og:image"
+      content="https://ostrich.geoffreynyaga.com/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Ostrich — Conceptual Aircraft and Drone Design"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Ostrich — Conceptual Aircraft &amp; Drone Design"
+    />
+    <meta
+      name="twitter:description"
+      content="Open-source conceptual aircraft design and fixed-wing or VTOL drone sizing in the browser."
+    />
+    <meta
+      name="twitter:image"
+      content="https://ostrich.geoffreynyaga.com/og-image.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Ostrich — Conceptual Aircraft and Drone Design"
+    />
     <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,7 +64,30 @@
       title="Guide for agents: drone study files"
       href="/agents/drone-study.md"
     />
-    <title>Ostrich — Aircraft Design</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Ostrich",
+        "url": "https://ostrich.geoffreynyaga.com/",
+        "description": "Open-source conceptual aircraft and drone design software for takeoff weight estimation, wing and power constraint sizing, airfoil and drag analysis, flight performance, control surface sizing, and fixed-wing or VTOL UAV studies.",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Web, macOS, Windows, Linux",
+        "isAccessibleForFree": true,
+        "license": "https://opensource.org/licenses/MIT",
+        "image": "https://ostrich.geoffreynyaga.com/og-image.png",
+        "sameAs": "https://github.com/geoffreynyaga/ostrich",
+        "featureList": [
+          "Maximum takeoff weight (MTOW) sizing",
+          "Wing area and powerplant constraint diagrams",
+          "Stall limits, V-n flight envelope, and detailed component weights",
+          "NACA airfoil geometry, parasite drag buildup, and wing structure",
+          "Takeoff, climb, cruise, range, endurance, and landing performance",
+          "Tail arm, aileron, elevator, and rudder control surface sizing",
+          "Fixed-wing and VTOL drone mission, mass, and energy sizing"
+        ]
+      }
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app. Agents can read

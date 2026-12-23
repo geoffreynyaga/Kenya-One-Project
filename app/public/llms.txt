@@ -1,5 +1,12 @@
 # Ostrich
 
-> Browser app for the early design of aircraft and drones. It has no API. An agent helps by writing a drone study as a JSON file, which a person drops on /drones.
+> Open-source browser and desktop app for conceptual aircraft design and fixed-wing or VTOL drone sizing. Calculations run locally in the browser with no backend API required.
 
-- [How to write a drone study file](/agents/drone-study.md): every entry, what it is for, an annotated sample, and example files for existing aircraft
+## Workspaces
+
+- [General aviation & aircraft design projects](https://ostrich.geoffreynyaga.com/): MTOW sizing, wing area and powerplant constraint diagrams, stall limits, detailed component weights, V-n diagrams, NACA airfoils, drag buildup, wing structure, cost analysis, takeoff/climb/cruise/range/landing performance, and control surface sizing.
+- [Drone design studies](https://ostrich.geoffreynyaga.com/drones): Mission-driven sizing for hand-launched, catapult, runway, and VTOL fixed-wing drones, including equipment selection, energy balance, reference airframes, and revisions.
+
+## Agent guide
+
+- [How to write a drone study file](https://ostrich.geoffreynyaga.com/agents/drone-study.md): every entry, what it is for, an annotated sample, and example files for existing aircraft that a person can drop onto `/drones`.

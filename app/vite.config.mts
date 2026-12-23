@@ -1,11 +1,59 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+
+const DEFAULT_SITE_URL = "https://ostrich.geoffreynyaga.com";
+const STATIC_SEO_FILES = ["robots.txt", "sitemap.xml", "llms.txt"];
+
+function normalizeSiteUrl(raw?: string): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) return DEFAULT_SITE_URL;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return DEFAULT_SITE_URL;
+    }
+    const basePath = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.origin}${basePath}`;
+  } catch {
+    return DEFAULT_SITE_URL;
+  }
+}
+
+function rewriteSiteOrigin(content: string, siteUrl: string): string {
+  if (siteUrl === DEFAULT_SITE_URL) return content;
+  return content.split(DEFAULT_SITE_URL).join(siteUrl);
+}
+
+function seoSiteUrlPlugin(siteUrl: string): Plugin {
+  const normalized = normalizeSiteUrl(siteUrl);
+  return {
+    name: "ostrich-seo-site-url",
+    transformIndexHtml(html) {
+      return rewriteSiteOrigin(html, normalized);
+    },
+    writeBundle(options) {
+      if (normalized === DEFAULT_SITE_URL) return;
+      const outDir = options.dir ?? resolve(process.cwd(), "build");
+      for (const file of STATIC_SEO_FILES) {
+        const target = resolve(outDir, file);
+        if (!existsSync(target)) continue;
+        const current = readFileSync(target, "utf8");
+        writeFileSync(target, rewriteSiteOrigin(current, normalized), "utf8");
+      }
+    },
+  };
+}
+
+const siteUrl = normalizeSiteUrl(process.env.VITE_SITE_URL);
 
 export default defineConfig({
   // Relative asset paths, so the bundle also resolves when it is not served
   // from a domain root.
   base: "./",
-  plugins: [react()],
+  plugins: [react(), seoSiteUrlPlugin(siteUrl)],
   server: {
     // tauri.conf.json names this port as devUrl.
     port: 3000,
