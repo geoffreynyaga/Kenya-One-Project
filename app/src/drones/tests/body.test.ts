@@ -2,7 +2,7 @@ import { cadAssembly } from "../model/cad";
 import { cadStep } from "../model/cadStep";
 import { formatSections, parseSections } from "../model/bodySections";
 import { geometryOf, type Body } from "../model/designFields";
-import type { Part } from "../model/equipment";
+import { setupId, type Part } from "../model/equipment";
 import {
   bodyCutAt,
   bodyTopAt,
@@ -11,7 +11,12 @@ import {
   type BodySection,
 } from "../model/geometry";
 import { normalOf, partFaces, SMOOTH, type Face } from "../model/mesh";
-import { bodyRail } from "../model/packaging";
+import {
+  batteryTravel,
+  bodyRail,
+  bodyRails,
+  clashes,
+} from "../model/packaging";
 import {
   addSection,
   editSection,
@@ -183,6 +188,55 @@ test("a box stops where the ends close", () => {
   expect(low).toBeLessThan(0);
   expect(high).toBeGreaterThan(800);
   expect(high).toBeLessThan(1400);
+});
+
+test("a box fits in a second bay behind a narrow waist", () => {
+  const { draft } = testStudy({
+    ...PLANE,
+    bodyLength: "1",
+    bodyWidth: "0.2",
+    bodyHeight: "0.2",
+    bodySections:
+      "0 100 100 0 0; 45 100 100 0 0; 55 25 25 0 0; 65 100 100 0 0; 100 100 100 0 0",
+    cgForwardMm: "-500",
+    cgAftMm: "500",
+  });
+  draft.choices.equipmentSetup = setupId(draft);
+  const geometry = geometryOf(draft);
+  const nose = geometry.body!.noseX;
+  const cube = (
+    id: string,
+    alongM: number,
+    kind: Part["kind"] = "battery"
+  ): Part =>
+    ({
+      id,
+      name: id,
+      kind,
+      group: kind === "battery" ? "Battery" : "Avionics",
+      point: [nose + alongM, 0, 0],
+      kg: 1,
+      provisional: false,
+      invalid: false,
+      sizeMm: [100, 100, 100],
+      propDiameterMm: null,
+    }) as Part;
+  const rails = bodyRails(geometry.body!, cube("battery", 0.75));
+  expect(rails).toHaveLength(2);
+  expect(rails[0][0]).toBeCloseTo(nose * 1000 + 50, 3);
+  expect(rails[1][1]).toBeCloseTo(nose * 1000 + 950, 3);
+  expect(clashes(draft, geometry, [cube("battery", 0.75)])).toEqual([]);
+  expect(clashes(draft, geometry, [cube("battery", 0.55)])).toEqual([
+    { ids: ["battery"], message: "battery extends outside the body." },
+  ]);
+  const travel = batteryTravel(draft, geometry, [
+    [cube("battery", 0.75), cube("fc", 0.2, "computer")],
+  ])!;
+  expect(travel).toHaveLength(3);
+  const rearX = (nose + 0.75) * 1000;
+  expect(travel.some(([low, high]) => rearX >= low && rearX <= high)).toBe(
+    true
+  );
 });
 
 test("cross-sections are kept as text a person or an agent can write", () => {

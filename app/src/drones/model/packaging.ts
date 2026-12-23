@@ -10,7 +10,7 @@ import {
 } from "./equipment";
 import { readChoice, readText } from "./fields";
 import { MOUNT } from "./payloadFields";
-import { stretchHolding } from "./geometry";
+import { stretchesHolding } from "./geometry";
 import type { Draft } from "./study";
 
 export const pointMass = (p: Part) =>
@@ -22,29 +22,41 @@ export interface Clash {
 }
 
 // The largest absolute y and z occur at a box corner. Intersect that line
-// with the body, then inset each end by half the package length.
-export function bodyRail(body: Body, part: Part): [number, number] | null {
-  if (!part.sizeMm) return null;
+// with the body, then inset each usable stretch by half the package length.
+export function bodyRails(body: Body, part: Part): [number, number][] {
+  if (!part.sizeMm) return [];
   const [length, width, height] = part.sizeMm;
   if (body.sections) {
-    const held = stretchHolding(
+    return stretchesHolding(
       body,
       [part.point[1], part.point[2]],
       [width / 1000, height / 1000]
-    );
-    if (!held) return null;
-    const [low, high] = held.map((along) => (body.noseX + along) * 1000);
-    return high - low >= length ? [low + length / 2, high - length / 2] : null;
+    ).flatMap(([start, end]): [number, number][] => {
+      const low = (body.noseX + start) * 1000 + length / 2;
+      const high = (body.noseX + end) * 1000 - length / 2;
+      return low <= high ? [[low, high]] : [];
+    });
   }
   const [, y, z] = part.point;
   const cross =
     ((2 * Math.abs(y) + width / 1000) / body.width) ** 2 +
     ((2 * Math.abs(z) + height / 1000) / body.height) ** 2;
-  if (cross > 1) return null;
+  if (cross > 1) return [];
   const travel = body.length * 500 * Math.sqrt(1 - cross) - length / 2;
   const mid = (body.noseX + body.length / 2) * 1000;
-  return travel >= 0 ? [mid - travel, mid + travel] : null;
+  return travel >= 0 ? [[mid - travel, mid + travel]] : [];
 }
+
+export function bodyRail(body: Body, part: Part): [number, number] | null {
+  const rails = bodyRails(body, part);
+  if (!rails.length) return null;
+  return rails.reduce((best, rail) =>
+    rail[1] - rail[0] > best[1] - best[0] ? rail : best
+  );
+}
+
+const inRails = (rails: [number, number][], xMm: number) =>
+  rails.some(([low, high]) => xMm >= low && xMm <= high);
 
 // Test both chordwise ends at each panel boundary and both spanwise
 // ends of the box. In a straight tapered panel each section facet is planar.
@@ -110,19 +122,15 @@ export function clashes(
         a.kind
       ) ||
       (a.group === "Payload" && readChoice(draft, MOUNT) === "internal");
-    if (internal && geometry.body) {
-      const rail = bodyRail(geometry.body, a);
-      if (!rail || a.point[0] * 1000 < rail[0] || a.point[0] * 1000 > rail[1])
-        issues.push({
-          ids: [a.id],
-          message: a.name + " extends outside the body.",
-        });
+    const bodyFits = Boolean(
+      geometry.body && inRails(bodyRails(geometry.body, a), a.point[0] * 1000)
+    );
+    if (internal && geometry.body && !bodyFits) {
+      issues.push({
+        ids: [a.id],
+        message: a.name + " extends outside the body.",
+      });
     }
-    const inBody = geometry.body && bodyRail(geometry.body, a);
-    const bodyFits =
-      inBody &&
-      a.point[0] * 1000 >= inBody[0] &&
-      a.point[0] * 1000 <= inBody[1];
     if (
       (a.kind === "servo" ||
         a.kind === "esc" ||
@@ -188,19 +196,24 @@ export function batteryTravel(
   )
     return null;
   if (loads.some((parts) => !balance(parts))) return null;
-  const rail = bodyRail(geometry.body, battery);
-  if (!rail) return [];
-  let [low, high] = rail;
+  const rails = bodyRails(geometry.body, battery);
+  if (!rails.length) return [];
+  let cgLow = -Infinity;
+  let cgHigh = Infinity;
   for (const parts of loads) {
     const mass = parts.reduce((sum, p) => sum + p.kg!, 0);
     const otherMoment = parts.reduce(
       (sum, p) => sum + (p.id === battery.id ? 0 : p.kg! * p.point[0] * 1000),
       0
     );
-    low = Math.max(low, (range[0] * mass - otherMoment) / battery.kg);
-    high = Math.min(high, (range[1] * mass - otherMoment) / battery.kg);
+    cgLow = Math.max(cgLow, (range[0] * mass - otherMoment) / battery.kg);
+    cgHigh = Math.min(cgHigh, (range[1] * mass - otherMoment) / battery.kg);
   }
-  let segments: Interval[] = low > high ? [] : [[low, high]];
+  let segments: Interval[] = rails.flatMap(([low, high]): Interval[] => {
+    const start = Math.max(low, cgLow);
+    const end = Math.min(high, cgHigh);
+    return start <= end ? [[start, end]] : [];
+  });
   for (const other of launch) {
     if (
       other === battery ||

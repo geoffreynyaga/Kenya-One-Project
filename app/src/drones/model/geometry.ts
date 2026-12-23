@@ -250,6 +250,50 @@ const FIT_CUTS = 200;
 const HALVINGS = 30;
 
 /**
+ * Every stretch along a body that takes a box of this width and height so far
+ * off the wing root line, in metres from the front.
+ */
+export function stretchesHolding(
+  body: BodyLine,
+  off: [number, number],
+  size: [number, number]
+): [number, number][] {
+  const fits = (along: number) => cutHolds(bodyCutAt(body, along), off, size);
+  const grid = Array.from(
+    { length: FIT_CUTS + 1 },
+    (_, index) => (index / FIT_CUTS) * body.length
+  );
+  const points = [
+    ...new Set([
+      ...grid,
+      ...(body.sections?.map(({ at }) => at * body.length) ?? []),
+    ]),
+  ].sort((a, b) => a - b);
+  const runs: [number, number][] = [];
+  for (let index = 0; index < points.length; index++) {
+    if (!fits(points[index])) continue;
+    const run = runs[runs.length - 1];
+    if (run?.[1] === index - 1) run[1] = index;
+    else runs.push([index, index]);
+  }
+  const edge = (inside: number, outside: number) => {
+    let [good, bad] = [inside, outside];
+    for (let step = 0; step < HALVINGS; step++) {
+      const middle = (good + bad) / 2;
+      if (fits(middle)) good = middle;
+      else bad = middle;
+    }
+    return good;
+  };
+  return runs.map(([first, last]) => [
+    first === 0 ? 0 : edge(points[first], points[first - 1]),
+    last === points.length - 1
+      ? body.length
+      : edge(points[last], points[last + 1]),
+  ]);
+}
+
+/**
  * The longest stretch along a body that takes a box of this width and height
  * so far off the wing root line, in metres from the front.
  */
@@ -258,29 +302,11 @@ export function stretchHolding(
   off: [number, number],
   size: [number, number]
 ): [number, number] | null {
-  const fits = (along: number) => cutHolds(bodyCutAt(body, along), off, size);
-  const at = (index: number) => (index / FIT_CUTS) * body.length;
-  const runs: [number, number][] = [];
-  for (let index = 0; index <= FIT_CUTS; index++) {
-    if (!fits(at(index))) continue;
-    const run = runs[runs.length - 1];
-    if (run?.[1] === index - 1) run[1] = index;
-    else runs.push([index, index]);
-  }
+  const runs = stretchesHolding(body, off, size);
   if (!runs.length) return null;
-  const [first, last] = runs.reduce((best, run) =>
+  return runs.reduce((best, run) =>
     run[1] - run[0] > best[1] - best[0] ? run : best
   );
-  const edge = (inside: number, outside: number) => {
-    let [good, bad] = [inside, Math.min(body.length, Math.max(0, outside))];
-    for (let step = 0; step < HALVINGS; step++) {
-      const middle = (good + bad) / 2;
-      if (fits(middle)) good = middle;
-      else bad = middle;
-    }
-    return good;
-  };
-  return [edge(at(first), at(first - 1)), edge(at(last), at(last + 1))];
 }
 
 /** The cut with the largest area. */
