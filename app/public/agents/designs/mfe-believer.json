@@ -12,6 +12,7 @@
         "launch": "hand",
         "layout": "conventional",
         "material": "EPO foam",
+        "bodyShape": "sections",
         "motorCount": "2",
         "referenceAirframe": "mfe-believer"
       },

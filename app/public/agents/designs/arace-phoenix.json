@@ -12,6 +12,7 @@
         "launch": "vtol",
         "layout": "conventional",
         "lift": "tilt",
+        "bodyShape": "sections",
         "motorCount": "2",
         "referenceAirframe": "arace-phoenix"
       },

@@ -1,7 +1,4 @@
-import {
-  GRAVITY_MPS2,
-  SEA_LEVEL_DENSITY_KG_M3,
-} from "../../domain/constants";
+import { GRAVITY_MPS2, SEA_LEVEL_DENSITY_KG_M3 } from "../../domain/constants";
 import {
   COMMERCIAL_AIRCRAFT,
   type CommercialAircraft,
@@ -16,6 +13,7 @@ import {
   TIP_CHORD,
 } from "./designFields";
 import { readChoice, type NumberField } from "./fields";
+import { fuselageOf } from "./fuselages";
 import { LAYOUT } from "./layoutFields";
 import { PAYLOAD_MASS } from "./payloadFields";
 import { CRUISE_SPEED } from "./sizingFields";
@@ -89,6 +87,13 @@ export const commercialOf = (draft: Draft) =>
       layout === readChoice(draft, LAYOUT)
   );
 
+/** The drawn body of the real aircraft this study starts from. */
+export const referenceFuselage = (draft: Draft) => {
+  const craft = referenceOf(draft) ?? commercialOf(draft);
+  const fuselage = fuselageOf(craft?.id);
+  return craft && fuselage && { ...fuselage, name: craft.name };
+};
+
 type Dimensions = Map<NumberField, { value: number; basis: string }>;
 
 const KMH_PER_MPS = 3.6;
@@ -128,8 +133,8 @@ const PAYLOAD_SHARE = (() => {
 })();
 
 function commercialDimensions(craft: CommercialAircraft): Dimensions {
-  const { name, spanM, lengthM, takeoffKg, cruiseMps, payloadKg, layout } =
-    craft;
+  const fuselage = fuselageOf(craft.id);
+  const { name, spanM, takeoffKg, cruiseMps, payloadKg, layout } = craft;
   const { areaM2, basis } = commercialWing(craft);
   const taper = startingTaper(layout === "flying-wing");
   const root = (2 * areaM2) / (spanM * (1 + taper));
@@ -138,8 +143,24 @@ function commercialDimensions(craft: CommercialAircraft): Dimensions {
     [SPAN, { value: spanM, basis: published }],
     [ROOT_CHORD, { value: Number(root.toPrecision(3)), basis }],
   ]);
+  const lengthM = fuselage?.lengthM ?? craft.lengthM;
   if (lengthM && layout === "conventional")
-    values.set(BODY.length, { value: lengthM, basis: published });
+    values.set(BODY.length, {
+      value: lengthM,
+      basis: fuselage?.lengthM ? `${name}. ${fuselage.note}` : published,
+    });
+  if (fuselage) {
+    const read = `Read from pictures of the ${name}`;
+    const { basis: rests, widthM, heightM } = fuselage;
+    values.set(BODY.width, {
+      value: widthM,
+      basis: rests === "published" ? published : read,
+    });
+    values.set(BODY.height, {
+      value: heightM,
+      basis: rests === "published" || rests === "height" ? published : read,
+    });
+  }
   if (cruiseMps)
     values.set(CRUISE_SPEED, {
       value: Number((cruiseMps[0] * KMH_PER_MPS).toFixed(1)),

@@ -13,6 +13,7 @@
         "layout": "conventional",
         "lift": "tilt",
         "material": "EPP foam",
+        "bodyShape": "sections",
         "motorCount": "2",
         "referenceAirframe": "heewing-t2-cruza"
       },

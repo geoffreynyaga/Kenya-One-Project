@@ -235,7 +235,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Body shape. Needed when layout is conventional or canard. Cross-sections give the body a nose, flat sides and a tail, which packs square equipment better than an ellipse.
         //   sections: Cross-sections. Rounded boxes from nose to tail.
         //   ellipse: One ellipse. Nose to tail.
-        // "bodyShape": "sections | ellipse",
+        "bodyShape": "sections",
         // Body length, m (above 0). Needed when layout is conventional or canard. Nose to tail of the body, without tail surfaces.
         //   Usual: 6 to 8 body diameters for the least drag around a fixed volume.
         //   Source: Raymer, Aircraft Design, 6th ed., section 6.5, fineness ratio.
@@ -248,7 +248,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "bodyNose": "0.7081",
         // Cross-sections. Needed when bodyShape is sections. The body cut across at several places from front to back. Each cut is a rectangle with rounded corners. The outside runs smoothly from one to the next.
         //   Text. Cross-sections from front to back, apart by semicolons, each with five numbers in %: distance from the front over body length, width over bodyWidth, height over bodyHeight, corner radius over half the shorter side (0 square, 100 round), and height of its middle above the wing root over bodyHeight. The first is at 0 and the last at 100. One has to reach 100 wide and one 100 high.
-        // "bodySections": "0 30 30 60 0; 20 100 100 50 0; 70 100 100 50 0; 100 20 20 60 20",
+        "bodySections": "0 40 40 100 -4; 2 66 66 80 -3; 6 90 90 55 -1; 11 100 100 42 0; 52 100 100 42 0; 60 72 70 50 6; 66 38 32 80 12; 100 34 28 100 12",
         // Tailplane span, m (above 0). Needed when layout is conventional. Tip to tip.
         "tailplaneSpan": "0.7974",
         // Tailplane root chord, m (above 0). Needed when layout is conventional. At the base.
@@ -465,6 +465,12 @@ Each file imports as it is. The person can also pick one in the app at /drones/c
 | [aerovironment-puma.json](/agents/designs/aerovironment-puma.json) | AeroVironment Puma 3 AE | 2.8 m span - 7 kg take-off - up to 3 h |
 | [trimble-ux5.json](/agents/designs/trimble-ux5.json) | Trimble UX5 | 1 m span - 2.5 kg take-off - up to 50 min |
 | [eflite-apprentice.json](/agents/designs/eflite-apprentice.json) | E-flite Apprentice STS trainer | 1.5 m span - 2 kg take-off |
+
+## Fuselages
+
+[fuselages.json](/agents/fuselages.json) holds the bodies of real drones: length, width and height, and the width, height, corner radius and place of each cross-section in millimetres. Each says whether its sizes are published or read from pictures. Nearly all are boxes with rounded corners, not tubes.
+
+To draw a body, pick the aircraft closest in layout and size. Set bodyShape to sections and copy its bodySections. Then set bodyLength, bodyWidth and bodyHeight for the new design. The cross-sections are shares of those three, so the outline stretches to fit.
 
 ## Published figures
 

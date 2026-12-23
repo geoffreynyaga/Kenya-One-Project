@@ -13,6 +13,7 @@
         "layout": "conventional",
         "lift": "separate",
         "material": "EPO foam and carbon fibre",
+        "bodyShape": "sections",
         "motorCount": "1",
         "referenceAirframe": "mfe-hero"
       },

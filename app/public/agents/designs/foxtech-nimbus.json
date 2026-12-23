@@ -13,6 +13,7 @@
         "layout": "conventional",
         "lift": "tilt",
         "material": "EPO foam",
+        "bodyShape": "sections",
         "motorCount": "2",
         "referenceAirframe": "foxtech-nimbus"
       },
