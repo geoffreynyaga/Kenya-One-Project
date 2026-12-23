@@ -1,3 +1,4 @@
+import { boomPairs, readBoom } from "./boom";
 import { type Geometry, designFields } from "./designFields";
 import { setupId, type Part } from "./equipment";
 import { selectedHardware } from "./hardware";
@@ -14,6 +15,16 @@ export interface CadBody {
   name: string;
   origin: Point;
   faces: Face[];
+  /** A round tube in place of the faces, with its middle at the origin. */
+  tube?: CadTube;
+}
+
+export interface CadTube {
+  outerMm: number;
+  /** Zero for a solid rod. */
+  innerMm: number;
+  /** From one end of the tube to the other. */
+  along: Point;
 }
 
 export interface CadInput {
@@ -104,6 +115,33 @@ export function cadOmission(draft: Draft, p: Part): string | null {
   return null;
 }
 
+/** The tube under each pair of lift motors, or why it is left out. */
+function booms(draft: Draft, parts: Part[]): CadBody[] | string {
+  const reading = readBoom(draft);
+  if (reading.status === "open") return "Boom size not confirmed";
+  if (reading.status === "invalid") return reading.message.replace(/\.$/, "");
+  const { outerMm, wallMm } = reading.tube;
+  const lifts = parts.filter(({ kind }) => kind === "lift");
+  const reason = lifts.map((part) => cadOmission(draft, part)).find(Boolean);
+  if (reason) return reason;
+  return boomPairs(parts).map((pair) => {
+    const [front, rear] = pair.map(({ point, sizeMm }) => {
+      const [x, y, z] = mm(point);
+      return [x, y, z - (sizeMm![2] + outerMm) / 2];
+    });
+    return {
+      name: `Lift boom, ${front[1] < 0 ? "left" : "right"}`,
+      origin: front.map((at, i) => (at + rear[i]) / 2) as Point,
+      faces: [],
+      tube: {
+        outerMm,
+        innerMm: outerMm - 2 * wallMm,
+        along: front.map((at, i) => rear[i] - at) as Point,
+      },
+    };
+  });
+}
+
 export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
   const missing = cadMissing(draft);
   if (missing.length)
@@ -135,8 +173,12 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
       omitted: reason,
     };
   });
-  if (parts.some(({ kind }) => kind === "lift"))
-    checks.push("Lift booms omitted from CAD. No solid dimensions.");
+  if (parts.some(({ kind }) => kind === "lift")) {
+    const tubes = booms(draft, parts);
+    if (typeof tubes === "string")
+      checks.push(`Lift booms omitted from CAD. ${tubes}.`);
+    else bodies.push(...tubes);
+  }
   return { bodies, components, checks };
 }
 
@@ -149,7 +191,7 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
     units: "mm",
     datum: "Wing root leading edge. X aft, Y right, Z up.",
     limitations:
-      "Faceted airframe and axis-aligned equipment boxes. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
+      "Faceted airframe and axis-aligned equipment boxes. Lift booms pass through the wing without a cut-out. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
     solids: assembly.bodies.map((b) => b.name),
     hardware: selectedHardware(study.draft),
     components: assembly.components,

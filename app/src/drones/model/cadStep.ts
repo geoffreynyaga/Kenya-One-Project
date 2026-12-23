@@ -1,4 +1,4 @@
-import type { CadAssembly, CadBody } from "./cad";
+import type { CadAssembly, CadBody, CadTube } from "./cad";
 import { normalOf, type Face, type Point } from "./mesh";
 
 type Add = (entity: string) => string;
@@ -88,6 +88,67 @@ function solid(add: Add, body: CadBody) {
   return add(`MANIFOLD_SOLID_BREP(${label(body.name)},${shell})`);
 }
 
+/** A tube with true round surfaces, so CAD reads its diameters exactly. */
+function tubeSolid(add: Add, name: string, tube: CadTube) {
+  const { along, outerMm, innerMm } = tube;
+  const length = Math.hypot(...along);
+  const axis = along.map((n) => n / length) as Point;
+  const side = normalOf([[0, 0, 0], axis, axis[2] ? [0, 1, 0] : [0, 0, 1]]);
+  const out = Math.hypot(...side);
+  const z = add(direction(axis));
+  const x = add(direction(side));
+  const ends = [-0.5, 0.5].map((at) => along.map((n) => n * at) as Point);
+  const frames = ends.map((end) =>
+    add(`AXIS2_PLACEMENT_3D('',${add(point(end))},${z},${x})`)
+  );
+  const edgeUse = (edge: string, forward: boolean) =>
+    add(`ORIENTED_EDGE('',*,*,${edge},.${forward ? "T" : "F"}.)`);
+  const wall = (radius: number, sense: "T" | "F") => {
+    const seam = ends.map((end) =>
+      add(point(end.map((n, i) => n + (radius * side[i]) / out) as Point))
+    );
+    const corners = seam.map((p) => add(`VERTEX_POINT('',${p})`));
+    const line = add(`LINE('',${seam[0]},${add(`VECTOR('',${z},1.)`)})`);
+    const joint = add(`EDGE_CURVE('',${corners[0]},${corners[1]},${line},.T.)`);
+    const rims = corners.map((corner, i) => {
+      const circle = add(`CIRCLE('',${frames[i]},${real(radius)})`);
+      return add(`EDGE_CURVE('',${corner},${corner},${circle},.T.)`);
+    });
+    const outside = sense === "T";
+    const loop = [
+      edgeUse(rims[0], outside),
+      edgeUse(joint, true),
+      edgeUse(rims[1], !outside),
+      edgeUse(joint, false),
+    ];
+    const surface = add(`CYLINDRICAL_SURFACE('',${frames[0]},${real(radius)})`);
+    const bound = add(
+      `FACE_OUTER_BOUND('',${add(`EDGE_LOOP('',(${loop}))`)},.T.)`
+    );
+    return {
+      rims,
+      face: add(`ADVANCED_FACE('',(${bound}),${surface},.${sense}.)`),
+    };
+  };
+  const walls = [wall(outerMm / 2, "T")];
+  if (innerMm > 0) walls.push(wall(innerMm / 2, "F"));
+  const caps = frames.map((frame, end) => {
+    const bounds = walls.map(({ rims }, i) => {
+      const loop = add(
+        `EDGE_LOOP('',(${edgeUse(rims[end], (end === 1) === (i === 0))}))`
+      );
+      return add(`FACE_${i === 0 ? "OUTER_" : ""}BOUND('',${loop},.T.)`);
+    });
+    return add(
+      `ADVANCED_FACE('',(${bounds}),${add(`PLANE('',${frame})`)},.${end === 1 ? "T" : "F"}.)`
+    );
+  });
+  const shell = add(
+    `CLOSED_SHELL('',(${[...walls.map(({ face }) => face), ...caps]}))`
+  );
+  return add(`MANIFOLD_SOLID_BREP(${label(name)},${shell})`);
+}
+
 export function cadStep({ bodies }: CadAssembly, now = new Date()): string {
   const entities: string[] = [];
   const add: Add = (entity) => {
@@ -141,7 +202,7 @@ export function cadStep({ bodies }: CadAssembly, now = new Date()): string {
   const assembly = product("DRAFT drone assembly", root);
   bodies.forEach((body, i) => {
     const rep = add(
-      `ADVANCED_BREP_SHAPE_REPRESENTATION('',(${origin},${solid(add, body)}),${context})`
+      `ADVANCED_BREP_SHAPE_REPRESENTATION('',(${origin},${body.tube ? tubeSolid(add, body.name, body.tube) : solid(add, body)}),${context})`
     );
     const def = product(body.name, rep);
     const usage = add(
@@ -159,7 +220,7 @@ export function cadStep({ bodies }: CadAssembly, now = new Date()): string {
   return [
     "ISO-10303-21;",
     "HEADER;",
-    "FILE_DESCRIPTION(('DRAFT. Faceted airframe and equipment envelopes only. No propeller solids. Not for manufacture.'),'2;1');",
+    "FILE_DESCRIPTION(('DRAFT. Faceted airframe, equipment envelopes and boom tubes only. No propeller solids. Not for manufacture.'),'2;1');",
     `FILE_NAME('drone-draft.step','${now.toISOString().slice(0, 19)}',(''),(''),'Ostrich','Ostrich','');`,
     "FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));",
     "ENDSEC;",
