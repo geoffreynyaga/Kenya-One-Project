@@ -38,13 +38,16 @@ export function AirframeView({
   geometry,
   thickness,
   parent,
+  start = START,
 }: {
   geometry: Geometry;
   /** Section thickness as a share of the chord. */
   thickness: number;
   parent?: Geometry;
+  /** Angles to begin at, in degrees. */
+  start?: typeof START;
 }) {
-  const [angle, setAngle] = useState(START);
+  const [angle, setAngle] = useState(start);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const faces = useMemo(
     () =>
@@ -184,7 +187,7 @@ export function AirframeView({
       </button>
       <button
         type="button"
-        onClick={() => setAngle(START)}
+        onClick={() => setAngle(start)}
         className="absolute bottom-0 right-0 text-small text-ink-muted hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         Reset view
