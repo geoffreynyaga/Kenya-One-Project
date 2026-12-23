@@ -10,3 +10,4 @@
 ## Agent guide
 
 - [How to write a drone study file](https://ostrich.geoffreynyaga.com/agents/drone-study.md): every entry, what it is for, an annotated sample, and example files for existing aircraft that a person can drop onto `/drones`.
+- [Example drone study files](https://ostrich.geoffreynyaga.com/agents/drone-study.md#existing-designs): ready-to-import JSON studies under `/agents/designs/`, three complete studies and published reference airframes, each listed with its span, payload and endurance.
