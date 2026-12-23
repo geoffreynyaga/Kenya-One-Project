@@ -76,7 +76,7 @@ function Results({
           <dd>{toText(bent.tipMm, 0)} mm</dd>
         </div>
         <div>
-          <dt>Least depth inside the wing</dt>
+          <dt>Largest spar that fits</dt>
           <dd className={tight ? "!text-accent-dark" : undefined}>
             {toText(room.depthMm, 1)} mm
           </dd>

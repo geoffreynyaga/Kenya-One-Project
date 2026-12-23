@@ -138,19 +138,93 @@ export function sparBox(
 }
 
 const STEPS = 60;
+const ELLIPSE_SAMPLES = 72;
+const FIT_HALVINGS = 28;
 
-/** Least depth inside the wing along the spar, in mm, and where it is. */
-export function sparRoom(wing: Surface, thickness: number) {
+/**
+ * Unit-radius cross-section of the right half of the spar in a vertical plane
+ * `y = const`, as two orthogonal axes in (x, z) and their semi-lengths.
+ */
+export function sparPlaneAxes(wing: Surface) {
   const [from, to] = sparLine(wing);
-  return Array.from({ length: STEPS + 1 }, (_, step) => {
-    const y = (to[1] * step) / STEPS;
-    const x = from[0] + ((to[0] - from[0]) * step) / STEPS;
-    const { x: front, chord } = sectionAt(wing, y);
-    return {
-      y,
-      depthMm: sectionDepth((x - front) / chord) * thickness * chord * 1000,
-    };
-  }).reduce((least, next) => (next.depthMm < least.depthMm ? next : least));
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const dz = to[2] - from[2];
+  const len = Math.hypot(dx, dy, dz);
+  const ax = dx / len;
+  const ay = dy / len;
+  const az = dz / len;
+  const tilt = Math.hypot(ax, az);
+  const major: [number, number] = tilt > 1e-12 ? [ax / tilt, az / tilt] : [1, 0];
+  const minor: [number, number] = [-major[1], major[0]];
+  return { from, to, axis: [ax, ay, az] as Point, major, minor, stretch: 1 / ay };
+}
+
+/** Whether a round spar of `outerMm` fits inside the wing section at `y`. */
+export function sparFitsAt(
+  wing: Surface,
+  thickness: number,
+  y: number,
+  outerMm: number,
+  plane = sparPlaneAxes(wing)
+): boolean {
+  const radius = outerMm / 2000;
+  const { from, to, major, minor, stretch } = plane;
+  const xCenter = from[0] + ((to[0] - from[0]) * y) / to[1];
+  const { x: front, chord } = sectionAt(wing, y);
+  const peakAngle = Math.atan2(minor[1], major[1] * stretch);
+  const angles = [
+    ...Array.from(
+      { length: ELLIPSE_SAMPLES },
+      (_, i) => (i / ELLIPSE_SAMPLES) * 2 * Math.PI
+    ),
+    peakAngle,
+    peakAngle + Math.PI,
+  ];
+  for (const angle of angles) {
+    const c = Math.cos(angle) * stretch;
+    const s = Math.sin(angle);
+    const ox = radius * (c * major[0] + s * minor[0]);
+    const oz = radius * (c * major[1] + s * minor[1]);
+    const frac = (xCenter + ox - front) / chord;
+    if (frac <= 0 || frac >= 1) return false;
+    if (Math.abs(oz) > 0.5 * sectionDepth(frac) * thickness * chord)
+      return false;
+  }
+  return true;
+}
+
+/**
+ * Largest round spar diameter that fits inside the wing along the spar axis,
+ * in mm, and where the tightest point is. Accounts for inclination, sweep,
+ * section curvature and every panel break.
+ */
+export function sparRoom(wing: Surface, thickness: number) {
+  const plane = sparPlaneAxes(wing);
+  const { from, to } = plane;
+  const stations = [
+    ...new Set([
+      ...Array.from({ length: STEPS + 1 }, (_, step) => (to[1] * step) / STEPS),
+      ...wing.stations.map(({ y }) => y),
+    ]),
+  ].sort((a, b) => a - b);
+  return stations
+    .map((y) => {
+      const xCenter = from[0] + ((to[0] - from[0]) * y) / to[1];
+      const { x: front, chord } = sectionAt(wing, y);
+      const localMm =
+        sectionDepth((xCenter - front) / chord) * thickness * chord * 1000;
+      if (localMm <= 0) return { y, depthMm: 0 };
+      let low = 0;
+      let high = localMm;
+      for (let step = 0; step < FIT_HALVINGS; step++) {
+        const mid = (low + high) / 2;
+        if (sparFitsAt(wing, thickness, y, mid, plane)) low = mid;
+        else high = mid;
+      }
+      return { y, depthMm: low };
+    })
+    .reduce((least, next) => (next.depthMm < least.depthMm ? next : least));
 }
 
 /**

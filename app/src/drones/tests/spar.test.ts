@@ -51,6 +51,42 @@ test("the least depth of a tapered wing is at its tip", () => {
   expect(depthMm).toBeLessThanOrEqual(15);
 });
 
+test("inclined wings reduce the spar diameter that fits symmetrically for dihedral and anhedral", () => {
+  const makeWing = (dihedralDeg: number) => ({
+    ...wing!,
+    dihedralDeg,
+    stations: [
+      { y: 0, x: 0, chord: 0.4 },
+      { y: 1, x: 0, chord: 0.2 },
+    ],
+  });
+  const level = sparRoom(makeWing(0), 0.12);
+  const up = sparRoom(makeWing(20), 0.12);
+  const down = sparRoom(makeWing(-20), 0.12);
+  expect(level.depthMm).toBeGreaterThan(22.5);
+  expect(up.depthMm).toBeCloseTo(down.depthMm, 6);
+  expect(up.depthMm).toBeLessThan(23);
+  expect(up.depthMm).toBeCloseTo(
+    level.depthMm * Math.cos((20 * Math.PI) / 180),
+    0
+  );
+});
+
+test("a cranked wing checks panel breaks where a straight spar leaves the quarter chord", () => {
+  const cranked = {
+    ...wing!,
+    dihedralDeg: 0,
+    stations: [
+      { y: 0, x: 0, chord: 0.3 },
+      { y: 0.43, x: 0.06, chord: 0.3 },
+      { y: 1, x: 0, chord: 0.3 },
+    ],
+  };
+  const room = sparRoom(cranked, 0.12);
+  expect(room.y).toBeCloseTo(0.43, 6);
+  expect(room.depthMm).toBeLessThan(20);
+});
+
 test("a part in the way of the spar is named, and a lower one is clear", () => {
   const clashOf = (z: string) => {
     const moved = writeChoices(draft, { "equipment.battery.z": z });
