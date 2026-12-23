@@ -97,7 +97,7 @@ test("the wing hidden by a body is not wetted", () => {
     10
   );
   expect(geometry({ ...plane, finTip: "" }).wettedM2).toBeNull();
-  expect(bodyWidthAt({ noseX: 0, length: 1, width: 0.2 }, 1.2)).toBe(0);
+  expect(bodyWidthAt({ noseX: 0, length: 1, width: 0.2, height: 0.2 }, 1.2)).toBe(0);
 });
 
 test("a blended wing body always asks for its centre body edge", () => {

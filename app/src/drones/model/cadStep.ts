@@ -75,13 +75,13 @@ function solid(add: Add, body: CadBody) {
     const plane = add(`PLANE('',${axes})`);
     return add(`ADVANCED_FACE('',(${bound}),${plane},.T.)`);
   };
-  const faces = body.faces.map((raw) => {
+  const faces = body.faces.flatMap((raw) => {
     const rounded = raw.map((p) => p.map((v) => Number(v.toFixed(8))) as Point);
     const loop = rounded.filter(
       (p, i) => p.join() !== rounded[(i + 1) % rounded.length].join()
     );
-    if (loop.length < 3) throw fail();
-    return face(loop);
+    // A face welded down to a line leaves its neighbours sharing that line.
+    return loop.length < 3 ? [] : [face(loop)];
   });
   if ([...edges.values()].some((e) => !e.usedTwice)) throw fail();
   const shell = add(`CLOSED_SHELL('',(${faces}))`);

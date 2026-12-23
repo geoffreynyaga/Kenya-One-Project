@@ -1,3 +1,4 @@
+import { SECTIONS_FORMAT } from "./bodySections";
 import { counts, changeDriveCount } from "./powerSystem";
 import { HARDWARE } from "./hardware";
 import { hasLiftRotors, LIFT_ID, LIFT_SYSTEMS } from "./liftSystem";
@@ -143,14 +144,14 @@ export async function briefOf(draft: Draft) {
       value: draft.choices[field.id] ?? null,
       confirmed: problemWith(draft, field) === null,
       locked: draft.locked.includes(field.id),
-      ...(field.kind === "choice"
-        ? { options: field.options }
-        : {
-            unit: fieldUnit(draft, field),
-            accepts: z.toJSONSchema(field.schema),
-            typical: field.typical,
-            source: field.cite,
-          }),
+      ...(field.kind === "choice" && { options: field.options }),
+      ...(field.kind === "sections" && { accepts: SECTIONS_FORMAT }),
+      ...(field.kind === "number" && {
+        unit: fieldUnit(draft, field),
+        accepts: z.toJSONSchema(field.schema),
+        typical: field.typical,
+        source: field.cite,
+      }),
     })),
     outcome: OBJECTIVES.map((objective, index) => ({
       quantity: objective.quantity,

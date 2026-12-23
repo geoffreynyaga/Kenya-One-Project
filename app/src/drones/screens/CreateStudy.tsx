@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { BODY_SHAPE } from "../model/designFields";
 import { designsFor, type ExistingDesign } from "../model/designs";
 import type { ChoiceField } from "../model/fields";
 import { createStudy } from "../model/study";
@@ -36,7 +37,7 @@ export function CreateStudy() {
   const [design, setDesign] = useState<ExistingDesign>();
   const create = useMutation({
     mutationFn: (name: string) =>
-      getStudyStore().save(createStudy(name, design?.choices)),
+      getStudyStore().save(createStudy(name, design?.choices ?? { [BODY_SHAPE.id]: "sections" })),
     onSuccess: (study) => {
       queryClient.setQueryData(studyKeys.detail(study.id), study);
       navigate(`/drones/${study.id}/${design ? "design" : "mission"}`);

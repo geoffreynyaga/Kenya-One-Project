@@ -15,8 +15,10 @@ import {
   stationsOf,
   trueArea,
   wettedFactor,
+  type BodyLine,
   type Station,
 } from "./geometry";
+import { BODY_SECTIONS, readSections } from "./bodySections";
 import { LAYOUT } from "./layoutFields";
 import type { Draft } from "./study";
 
@@ -136,23 +138,49 @@ export const OUTER_SWEEP = number(
   "Leading-edge sweep from the break to the tip."
 );
 
+const bodyNumber = (...entry: Parameters<typeof number>): NumberField => ({
+  ...number(...entry),
+  step: "fuselage",
+});
+
 export const BODY = {
-  length: number(
+  length: bodyNumber(
     "bodyLength",
     "Body length",
     "m",
     size,
-    "Nose to tail of the body, without tail surfaces. It is drawn and measured as an ellipse."
+    "Nose to tail of the body, without tail surfaces.",
+    {
+      typical: "6 to 8 body diameters for the least drag around a fixed volume",
+      cite: "Raymer, Aircraft Design, 6th ed., section 6.5, fineness ratio",
+    }
   ),
-  width: number("bodyWidth", "Body width", "m", size, "At the widest point."),
-  height: number("bodyHeight", "Body height", "m", size, "At the tallest point."),
-  nose: number(
+  width: bodyNumber("bodyWidth", "Body width", "m", size, "At the widest point."),
+  height: bodyNumber("bodyHeight", "Body height", "m", size, "At the tallest point."),
+  nose: bodyNumber(
     "bodyNose",
     "Nose ahead of wing",
     "m",
     z.number(),
     "Distance from the nose back to the wing root leading edge."
   ),
+};
+
+export const BODY_SHAPE: ChoiceField = {
+  id: "bodyShape",
+  kind: "choice",
+  label: "Body shape",
+  step: "fuselage",
+  hint: "Cross-sections give the body a nose, flat sides and a tail, which packs square equipment better than an ellipse.",
+  fallback: "ellipse",
+  options: [
+    {
+      value: "sections",
+      label: "Cross-sections",
+      note: "Rounded boxes from nose to tail",
+    },
+    { value: "ellipse", label: "One ellipse", note: "Nose to tail" },
+  ],
 };
 
 interface SurfaceFields {
@@ -221,6 +249,9 @@ const extraSurfaces = (draft: Draft): SurfaceFields[] =>
 
 const hasBody = (draft: Draft) => extraSurfaces(draft).length > 0;
 
+export const hasSections = (draft: Draft): boolean =>
+  hasBody(draft) && readChoice(draft, BODY_SHAPE) === "sections";
+
 /** A blended wing body always has a break, at the edge of its centre body. */
 export const asksOutline = (draft: Draft): boolean =>
   readChoice(draft, LAYOUT) !== "bwb";
@@ -252,7 +283,14 @@ export function designGroups(draft: Draft): FieldGroup[] {
     },
   ];
   if (hasBody(draft))
-    groups.push({ title: "Body", fields: Object.values(BODY) });
+    groups.push({
+      title: "Body",
+      fields: [
+        BODY_SHAPE,
+        ...Object.values(BODY),
+        ...(hasSections(draft) ? [BODY_SECTIONS] : []),
+      ],
+    });
   extraSurfaces(draft).forEach(({ label, span, root, tip, sweep, position }) =>
     groups.push({ title: label, fields: [span, root, tip, sweep, position] })
   );
@@ -271,12 +309,7 @@ export interface Surface {
   dihedralDeg: number;
 }
 
-export interface Body {
-  noseX: number;
-  length: number;
-  width: number;
-  height: number;
-}
+export type Body = BodyLine;
 
 export interface Geometry {
   /** Null until the outline of the wing is fully entered. */
@@ -345,12 +378,17 @@ export function geometryOf(draft: Draft): Geometry {
   const sizes = hasBody(draft)
     ? all(BODY.length, BODY.width, BODY.height, BODY.nose)
     : null;
-  const body: Body | null = sizes && {
-    length: sizes[0],
-    width: sizes[1],
-    height: sizes[2],
-    noseX: -sizes[3],
-  };
+  const sections = hasSections(draft) ? readSections(draft) : undefined;
+  const body: Body | null =
+    sizes && sections !== null
+      ? {
+          length: sizes[0],
+          width: sizes[1],
+          height: sizes[2],
+          noseX: -sizes[3],
+          ...(sections && { sections }),
+        }
+      : null;
 
   const wanted = extraSurfaces(draft);
   const surfaces = wanted.flatMap((part) => {
@@ -388,7 +426,7 @@ export function geometryOf(draft: Draft): Geometry {
           (sum, part) => sum + exposedArea(part, body),
           0
         ) +
-      (body ? bodyWettedArea(body.length, body.width, body.height) : 0);
+      (body ? bodyWettedArea(body) : 0);
 
   const spanM = read(SPAN);
   return {

@@ -95,7 +95,9 @@ export function DesignStep() {
             <ResizeWing onResize={() => setView({ name: view.name })} />
           ) : null}
           <FieldGroups
-            groups={designGroups(starts.preview)}
+            groups={designGroups(starts.preview).filter(
+              ({ title }) => title !== "Body"
+            )}
             onEdit={(id) => {
               const name = viewShowing(id, view.name);
               if (name !== view.name) setView({ name });

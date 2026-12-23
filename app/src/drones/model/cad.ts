@@ -44,13 +44,14 @@ function box([length, width, height]: Point): Face[] {
 }
 
 // The viewer leaves the bottom of the fin open inside the fuselage. Walk its
-// free edges in reverse order to close that one loop at the datum plane.
+// free edges in reverse order to close that one loop at the foot of the fin.
 function finBase(faces: Face[]): Face {
+  const foot = Math.min(...faces.flat().map((p) => p[2]));
   const next = new Map<string, Point>();
   for (const face of faces) {
     face.forEach((p, i) => {
       const q = face[(i + 1) % face.length];
-      if (p[2] === 0 && q[2] === 0) next.set(q.join(), p);
+      if (p[2] === foot && q[2] === foot) next.set(q.join(), p);
     });
   }
   const loop: Face = [];

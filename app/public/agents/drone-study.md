@@ -232,7 +232,13 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "dihedral": "2",
         // Section thickness, % (above 0, below 100). Greatest thickness of the airfoil as a share of its chord. One value serves every wing and tail surface.
         "thickness": "15",
-        // Body length, m (above 0). Needed when layout is conventional or canard. Nose to tail of the body, without tail surfaces. It is drawn and measured as an ellipse.
+        // Body shape. Needed when layout is conventional or canard. Cross-sections give the body a nose, flat sides and a tail, which packs square equipment better than an ellipse.
+        //   sections: Cross-sections. Rounded boxes from nose to tail.
+        //   ellipse: One ellipse. Nose to tail.
+        // "bodyShape": "sections | ellipse",
+        // Body length, m (above 0). Needed when layout is conventional or canard. Nose to tail of the body, without tail surfaces.
+        //   Usual: 6 to 8 body diameters for the least drag around a fixed volume.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 6.5, fineness ratio.
         "bodyLength": "1.934475",
         // Body width, m (above 0). Needed when layout is conventional or canard. At the widest point.
         "bodyWidth": "0.15",
@@ -240,6 +246,9 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "bodyHeight": "0.2",
         // Nose ahead of wing, m. Needed when layout is conventional or canard. Distance from the nose back to the wing root leading edge.
         "bodyNose": "0.7081",
+        // Cross-sections. Needed when bodyShape is sections. The body cut across at several places from front to back. Each cut is a rectangle with rounded corners. The outside runs smoothly from one to the next.
+        //   Text. Cross-sections from front to back, apart by semicolons, each with five numbers in %: distance from the front over body length, width over bodyWidth, height over bodyHeight, corner radius over half the shorter side (0 square, 100 round), and height of its middle above the wing root over bodyHeight. The first is at 0 and the last at 100. One has to reach 100 wide and one 100 high.
+        // "bodySections": "0 30 30 60 0; 20 100 100 50 0; 70 100 100 50 0; 100 20 20 60 20",
         // Tailplane span, m (above 0). Needed when layout is conventional. Tip to tip.
         "tailplaneSpan": "0.7974",
         // Tailplane root chord, m (above 0). Needed when layout is conventional. At the base.

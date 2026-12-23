@@ -8,10 +8,12 @@ import {
   CRUISE_DATUM,
   LAUNCH_ELEVATION,
 } from "../model/altitudeFields";
+import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import {
   BODY,
   BREAK_CHORD,
+  BODY_SHAPE,
   BREAK_SHARE,
   DIHEDRAL,
   FIN,
@@ -107,9 +109,10 @@ export const WHEN: Record<string, string> = {
   [OUTLINE.id]: "layout is not bwb",
   ...each([BREAK_SHARE.id, BREAK_CHORD.id, OUTER_SWEEP.id], BROKEN),
   ...each(
-    [...Object.values(BODY).map(({ id }) => id), ...ids(FIN)],
+    [BODY_SHAPE.id, ...Object.values(BODY).map(({ id }) => id), ...ids(FIN)],
     "layout is conventional or canard"
   ),
+  [BODY_SECTIONS.id]: "bodyShape is sections",
   ...each(ids(TAILPLANE), "layout is conventional"),
   ...each(ids(FOREPLANE), "layout is canard"),
   ...each([PROPULSION_SHARE.id, SPECIFIC_ENERGY.id, PACK_POWER.id], NO_KIT),
@@ -167,6 +170,15 @@ function entryOf(field: FieldSpec): Entry {
         ),
       ],
       blank: field.options.map(({ value }) => value).join(" | "),
+    };
+  if (field.kind === "sections")
+    return {
+      id: field.id,
+      about: [
+        `${field.label}.${needOf(field.id)} ${field.hint}`,
+        `  ${SECTIONS_FORMAT}`,
+      ],
+      blank: "0 30 30 60 0; 20 100 100 50 0; 70 100 100 50 0; 100 20 20 60 20",
     };
   const unit = field.unit ? `, ${field.unit}` : "";
   const limits = limitsOf(field);
@@ -272,7 +284,9 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       OUTER_SWEEP,
       DIHEDRAL,
       THICKNESS,
+      BODY_SHAPE,
       ...Object.values(BODY),
+      BODY_SECTIONS,
       ...surfaceFields(TAILPLANE),
       ...surfaceFields(FOREPLANE),
       ...surfaceFields(FIN),

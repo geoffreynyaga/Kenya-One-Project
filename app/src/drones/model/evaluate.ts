@@ -1,4 +1,5 @@
 import { balance, equipment, setupId } from "./equipment";
+import { largestCut, stretchHolding } from "./geometry";
 import { cgLimits, cgKeys, clashes } from "./packaging";
 import { installedPower } from "./powerSystem";
 import {
@@ -116,6 +117,20 @@ function payloadFit(draft: Draft): EvidenceItem | null {
   const { geometry } = needGeometry(draft);
   const { body, wing, thickness } = geometry;
   const item = { id: "payload-fit", label: "Payload fits inside" };
+  if (body?.sections) {
+    const { centre } = largestCut(body);
+    const held = stretchHolding(body, [0, centre], [width, height]);
+    const room = held ? held[1] - held[0] : 0;
+    return {
+      ...item,
+      finding: room >= length ? "met" : "not-met",
+      detail: held
+        ? `The body takes the box's width and height for ${Math.round(
+            room * 1000
+          )} mm, and the box is ${Math.round(length * 1000)} mm long`
+        : "No part of the body is as wide and as tall as the box",
+    };
+  }
   if (body) {
     // A box centred in an ellipsoid touches it at its corners first.
     const corner = Math.hypot(

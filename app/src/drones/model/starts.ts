@@ -12,6 +12,7 @@ import {
   CRUISE_DATUM,
   LAUNCH_ELEVATION,
 } from "./altitudeFields";
+import { BODY_SECTIONS, formatSections } from "./bodySections";
 import {
   asksOutline,
   BODY,
@@ -30,6 +31,7 @@ import {
   TAILPLANE,
   THICKNESS,
   TIP_CHORD,
+  hasSections,
 } from "./designFields";
 import { densityKgM3 } from "./energy";
 import {
@@ -49,7 +51,7 @@ import {
   type FieldSpec,
   type NumberField,
 } from "./fields";
-import { meanChord, stationsOf } from "./geometry";
+import { meanChord, stationsOf, type BodySection } from "./geometry";
 import { LAUNCH } from "./launchFields";
 import { referenceDimensions, startingTaper } from "./referenceAirframes";
 import { LAYOUT } from "./layoutFields";
@@ -440,6 +442,28 @@ interface WingSize {
   quarterX: number;
 }
 
+/** A round body with the usual nose and tail, for its length over diameter. */
+function startSections(fineness: number): BodySection[] {
+  // Keeps the ends off one another on a short body.
+  const fit = Math.min(1, fineness / 4.8) / fineness;
+  const [nose, tail] = [1.6 * fit, 3.2 * fit];
+  const round = (at: number, size: number): BodySection => ({
+    at,
+    width: size,
+    height: size,
+    corner: 1,
+    rise: 0,
+  });
+  return [
+    ...[0, 0.1, 0.3, 0.6, 1].map((share) =>
+      round(share * nose, Math.sqrt(1 - (1 - share) ** 2))
+    ),
+    ...[0.02, 0.35, 0.7, 1].map((share) =>
+      round(1 - tail * (1 - share), 1 - share ** 2)
+    ),
+  ];
+}
+
 function startBodyAndTail(
   fill: Filler,
   { massKg, span, area, chord, quarterX }: WingSize
@@ -467,8 +491,14 @@ function startBodyAndTail(
     around > slim
       ? "Just wide enough for the payload box"
       : `An eighth of the length, ${RAYMER} section 6.5`;
-  fill.put(BODY.width, across, why);
-  fill.put(BODY.height, across, why);
+  const wide = fill.put(BODY.width, across, why);
+  const tall = fill.put(BODY.height, across, why);
+  if (hasSections(fill.draft))
+    fill.choose(
+      BODY_SECTIONS,
+      formatSections(startSections(length / Math.sqrt(wide * tall))),
+      "Round, with a nose of 1.6 and a tail of 3.2 body diameters, Gudmundsson section 12.2.2"
+    );
 
   const surface = (
     part: typeof FIN,

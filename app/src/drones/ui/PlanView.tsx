@@ -1,5 +1,6 @@
 import type { Geometry } from "../model/designFields";
 import { BOOM_MM, type Part } from "../model/equipment";
+import { bodyLoop } from "../model/geometry";
 
 const PADDING = 1.06;
 /** Height of the drawing over its width. */
@@ -94,12 +95,11 @@ export function PlanView({
         );
       })}
       {body ? (
-        <ellipse
+        <path
           vectorEffect="non-scaling-stroke"
-          cx="0"
-          cy={body.noseX + body.length / 2}
-          rx={body.width / 2}
-          ry={body.length / 2}
+          d={`M${bodyLoop(body)
+            .map(([x, y]) => `${y} ${x}`)
+            .join("L")}Z`}
         />
       ) : null}
       {drives.map((part) => (
