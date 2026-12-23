@@ -11,6 +11,7 @@
       "choices": {
         "launch": "wheels",
         "layout": "conventional",
+        "bodyShape": "sections",
         "referenceAirframe": "decode2"
       },
       "provisional": [],

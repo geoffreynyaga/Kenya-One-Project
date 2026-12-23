@@ -12,6 +12,7 @@
         "launch": "vtol",
         "layout": "conventional",
         "lift": "separate",
+        "bodyShape": "sections",
         "motorCount": "1",
         "referenceAirframe": "yangda-sky-whale"
       },

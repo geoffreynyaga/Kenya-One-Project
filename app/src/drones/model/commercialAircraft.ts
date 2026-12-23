@@ -35,7 +35,7 @@ const QUADPLANE = {
   lift: "separate",
   motors: "1",
   drawn:
-    "The real one has twin tail booms and a motor behind the body. Here it has one body and a nose motor.",
+    "The real one has twin tail booms and a motor behind the body. Here a slim boom behind the body carries the tail, and the motor is on the nose.",
 } as const;
 const HAND = { launch: "hand", motors: "1" } as const;
 const REAR_MOTOR = "The real one has its motor behind the wing. Here it is on the nose.";

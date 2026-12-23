@@ -5,6 +5,7 @@ import {
   SECTIONS,
   WHEN,
 } from "../guide/agentGuide";
+import { fuselageFile, FUSELAGES_PATH } from "../guide/fuselageFile";
 import { GUIDE_PATH } from "../guide/guidePath";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
 import { DESIGNS } from "../model/designs";
@@ -72,6 +73,14 @@ test.each(DESIGNS)("$id is published as a file that imports", async (design) => 
   for (const id of Object.keys(design.choices))
     if (!id.startsWith("equipment.") && !APP_WRITTEN.includes(id))
       expect(documented).toContain(id);
+});
+
+test("the fuselages are published in millimetres", async () => {
+  const text = fuselageFile();
+  await expect(text).toMatchFileSnapshot(`${PUBLIC}${FUSELAGES_PATH}`);
+  const { fuselages } = JSON.parse(text);
+  const believer = fuselages.find((f: { id: string }) => f.id === "mfe-believer");
+  expect(believer).toMatchObject({ lengthMm: 1070, heightMm: 185 });
 });
 
 test("the guide covers every entry the app asks for, and says when", () => {

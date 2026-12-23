@@ -13,6 +13,7 @@
         "layout": "conventional",
         "lift": "tilt",
         "material": "carbon fibre and EPP foam",
+        "bodyShape": "sections",
         "motorCount": "2",
         "referenceAirframe": "t-drones-va17"
       },

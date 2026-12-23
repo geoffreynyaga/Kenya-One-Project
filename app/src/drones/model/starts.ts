@@ -12,7 +12,7 @@ import {
   CRUISE_DATUM,
   LAUNCH_ELEVATION,
 } from "./altitudeFields";
-import { BODY_SECTIONS, formatSections } from "./bodySections";
+import { BODY_SECTIONS } from "./bodySections";
 import {
   asksOutline,
   BODY,
@@ -51,9 +51,14 @@ import {
   type FieldSpec,
   type NumberField,
 } from "./fields";
-import { meanChord, stationsOf, type BodySection } from "./geometry";
+import { fuselageOf } from "./fuselages";
+import { meanChord, stationsOf } from "./geometry";
 import { LAUNCH } from "./launchFields";
-import { referenceDimensions, startingTaper } from "./referenceAirframes";
+import {
+  referenceDimensions,
+  referenceFuselage,
+  startingTaper,
+} from "./referenceAirframes";
 import { LAYOUT } from "./layoutFields";
 import { SPAN_LIMIT } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
@@ -442,27 +447,8 @@ interface WingSize {
   quarterX: number;
 }
 
-/** A round body with the usual nose and tail, for its length over diameter. */
-function startSections(fineness: number): BodySection[] {
-  // Keeps the ends off one another on a short body.
-  const fit = Math.min(1, fineness / 4.8) / fineness;
-  const [nose, tail] = [1.6 * fit, 3.2 * fit];
-  const round = (at: number, size: number): BodySection => ({
-    at,
-    width: size,
-    height: size,
-    corner: 1,
-    rise: 0,
-  });
-  return [
-    ...[0, 0.1, 0.3, 0.6, 1].map((share) =>
-      round(share * nose, Math.sqrt(1 - (1 - share) ** 2))
-    ),
-    ...[0.02, 0.35, 0.7, 1].map((share) =>
-      round(1 - tail * (1 - share), 1 - share ** 2)
-    ),
-  ];
-}
+/** Its motor is on the nose, where a new study has one. */
+const USUAL_BODY = "mfe-fighter";
 
 function startBodyAndTail(
   fill: Filler,
@@ -491,14 +477,18 @@ function startBodyAndTail(
     around > slim
       ? "Just wide enough for the payload box"
       : `An eighth of the length, ${RAYMER} section 6.5`;
-  const wide = fill.put(BODY.width, across, why);
-  const tall = fill.put(BODY.height, across, why);
-  if (hasSections(fill.draft))
+  fill.put(BODY.width, across, why);
+  fill.put(BODY.height, across, why);
+  if (hasSections(fill.draft)) {
+    const own = referenceFuselage(fill.draft);
     fill.choose(
       BODY_SECTIONS,
-      formatSections(startSections(length / Math.sqrt(wide * tall))),
-      "Round, with a nose of 1.6 and a tail of 3.2 body diameters, Gudmundsson section 12.2.2"
+      (own ?? fuselageOf(USUAL_BODY)!).sections,
+      own
+        ? `${own.name}. ${own.note}`
+        : "Outline of the MakeFlyEasy Fighter, a survey aircraft with its motor on the nose"
     );
+  }
 
   const surface = (
     part: typeof FIN,
