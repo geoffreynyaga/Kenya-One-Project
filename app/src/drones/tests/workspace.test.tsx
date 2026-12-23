@@ -21,7 +21,9 @@ test("a blank name is refused and a named study opens", async () => {
     "aria-current",
     "page"
   );
-  expect([...rows.values()][0].draft.choices).toEqual({});
+  expect([...rows.values()][0].draft.choices).toEqual({
+    bodyShape: "sections",
+  });
 });
 
 test("opening and editing a study leaves general aviation storage alone", async () => {

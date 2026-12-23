@@ -1,6 +1,7 @@
 import type { CadAssembly } from "./cad";
 import type { Geometry } from "./designFields";
 import { toText } from "./fields";
+import { bodyLoop } from "./geometry";
 import { outlinesOf, type Point } from "./mesh";
 
 /** Plan projection with unscaled annotations. All labelled values are mm. */
@@ -51,7 +52,9 @@ export function cadDrawing(geometry: Geometry, { components }: CadAssembly) {
   ];
   if (body)
     drawing.push(
-      `<ellipse cx="500" cy="${y(1000 * (body.noseX + body.length / 2))}" rx="${body.width * 500 * scale}" ry="${body.length * 500 * scale}"/>`
+      `<polygon points="${bodyLoop(body)
+        .map(([aft, right]) => xy([aft, right, 0]))
+        .join(" ")}"/>`
     );
   drawing.push("</g>");
   for (const {

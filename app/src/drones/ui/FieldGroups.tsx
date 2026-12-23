@@ -6,6 +6,8 @@ import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "./ChoiceRows";
 import { EntryRow } from "./EntryRow";
 
+const LOCKABLE = ["design", "fuselage"];
+
 /**
  * Entry rows in collapsible groups, one group per part of the subject. A closed
  * group says how many rows it hides and how many of those need attention.
@@ -54,15 +56,16 @@ export function FieldGroups({
                 </span>
               )}
             </summary>
-            {fields.map((field) =>
-              field.kind === "choice" ? (
+            {fields.map((field) => {
+              if (field.kind === "sections") return null;
+              return field.kind === "choice" ? (
                 <ChoiceRows key={field.id} field={field} />
               ) : (
                 <div key={field.id} onChangeCapture={() => onEdit?.(field.id)}>
-                  <EntryRow field={field} lockable={field.step === "design"} />
+                  <EntryRow field={field} lockable={LOCKABLE.includes(field.step)} />
                 </div>
-              )
-            )}
+              );
+            })}
           </details>
         );
       })}

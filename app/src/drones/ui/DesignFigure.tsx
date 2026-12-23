@@ -6,14 +6,17 @@ import {
   SPAN,
   TAILPLANE,
   TIP_CHORD,
+  type Body,
   type Geometry,
   type Surface,
 } from "../model/designFields";
 import { toText } from "../model/fields";
-import { bodyTopAt } from "../model/geometry";
+import { bodyCutAt, bodyCuts, bodyLoop, cutRing } from "../model/geometry";
+import { seatOf } from "../model/mesh";
 
 const WIDTH = 900;
 const HEIGHT = 500;
+const OUTLINE_CUTS = 48;
 const MARGIN = { side: 112, top: 50, bottom: 24 };
 
 const partsOf = ({ surfaces, wing }: Geometry) =>
@@ -24,10 +27,7 @@ const tipOf = ({ stations }: Surface) => stations[stations.length - 1];
 const riseOf = (part: Surface) =>
   tipOf(part).y * Math.tan((part.dihedralDeg * Math.PI) / 180);
 
-const finBase = (part: Surface, { body }: Geometry) => {
-  const [root] = part.stations;
-  return body ? bodyTopAt(body, root.x + root.chord / 2) : 0;
-};
+const finBase = (part: Surface, { body }: Geometry) => seatOf(part, body).base;
 
 /** Corner points of the right side, root leading edge first. */
 const rightOutline = ({ stations }: Surface) => [
@@ -50,7 +50,9 @@ function extent(shape: Geometry, view: "plan" | "front") {
           part.vertical
             ? [-(finBase(part, shape) + tipOf(part).y)]
             : part.stations.flatMap((s) => {
-                const up = s.y * Math.tan((part.dihedralDeg * Math.PI) / 180);
+                const up =
+                  seatOf(part, body).centre +
+                  s.y * Math.tan((part.dihedralDeg * Math.PI) / 180);
                 const radius = ((shape.thickness ?? 0) * s.chord) / 2;
                 return [-up - radius, -up + radius];
               })
@@ -59,9 +61,23 @@ function extent(shape: Geometry, view: "plan" | "front") {
     downs.push(
       ...(view === "plan"
         ? [body.noseX, body.noseX + body.length]
-        : [-body.height / 2, body.height / 2])
+        : bodyCuts(body, OUTLINE_CUTS).flatMap((along) => {
+            const { centre, height } = bodyCutAt(body, along);
+            return [-centre - height / 2, -centre + height / 2];
+          }))
     );
   return { half, first: Math.min(...downs), last: Math.max(...downs) };
+}
+
+/** The body from the front: each cross-section, or its widest when smooth. */
+function frontLoops(body: Body): [number, number][][] {
+  const cuts = body.sections?.map(({ at }) => at * body.length) ?? [
+    body.length / 2,
+  ];
+  return cuts.map((along) => {
+    const cut = bodyCutAt(body, along);
+    return cutRing(cut, 96).map(([y, z]) => [-cut.centre - z, y]);
+  });
 }
 
 /** A dimensioned plan or front view. `parent` is drawn behind at one scale. */
@@ -112,6 +128,7 @@ export function DesignFigure({
     }
     if (shape.thickness) {
       const angle = Math.tan((part.dihedralDeg * Math.PI) / 180);
+      const { centre: seat } = seatOf(part, shape.body);
       const sections = [
         ...part.stations
           .slice(1)
@@ -124,7 +141,11 @@ export function DesignFigure({
           (s) =>
             across(s.y) +
             "," +
-            down(-Math.abs(s.y) * angle + (n * s.chord * shape.thickness!) / 2)
+            down(
+              -seat -
+                Math.abs(s.y) * angle +
+                (n * s.chord * shape.thickness!) / 2
+            )
         );
       return "M" + [...side(-1), ...side(1).reverse()].join("L") + "Z";
     }
@@ -159,11 +180,15 @@ export function DesignFigure({
           )
         )}
         {body ? (
-          <ellipse
-            cx={centre}
-            cy={view === "plan" ? down(body.noseX + body.length / 2) : down(0)}
-            rx={(body.width / 2) * scale}
-            ry={((view === "plan" ? body.length : body.height) / 2) * scale}
+          <path
+            d={(view === "plan" ? [bodyLoop(body)] : frontLoops(body))
+              .map(
+                (loop) =>
+                  `M${loop
+                    .map(([along, out]) => `${across(out)} ${down(along)}`)
+                    .join("L")}Z`
+              )
+              .join("")}
             {...line}
           />
         ) : null}

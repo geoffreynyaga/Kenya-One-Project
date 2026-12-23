@@ -43,6 +43,7 @@ const DRAFTS = values(LAUNCH).flatMap((launch) =>
               timeMeasure,
               payloadEvent,
               outline,
+              bodyShape: outline === "cranked" ? "sections" : "ellipse",
               payloadMass: payloadEvent === "retain" ? "0" : "1",
               ...(outline === "cranked" && { hardwareId: "x2820-920-11-3700" }),
             })
@@ -93,10 +94,14 @@ test("the complete designs calculate and the others draw", () => {
       expect([id, evaluate(draft).status]).toEqual([id, "ok"]);
       expect([id, [...openSteps(draft)]]).toEqual([id, []]);
     } else {
-      const open = openStarts(draft, starts, "design").map(({ field }) => field.id);
+      const open = openStarts(draft, starts).map(({ field }) => field.id);
       expect([id, open]).toEqual([
         id,
-        expect.arrayContaining(designFields(draft).map((field) => field.id)),
+        expect.arrayContaining(
+          designFields(draft)
+            .filter((field) => !("fallback" in field))
+            .map((field) => field.id)
+        ),
       ]);
     }
   }

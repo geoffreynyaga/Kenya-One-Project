@@ -9,6 +9,7 @@ import {
   CRUISE_DATUM,
   LAUNCH_ELEVATION,
 } from "./altitudeFields";
+import { sectionsProblem } from "./bodySections";
 import { configurationConflicts, type Conflict } from "./components";
 import { designFields } from "./designFields";
 import { ENERGY_FIELDS } from "./energyFields";
@@ -76,6 +77,7 @@ export function requiredFields(draft: Draft): FieldSpec[] {
 export function problemWith(draft: Draft, field: FieldSpec): string | null {
   if (field.kind === "choice")
     return readChoice(draft, field) ? null : "Choose one.";
+  if (field.kind === "sections") return sectionsProblem(draft);
   const reading = readNumber(draft, field);
   if (field.optional && reading.status === "missing") return null;
   return reading.status === "ok" ? null : reading.message;
@@ -99,10 +101,12 @@ export function requirementsOf(draft: Draft): Requirement[] {
   return requiredFields(draft).map((field) => {
     const problem = problemWith(draft, field);
     if (problem) return { field, value: null, problem };
-    const value =
-      field.kind === "choice"
-        ? optionLabel(field, readChoice(draft, field))
-        : `${Number(draft.choices[field.id])} ${unitOf(draft, field.step, field.unit)}`;
+    const text = draft.choices[field.id];
+    let value = text;
+    if (field.kind === "choice")
+      value = optionLabel(field, readChoice(draft, field));
+    else if (field.kind === "number")
+      value = `${Number(text)} ${unitOf(draft, field.step, field.unit)}`;
     return { field, value, problem };
   });
 }

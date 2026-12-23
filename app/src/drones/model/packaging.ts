@@ -10,6 +10,7 @@ import {
 } from "./equipment";
 import { readChoice, readText } from "./fields";
 import { MOUNT } from "./payloadFields";
+import { stretchHolding } from "./geometry";
 import type { Draft } from "./study";
 
 export const pointMass = (p: Part) =>
@@ -21,10 +22,20 @@ export interface Clash {
 }
 
 // The largest absolute y and z occur at a box corner. Intersect that line
-// with the ellipsoid, then inset each end by half the package length.
+// with the body, then inset each end by half the package length.
 export function bodyRail(body: Body, part: Part): [number, number] | null {
   if (!part.sizeMm) return null;
   const [length, width, height] = part.sizeMm;
+  if (body.sections) {
+    const held = stretchHolding(
+      body,
+      [part.point[1], part.point[2]],
+      [width / 1000, height / 1000]
+    );
+    if (!held) return null;
+    const [low, high] = held.map((along) => (body.noseX + along) * 1000);
+    return high - low >= length ? [low + length / 2, high - length / 2] : null;
+  }
   const [, y, z] = part.point;
   const cross =
     ((2 * Math.abs(y) + width / 1000) / body.width) ** 2 +

@@ -1,4 +1,6 @@
+import { BODY_SECTIONS } from "./bodySections";
 import {
+  BODY_SHAPE,
   BREAK_CHORD,
   designGroups,
   geometryOf,
@@ -44,7 +46,10 @@ export function resizeWing(
 
   const follows = designGroups(preview)
     .filter(({ title }) => title !== "Wing")
-    .flatMap(({ fields }) => fields.map(({ id }) => id));
+    .flatMap(({ fields }) => fields)
+    // The shape is in shares of the size, so it holds at any size.
+    .filter(({ id }) => id !== BODY_SHAPE.id && id !== BODY_SECTIONS.id)
+    .map(({ id }) => id);
   const positions = Object.keys(draft.choices).filter((id) =>
     POSITION.test(id)
   );

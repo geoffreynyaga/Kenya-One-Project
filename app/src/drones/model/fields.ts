@@ -20,6 +20,8 @@ export interface ChoiceOption {
 export interface ChoiceField extends FieldBase {
   kind: "choice";
   options: readonly ChoiceOption[];
+  /** What a study saved before this choice existed was drawn as. */
+  fallback?: string;
 }
 
 export interface NumberField extends FieldBase {
@@ -36,7 +38,12 @@ export interface NumberField extends FieldBase {
   optional?: boolean;
 }
 
-export type FieldSpec = ChoiceField | NumberField;
+/** The cross-sections of the body, kept as one entry. */
+export interface SectionsField extends FieldBase {
+  kind: "sections";
+}
+
+export type FieldSpec = ChoiceField | NumberField | SectionsField;
 
 export type Reading =
   | { status: "ok"; value: number }
@@ -70,7 +77,7 @@ export const toText = (value: number, decimals = 4): string =>
 
 /** The confirmed option for `field`, or null when there is none to rely on. */
 export function readChoice(draft: Draft, field: ChoiceField): string | null {
-  const value = draft.choices[field.id];
+  const value = draft.choices[field.id] ?? field.fallback;
   if (value === undefined || draft.provisional.includes(field.id)) return null;
   return field.options.some((option) => option.value === value) ? value : null;
 }
