@@ -1,5 +1,6 @@
 import type { Geometry } from "../model/designFields";
-import { BOOM_MM, type Part } from "../model/equipment";
+import { boomPairs } from "../model/boom";
+import type { Part } from "../model/equipment";
 import { bodyLoop } from "../model/geometry";
 
 const PADDING = 1.06;
@@ -79,7 +80,7 @@ export function PlanView({
       strokeWidth="1.2"
       strokeLinejoin="round"
     >
-      <Booms lifts={drives.filter(({ kind }) => kind === "lift")} />
+      <Booms drives={drives} />
       {parts.map(({ id, stations }) => {
         const right = [
           ...stations.map(({ x, y }) => [y, x]),
@@ -110,20 +111,18 @@ export function PlanView({
 }
 
 /** A tube from the front to the rear lift motor on each side. */
-function Booms({ lifts }: { lifts: Part[] }) {
-  return [-1, 1].map((side) => {
-    const pair = lifts.filter(({ point }) => Math.sign(point[1]) === side);
-    if (pair.length < 2) return null;
-    const xs = pair.map(({ point }) => point[0]);
-    const width = BOOM_MM / 1000;
+function Booms({ drives }: { drives: Part[] }) {
+  return boomPairs(drives).map(([front, rear]) => {
+    if (!front.boomMm) return null;
+    const width = front.boomMm / 1000;
     return (
       <rect
-        key={side}
+        key={front.id}
         vectorEffect="non-scaling-stroke"
-        x={pair[0].point[1] - width / 2}
-        y={Math.min(...xs)}
+        x={front.point[1] - width / 2}
+        y={front.point[0]}
         width={width}
-        height={Math.max(...xs) - Math.min(...xs)}
+        height={rear.point[0] - front.point[0]}
       />
     );
   });

@@ -31,6 +31,7 @@ import { useStudy } from "../state/StudyProvider";
 import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { ButtonLink, SELECT, Todo } from "../ui/controls";
+import { BoomSize } from "../ui/BoomSize";
 import { HoverBalance } from "../ui/HoverBalance";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LiftPicker } from "../ui/LiftPicker";
@@ -267,7 +268,10 @@ export function EquipmentStep() {
               />
             </PanelSection>
             {lifted ? (
-              <HoverBalance parts={parts} cg={cg} massKg={total} />
+              <>
+                <HoverBalance parts={parts} cg={cg} massKg={total} />
+                <BoomSize parts={parts} />
+              </>
             ) : null}
             <PanelSection title={selected.name}>
               <PartPosition part={selected} geometry={geometry} write={write} />

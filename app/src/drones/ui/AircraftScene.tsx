@@ -14,7 +14,8 @@ import {
   type Face,
   type Point,
 } from "../model/mesh";
-import { BOOM_MM, drawnSize, type Part } from "../model/equipment";
+import { boomPairs } from "../model/boom";
+import { drawnSize, type Part } from "../model/equipment";
 import { toText } from "../model/fields";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
 import { BLADES_NAME, BLUR_NAME, wash, WASH_RADII } from "./sceneRotor";
@@ -642,18 +643,19 @@ function createScene(host: HTMLDivElement, props: Props) {
   /** A tube under each pair of lift motors, from the front one to the rear. */
   function layBooms() {
     dispose(booms);
-    const lifts = current.parts.filter(({ kind }) => kind === "lift");
-    for (let i = 0; i + 1 < lifts.length; i += 2) {
-      const [from, to] = lifts.slice(i, i + 2).map((part) => {
-        const drop = ((drawnSize(part)?.[2] ?? 0) + BOOM_MM) / 2000;
+    for (const pair of boomPairs(current.parts)) {
+      const { boomMm } = pair[0];
+      if (!boomMm) continue;
+      const [from, to] = pair.map((part) => {
+        const drop = ((drawnSize(part)?.[2] ?? 0) + boomMm) / 2000;
         const at = gear.getObjectByName(part.id)!.position.clone();
         return at.setZ(at.z - drop);
       });
       const along = to.clone().sub(from);
       const tube = new T.Mesh(
         new T.CylinderGeometry(
-          BOOM_MM / 2000,
-          BOOM_MM / 2000,
+          boomMm / 2000,
+          boomMm / 2000,
           along.length(),
           20
         ),

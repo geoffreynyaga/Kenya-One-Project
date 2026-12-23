@@ -1,3 +1,4 @@
+import { BOOM_FIELDS } from "./boom";
 import { powerFields } from "./powerSystem";
 import {
   ALTITUDE_UNIT,
@@ -17,6 +18,7 @@ import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
 import { landingField, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT } from "./layoutFields";
+import { hasLiftRotors } from "./liftSystem";
 import { LIMITS } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
 import {
@@ -127,6 +129,7 @@ export function missionConflicts(draft: Draft): Conflict[] {
 export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...requiredFields(draft),
   ...designFields(draft),
+  ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
   ...powerFields(draft, SIZING_FIELDS),
   ...powerFields(draft, ENERGY_FIELDS),
   ...evidenceFields(draft),

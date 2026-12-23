@@ -46,7 +46,10 @@ const DRAFTS = values(LAUNCH).flatMap((launch) =>
               outline,
               bodyShape: outline === "cranked" ? "sections" : "ellipse",
               payloadMass: payloadEvent === "retain" ? "0" : "1",
-              ...(outline === "cranked" && { hardwareId: "x2820-920-11-3700" }),
+              ...(outline === "cranked" && {
+                hardwareId: "x2820-920-11-3700",
+                lift: "separate",
+              }),
             })
           )
         )
