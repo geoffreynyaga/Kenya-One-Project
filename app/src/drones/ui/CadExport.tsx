@@ -45,7 +45,7 @@ export function CadExport(input: CadInput) {
       title="Airframe and equipment · DRAFT"
       hint={{
         label: "Airframe and equipment files",
-        body: "STEP holds a faceted airframe and the equipment boxes, in mm. The plan adds propeller diameters. The JSON keeps editable inputs and open checks.",
+        body: "STEP holds the smooth outside of the airframe, the booms and the equipment boxes, in mm. The plan adds propeller diameters. The JSON keeps editable inputs and open checks.",
       }}
     >
       <div className="flex flex-col gap-2">
