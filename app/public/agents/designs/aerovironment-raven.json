@@ -11,6 +11,7 @@
       "choices": {
         "launch": "hand",
         "layout": "conventional",
+        "bodyShape": "sections",
         "motorCount": "1",
         "referenceAirframe": "aerovironment-raven"
       },

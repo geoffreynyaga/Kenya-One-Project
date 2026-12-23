@@ -64,6 +64,7 @@ import {
   TIME_MEASURE,
   TIME_UNIT,
 } from "../model/timeFields";
+import { FUSELAGES_PATH } from "./fuselageFile";
 
 const designPath = (id: string) => `/agents/designs/${id}.json`;
 
@@ -607,6 +608,12 @@ ${annotated()}
 Each file imports as it is. The person can also pick one in the app at /drones/create, under Start from. The first ${complete.length} are complete studies with every entry filled in. The rest name a real aircraft in referenceAirframe, and the app fills in its published figures as PROVISIONAL.
 
 ${DESIGN_LINKS}
+
+## Fuselages
+
+[fuselages.json](${FUSELAGES_PATH}) holds the bodies of real drones: length, width and height, and the width, height, corner radius and place of each cross-section in millimetres. Each says whether its sizes are published or read from pictures. Nearly all are boxes with rounded corners, not tubes.
+
+To draw a body, pick the aircraft closest in layout and size. Set bodyShape to sections and copy its bodySections. Then set bodyLength, bodyWidth and bodyHeight for the new design. The cross-sections are shares of those three, so the outline stretches to fit.
 
 ## Published figures
 

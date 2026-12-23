@@ -13,6 +13,7 @@
         "layout": "conventional",
         "lift": "tilt",
         "material": "composite",
+        "bodyShape": "sections",
         "motorCount": "2",
         "referenceAirframe": "arace-griffin-pro"
       },

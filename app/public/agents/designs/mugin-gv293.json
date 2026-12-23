@@ -13,6 +13,7 @@
         "layout": "conventional",
         "lift": "separate",
         "material": "carbon fibre",
+        "bodyShape": "sections",
         "motorCount": "1",
         "referenceAirframe": "mugin-gv293"
       },

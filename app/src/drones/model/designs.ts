@@ -5,6 +5,8 @@ import {
 import handLaunched from "./designs/hand-launched-survey.json";
 import tailSitter from "./designs/tail-sitter-inspection.json";
 import vtol from "./designs/vtol-survey.json";
+import { BODY_SHAPE } from "./designFields";
+import { FUSELAGE_BASIS, fuselageOf } from "./fuselages";
 import { LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT, MATERIAL_ID } from "./layoutFields";
 import { AIRFRAMES } from "./referenceAirframes";
@@ -35,6 +37,7 @@ const range = ([low, high]: [number, number]) =>
   low === high ? `${low}` : `${low} to ${high}`;
 
 function fromCommercial(aircraft: CommercialAircraft): ExistingDesign {
+  const fuselage = fuselageOf(aircraft.id);
   const { spanM, lengthM, wingAreaM2, takeoffKg, payloadKg } = aircraft;
   const { cruiseMps, material, emptyKg, stallMps, endurance } = aircraft;
   const facts = [
@@ -71,6 +74,7 @@ function fromCommercial(aircraft: CommercialAircraft): ExistingDesign {
     facts,
     note: [
       `The ${list(published)} ${published.length > 1 ? "are published. They start as estimates" : "is published. It starts as an estimate"} to confirm, like the rest.`,
+      fuselage && FUSELAGE_BASIS[fuselage.basis],
       aircraft.drawn,
       aircraft.engine &&
         "The real one cruises on an engine. Only battery flight is worked out here, so expect a shorter flight.",
@@ -84,6 +88,7 @@ function fromCommercial(aircraft: CommercialAircraft): ExistingDesign {
       [LAYOUT.id]: aircraft.layout,
       ...(aircraft.lift && { [LIFT.id]: aircraft.lift }),
       ...(material && { [MATERIAL_ID]: material }),
+      ...(fuselage && { [BODY_SHAPE.id]: "sections" }),
       motorCount: aircraft.motors,
       referenceAirframe: aircraft.id,
     },
@@ -128,6 +133,7 @@ export const DESIGNS: ExistingDesign[] = [
     choices: {
       [LAUNCH.id]: "wheels",
       [LAYOUT.id]: "conventional",
+      [BODY_SHAPE.id]: "sections",
       referenceAirframe: id,
     },
   })),

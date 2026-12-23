@@ -1,0 +1,3666 @@
+{
+  "about": "Bodies of real drones as cross-sections from front to back. Each is a rectangle with rounded corners. The outside runs smoothly from one to the next. A null length or distance is not published. Copy bodySections into a study file as it is, with bodyShape set to sections.",
+  "fuselages": [
+    {
+      "id": "decode1",
+      "name": "University of Southampton Decode-1",
+      "source": {
+        "name": "Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables 11.3, 11.8–9"
+      },
+      "basis": "The body width and height are published. Its outline is from pictures. Width and height are published. The outline is from a picture in flight.",
+      "lengthMm": 1934,
+      "widthMm": 150,
+      "heightMm": 200,
+      "bodySections": "0 40 40 100 -4; 2 66 66 80 -3; 6 90 90 55 -1; 11 100 100 42 0; 52 100 100 42 0; 60 72 70 50 6; 66 38 32 80 12; 100 34 28 100 12",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 60,
+          "heightMm": 80,
+          "cornerRadiusMm": 30,
+          "middleAboveWingRootMm": -8
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 39,
+          "widthMm": 99,
+          "heightMm": 132,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": -6
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 116,
+          "widthMm": 135,
+          "heightMm": 180,
+          "cornerRadiusMm": 37,
+          "middleAboveWingRootMm": -2
+        },
+        {
+          "fromFrontPercent": 11,
+          "fromFrontMm": 213,
+          "widthMm": 150,
+          "heightMm": 200,
+          "cornerRadiusMm": 32,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 52,
+          "fromFrontMm": 1006,
+          "widthMm": 150,
+          "heightMm": 200,
+          "cornerRadiusMm": 32,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1161,
+          "widthMm": 108,
+          "heightMm": 140,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": 12
+        },
+        {
+          "fromFrontPercent": 66,
+          "fromFrontMm": 1277,
+          "widthMm": 57,
+          "heightMm": 64,
+          "cornerRadiusMm": 23,
+          "middleAboveWingRootMm": 24
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1934,
+          "widthMm": 51,
+          "heightMm": 56,
+          "cornerRadiusMm": 26,
+          "middleAboveWingRootMm": 24
+        }
+      ]
+    },
+    {
+      "id": "decode2",
+      "name": "University of Southampton Decode-2",
+      "source": {
+        "name": "Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables 11.11–13"
+      },
+      "basis": "The body width and height are published. Its outline is from pictures. Width and height are published. The outline is taken to be that of Decode-1.",
+      "lengthMm": 2447,
+      "widthMm": 250,
+      "heightMm": 225,
+      "bodySections": "0 40 40 100 -4; 2 66 66 80 -3; 6 90 90 55 -1; 11 100 100 42 0; 52 100 100 42 0; 60 72 70 50 6; 66 26 30 80 12; 100 22 26 100 12",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 100,
+          "heightMm": 90,
+          "cornerRadiusMm": 45,
+          "middleAboveWingRootMm": -9
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 49,
+          "widthMm": 165,
+          "heightMm": 149,
+          "cornerRadiusMm": 59,
+          "middleAboveWingRootMm": -7
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 147,
+          "widthMm": 225,
+          "heightMm": 203,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": -2
+        },
+        {
+          "fromFrontPercent": 11,
+          "fromFrontMm": 269,
+          "widthMm": 250,
+          "heightMm": 225,
+          "cornerRadiusMm": 47,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 52,
+          "fromFrontMm": 1272,
+          "widthMm": 250,
+          "heightMm": 225,
+          "cornerRadiusMm": 47,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1468,
+          "widthMm": 180,
+          "heightMm": 158,
+          "cornerRadiusMm": 39,
+          "middleAboveWingRootMm": 14
+        },
+        {
+          "fromFrontPercent": 66,
+          "fromFrontMm": 1615,
+          "widthMm": 65,
+          "heightMm": 68,
+          "cornerRadiusMm": 26,
+          "middleAboveWingRootMm": 27
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 2447,
+          "widthMm": 55,
+          "heightMm": 59,
+          "cornerRadiusMm": 28,
+          "middleAboveWingRootMm": 27
+        }
+      ]
+    },
+    {
+      "id": "spotter",
+      "name": "University of Southampton SPOTTER",
+      "source": {
+        "name": "Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables 11.15–17"
+      },
+      "basis": "The body width and height are published. Its outline is from pictures. Width and height are published for each of its two engine bodies, of which one is drawn. The outline is from a picture in flight.",
+      "lengthMm": 2366,
+      "widthMm": 125,
+      "heightMm": 125,
+      "bodySections": "0 56 56 90 0; 5 78 78 80 0; 14 96 96 72 0; 22 100 100 70 0; 48 100 100 70 0; 58 74 74 80 6; 66 34 34 100 12; 100 28 28 100 12",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 70,
+          "heightMm": 70,
+          "cornerRadiusMm": 32,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 5,
+          "fromFrontMm": 118,
+          "widthMm": 98,
+          "heightMm": 98,
+          "cornerRadiusMm": 39,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 14,
+          "fromFrontMm": 331,
+          "widthMm": 120,
+          "heightMm": 120,
+          "cornerRadiusMm": 43,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 22,
+          "fromFrontMm": 521,
+          "widthMm": 125,
+          "heightMm": 125,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": 1136,
+          "widthMm": 125,
+          "heightMm": 125,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 58,
+          "fromFrontMm": 1372,
+          "widthMm": 93,
+          "heightMm": 93,
+          "cornerRadiusMm": 37,
+          "middleAboveWingRootMm": 8
+        },
+        {
+          "fromFrontPercent": 66,
+          "fromFrontMm": 1562,
+          "widthMm": 43,
+          "heightMm": 43,
+          "cornerRadiusMm": 21,
+          "middleAboveWingRootMm": 15
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 2366,
+          "widthMm": 35,
+          "heightMm": 35,
+          "cornerRadiusMm": 18,
+          "middleAboveWingRootMm": 15
+        }
+      ]
+    },
+    {
+      "id": "mugin-ev350",
+      "name": "Mugin EV350",
+      "source": {
+        "name": "Mugin EV350 figures",
+        "url": "https://www.muginuav.com/product/mugin-ev350-carbon-fiber-full-electric-vtol-uav-platform/"
+      },
+      "basis": "The body is estimated from pictures. The body of the Mugin EV460 scaled by span.",
+      "lengthMm": 1860,
+      "widthMm": 235,
+      "heightMm": 265,
+      "bodySections": "0 20 18 100 -12; 2 44 40 90 -10; 6 68 64 70 -7; 12 88 86 58 -3; 20 100 100 52 0; 46 100 100 52 0; 54 84 82 56 4; 60 52 52 70 10; 64 20 20 100 16; 100 14 14 100 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 47,
+          "heightMm": 48,
+          "cornerRadiusMm": 24,
+          "middleAboveWingRootMm": -32
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 37,
+          "widthMm": 103,
+          "heightMm": 106,
+          "cornerRadiusMm": 47,
+          "middleAboveWingRootMm": -27
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 112,
+          "widthMm": 160,
+          "heightMm": 170,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": -19
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 223,
+          "widthMm": 207,
+          "heightMm": 228,
+          "cornerRadiusMm": 60,
+          "middleAboveWingRootMm": -8
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 372,
+          "widthMm": 235,
+          "heightMm": 265,
+          "cornerRadiusMm": 61,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 46,
+          "fromFrontMm": 856,
+          "widthMm": 235,
+          "heightMm": 265,
+          "cornerRadiusMm": 61,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 1004,
+          "widthMm": 197,
+          "heightMm": 217,
+          "cornerRadiusMm": 55,
+          "middleAboveWingRootMm": 11
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1116,
+          "widthMm": 122,
+          "heightMm": 138,
+          "cornerRadiusMm": 43,
+          "middleAboveWingRootMm": 27
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 1190,
+          "widthMm": 47,
+          "heightMm": 53,
+          "cornerRadiusMm": 24,
+          "middleAboveWingRootMm": 42
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1860,
+          "widthMm": 33,
+          "heightMm": 37,
+          "cornerRadiusMm": 16,
+          "middleAboveWingRootMm": 42
+        }
+      ]
+    },
+    {
+      "id": "mugin-ev460",
+      "name": "Mugin EV460",
+      "source": {
+        "name": "Mugin EV460 figures",
+        "url": "https://www.muginuav.com/product/mugin-ev460-full-electric-carbon-fiber-uav-platform-10kg-payload/"
+      },
+      "basis": "The body width and height are published. Its outline is from pictures. The inside is published as 295 mm wide and 331 mm high. A 5 mm wall is added all round.",
+      "lengthMm": 2180,
+      "widthMm": 305,
+      "heightMm": 341,
+      "bodySections": "0 20 18 100 -12; 2 44 40 90 -10; 6 68 64 70 -7; 12 88 86 58 -3; 20 100 100 52 0; 46 100 100 52 0; 54 84 82 56 4; 60 52 52 70 10; 64 20 20 100 16; 100 14 14 100 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 61,
+          "heightMm": 61,
+          "cornerRadiusMm": 31,
+          "middleAboveWingRootMm": -41
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 44,
+          "widthMm": 134,
+          "heightMm": 136,
+          "cornerRadiusMm": 60,
+          "middleAboveWingRootMm": -34
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 131,
+          "widthMm": 207,
+          "heightMm": 218,
+          "cornerRadiusMm": 73,
+          "middleAboveWingRootMm": -24
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 262,
+          "widthMm": 268,
+          "heightMm": 293,
+          "cornerRadiusMm": 78,
+          "middleAboveWingRootMm": -10
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 436,
+          "widthMm": 305,
+          "heightMm": 341,
+          "cornerRadiusMm": 79,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 46,
+          "fromFrontMm": 1003,
+          "widthMm": 305,
+          "heightMm": 341,
+          "cornerRadiusMm": 79,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 1177,
+          "widthMm": 256,
+          "heightMm": 280,
+          "cornerRadiusMm": 72,
+          "middleAboveWingRootMm": 14
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1308,
+          "widthMm": 159,
+          "heightMm": 177,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": 34
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 1395,
+          "widthMm": 61,
+          "heightMm": 68,
+          "cornerRadiusMm": 31,
+          "middleAboveWingRootMm": 55
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 2180,
+          "widthMm": 43,
+          "heightMm": 48,
+          "cornerRadiusMm": 21,
+          "middleAboveWingRootMm": 55
+        }
+      ]
+    },
+    {
+      "id": "mugin-gv293",
+      "name": "Mugin GV293",
+      "source": {
+        "name": "Mugin GV293 figures",
+        "url": "https://www.muginuav.com/product/mugin-2-pro-2930mm-h-tail-full-carbon-fiber-vtol-uav-platform/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 2021,
+      "widthMm": 220,
+      "heightMm": 250,
+      "bodySections": "0 20 18 100 -12; 2 44 40 90 -10; 6 68 64 70 -7; 12 88 86 58 -3; 20 100 100 52 0; 46 100 100 52 0; 54 84 82 56 4; 60 52 52 70 10; 64 20 20 100 16; 100 14 14 100 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 44,
+          "heightMm": 45,
+          "cornerRadiusMm": 22,
+          "middleAboveWingRootMm": -30
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 40,
+          "widthMm": 97,
+          "heightMm": 100,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": -25
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 121,
+          "widthMm": 150,
+          "heightMm": 160,
+          "cornerRadiusMm": 52,
+          "middleAboveWingRootMm": -17
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 243,
+          "widthMm": 194,
+          "heightMm": 215,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": -7
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 404,
+          "widthMm": 220,
+          "heightMm": 250,
+          "cornerRadiusMm": 57,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 46,
+          "fromFrontMm": 930,
+          "widthMm": 220,
+          "heightMm": 250,
+          "cornerRadiusMm": 57,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 1091,
+          "widthMm": 185,
+          "heightMm": 205,
+          "cornerRadiusMm": 52,
+          "middleAboveWingRootMm": 10
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1213,
+          "widthMm": 114,
+          "heightMm": 130,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": 25
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 1293,
+          "widthMm": 44,
+          "heightMm": 50,
+          "cornerRadiusMm": 22,
+          "middleAboveWingRootMm": 40
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 2021,
+          "widthMm": 31,
+          "heightMm": 35,
+          "cornerRadiusMm": 15,
+          "middleAboveWingRootMm": 40
+        }
+      ]
+    },
+    {
+      "id": "mugin-gv360",
+      "name": "Mugin GV360",
+      "source": {
+        "name": "Mugin GV360 figures",
+        "url": "https://www.muginuav.com/product/mugin-3-pro-3600mm-carbon-fiber-vtol-uav/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 2420,
+      "widthMm": 240,
+      "heightMm": 270,
+      "bodySections": "0 20 18 100 -12; 2 44 40 90 -10; 6 68 64 70 -7; 12 88 86 58 -3; 20 100 100 52 0; 46 100 100 52 0; 54 84 82 56 4; 60 52 52 70 10; 64 20 20 100 16; 100 14 14 100 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 48,
+          "heightMm": 49,
+          "cornerRadiusMm": 24,
+          "middleAboveWingRootMm": -32
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 48,
+          "widthMm": 106,
+          "heightMm": 108,
+          "cornerRadiusMm": 48,
+          "middleAboveWingRootMm": -27
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 145,
+          "widthMm": 163,
+          "heightMm": 173,
+          "cornerRadiusMm": 57,
+          "middleAboveWingRootMm": -19
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 290,
+          "widthMm": 211,
+          "heightMm": 232,
+          "cornerRadiusMm": 61,
+          "middleAboveWingRootMm": -8
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 484,
+          "widthMm": 240,
+          "heightMm": 270,
+          "cornerRadiusMm": 62,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 46,
+          "fromFrontMm": 1113,
+          "widthMm": 240,
+          "heightMm": 270,
+          "cornerRadiusMm": 62,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 1307,
+          "widthMm": 202,
+          "heightMm": 221,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": 11
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1452,
+          "widthMm": 125,
+          "heightMm": 140,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": 27
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 1549,
+          "widthMm": 48,
+          "heightMm": 54,
+          "cornerRadiusMm": 24,
+          "middleAboveWingRootMm": 43
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 2420,
+          "widthMm": 34,
+          "heightMm": 38,
+          "cornerRadiusMm": 17,
+          "middleAboveWingRootMm": 43
+        }
+      ]
+    },
+    {
+      "id": "mugin-gv400",
+      "name": "Mugin GV400",
+      "source": {
+        "name": "Mugin GV400 figures",
+        "url": "https://www.muginuav.com/product/mugin-4-pro-4000mm-h-tail-full-carbon-fiber-vtol-uav-platform/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 2021,
+      "widthMm": 240,
+      "heightMm": 270,
+      "bodySections": "0 20 18 100 -12; 2 44 40 90 -10; 6 68 64 70 -7; 12 88 86 58 -3; 20 100 100 52 0; 46 100 100 52 0; 54 84 82 56 4; 60 52 52 70 10; 64 20 20 100 16; 100 14 14 100 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 48,
+          "heightMm": 49,
+          "cornerRadiusMm": 24,
+          "middleAboveWingRootMm": -32
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 40,
+          "widthMm": 106,
+          "heightMm": 108,
+          "cornerRadiusMm": 48,
+          "middleAboveWingRootMm": -27
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 121,
+          "widthMm": 163,
+          "heightMm": 173,
+          "cornerRadiusMm": 57,
+          "middleAboveWingRootMm": -19
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 243,
+          "widthMm": 211,
+          "heightMm": 232,
+          "cornerRadiusMm": 61,
+          "middleAboveWingRootMm": -8
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 404,
+          "widthMm": 240,
+          "heightMm": 270,
+          "cornerRadiusMm": 62,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 46,
+          "fromFrontMm": 930,
+          "widthMm": 240,
+          "heightMm": 270,
+          "cornerRadiusMm": 62,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 1091,
+          "widthMm": 202,
+          "heightMm": 221,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": 11
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1213,
+          "widthMm": 125,
+          "heightMm": 140,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": 27
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 1293,
+          "widthMm": 48,
+          "heightMm": 54,
+          "cornerRadiusMm": 24,
+          "middleAboveWingRootMm": 43
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 2021,
+          "widthMm": 34,
+          "heightMm": 38,
+          "cornerRadiusMm": 17,
+          "middleAboveWingRootMm": 43
+        }
+      ]
+    },
+    {
+      "id": "mugin-gv472",
+      "name": "Mugin GV472",
+      "source": {
+        "name": "Mugin GV472 figures",
+        "url": "https://www.muginuav.com/product/mugin-4720mm-h-tail-pro-carbon-fiber/"
+      },
+      "basis": "The body width and height are published. Its outline is from pictures. The inside is published as 262 mm wide and 293 mm high. A 5 mm wall is added all round.",
+      "lengthMm": 2450,
+      "widthMm": 272,
+      "heightMm": 303,
+      "bodySections": "0 20 18 100 -12; 2 44 40 90 -10; 6 68 64 70 -7; 12 88 86 58 -3; 20 100 100 52 0; 46 100 100 52 0; 54 84 82 56 4; 60 52 52 70 10; 64 20 20 100 16; 100 14 14 100 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 54,
+          "heightMm": 55,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": -36
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 49,
+          "widthMm": 120,
+          "heightMm": 121,
+          "cornerRadiusMm": 54,
+          "middleAboveWingRootMm": -30
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 147,
+          "widthMm": 185,
+          "heightMm": 194,
+          "cornerRadiusMm": 65,
+          "middleAboveWingRootMm": -21
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 294,
+          "widthMm": 239,
+          "heightMm": 261,
+          "cornerRadiusMm": 69,
+          "middleAboveWingRootMm": -9
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 490,
+          "widthMm": 272,
+          "heightMm": 303,
+          "cornerRadiusMm": 71,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 46,
+          "fromFrontMm": 1127,
+          "widthMm": 272,
+          "heightMm": 303,
+          "cornerRadiusMm": 71,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 1323,
+          "widthMm": 228,
+          "heightMm": 248,
+          "cornerRadiusMm": 64,
+          "middleAboveWingRootMm": 12
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1470,
+          "widthMm": 141,
+          "heightMm": 158,
+          "cornerRadiusMm": 50,
+          "middleAboveWingRootMm": 30
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 1568,
+          "widthMm": 54,
+          "heightMm": 61,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": 48
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 2450,
+          "widthMm": 38,
+          "heightMm": 42,
+          "cornerRadiusMm": 19,
+          "middleAboveWingRootMm": 48
+        }
+      ]
+    },
+    {
+      "id": "mugin-gv500",
+      "name": "Mugin GV500",
+      "source": {
+        "name": "Mugin GV500 figures",
+        "url": "https://www.muginuav.com/product/mugin-5-pro-5000mm-super-large-vtol-uav-platform/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 3500,
+      "widthMm": 360,
+      "heightMm": 400,
+      "bodySections": "0 20 18 100 -12; 2 44 40 90 -10; 6 68 64 70 -7; 12 88 86 58 -3; 20 100 100 52 0; 46 100 100 52 0; 54 84 82 56 4; 60 52 52 70 10; 64 20 20 100 16; 100 14 14 100 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 72,
+          "heightMm": 72,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": -48
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 70,
+          "widthMm": 158,
+          "heightMm": 160,
+          "cornerRadiusMm": 71,
+          "middleAboveWingRootMm": -40
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 210,
+          "widthMm": 245,
+          "heightMm": 256,
+          "cornerRadiusMm": 86,
+          "middleAboveWingRootMm": -28
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 420,
+          "widthMm": 317,
+          "heightMm": 344,
+          "cornerRadiusMm": 92,
+          "middleAboveWingRootMm": -12
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 700,
+          "widthMm": 360,
+          "heightMm": 400,
+          "cornerRadiusMm": 94,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 46,
+          "fromFrontMm": 1610,
+          "widthMm": 360,
+          "heightMm": 400,
+          "cornerRadiusMm": 94,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 1890,
+          "widthMm": 302,
+          "heightMm": 328,
+          "cornerRadiusMm": 85,
+          "middleAboveWingRootMm": 16
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 2100,
+          "widthMm": 187,
+          "heightMm": 208,
+          "cornerRadiusMm": 66,
+          "middleAboveWingRootMm": 40
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 2240,
+          "widthMm": 72,
+          "heightMm": 80,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": 64
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 3500,
+          "widthMm": 50,
+          "heightMm": 56,
+          "cornerRadiusMm": 25,
+          "middleAboveWingRootMm": 64
+        }
+      ]
+    },
+    {
+      "id": "mugin-gv600",
+      "name": "Mugin GV600",
+      "source": {
+        "name": "Mugin GV600 figures",
+        "url": "https://www.muginuav.com/product/mugin-6000mm-extra-large-huge-vtol-uav-platform/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 3500,
+      "widthMm": 360,
+      "heightMm": 400,
+      "bodySections": "0 20 18 100 -12; 2 44 40 90 -10; 6 68 64 70 -7; 12 88 86 58 -3; 20 100 100 52 0; 46 100 100 52 0; 54 84 82 56 4; 60 52 52 70 10; 64 20 20 100 16; 100 14 14 100 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 72,
+          "heightMm": 72,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": -48
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 70,
+          "widthMm": 158,
+          "heightMm": 160,
+          "cornerRadiusMm": 71,
+          "middleAboveWingRootMm": -40
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 210,
+          "widthMm": 245,
+          "heightMm": 256,
+          "cornerRadiusMm": 86,
+          "middleAboveWingRootMm": -28
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 420,
+          "widthMm": 317,
+          "heightMm": 344,
+          "cornerRadiusMm": 92,
+          "middleAboveWingRootMm": -12
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 700,
+          "widthMm": 360,
+          "heightMm": 400,
+          "cornerRadiusMm": 94,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 46,
+          "fromFrontMm": 1610,
+          "widthMm": 360,
+          "heightMm": 400,
+          "cornerRadiusMm": 94,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 1890,
+          "widthMm": 302,
+          "heightMm": 328,
+          "cornerRadiusMm": 85,
+          "middleAboveWingRootMm": 16
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 2100,
+          "widthMm": 187,
+          "heightMm": 208,
+          "cornerRadiusMm": 66,
+          "middleAboveWingRootMm": 40
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 2240,
+          "widthMm": 72,
+          "heightMm": 80,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": 64
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 3500,
+          "widthMm": 50,
+          "heightMm": 56,
+          "cornerRadiusMm": 25,
+          "middleAboveWingRootMm": 64
+        }
+      ]
+    },
+    {
+      "id": "yangda-fw250",
+      "name": "Yangda FW250",
+      "source": {
+        "name": "Yangda FW250 figures",
+        "url": "https://www.yangdaonline.com/yangda-fw-250-fixed-wing-vtol-plane/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1400,
+      "widthMm": 190,
+      "heightMm": 200,
+      "bodySections": "0 14 14 100 -14; 3 42 40 90 -10; 8 66 64 75 -6; 16 88 88 62 -2; 26 100 100 56 0; 44 100 100 56 0; 54 80 80 60 5; 60 48 48 75 12; 64 18 18 100 18; 100 12 12 100 18",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 27,
+          "heightMm": 28,
+          "cornerRadiusMm": 13,
+          "middleAboveWingRootMm": -28
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 42,
+          "widthMm": 80,
+          "heightMm": 80,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": -20
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 112,
+          "widthMm": 125,
+          "heightMm": 128,
+          "cornerRadiusMm": 47,
+          "middleAboveWingRootMm": -12
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 224,
+          "widthMm": 167,
+          "heightMm": 176,
+          "cornerRadiusMm": 52,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 364,
+          "widthMm": 190,
+          "heightMm": 200,
+          "cornerRadiusMm": 53,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 44,
+          "fromFrontMm": 616,
+          "widthMm": 190,
+          "heightMm": 200,
+          "cornerRadiusMm": 53,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 756,
+          "widthMm": 152,
+          "heightMm": 160,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": 10
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 840,
+          "widthMm": 91,
+          "heightMm": 96,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": 24
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 896,
+          "widthMm": 34,
+          "heightMm": 36,
+          "cornerRadiusMm": 17,
+          "middleAboveWingRootMm": 36
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1400,
+          "widthMm": 23,
+          "heightMm": 24,
+          "cornerRadiusMm": 11,
+          "middleAboveWingRootMm": 36
+        }
+      ]
+    },
+    {
+      "id": "yangda-fw320",
+      "name": "Yangda FW320",
+      "source": {
+        "name": "Yangda FW320 figures",
+        "url": "https://www.yangdaonline.com/yangda-fw-320-fixed-wing-vtol-plane/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1200,
+      "widthMm": 200,
+      "heightMm": 210,
+      "bodySections": "0 14 14 100 -14; 3 42 40 90 -10; 8 66 64 75 -6; 16 88 88 62 -2; 26 100 100 56 0; 44 100 100 56 0; 54 80 80 60 5; 60 48 48 75 12; 64 18 18 100 18; 100 12 12 100 18",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 28,
+          "heightMm": 29,
+          "cornerRadiusMm": 14,
+          "middleAboveWingRootMm": -29
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 36,
+          "widthMm": 84,
+          "heightMm": 84,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": -21
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 96,
+          "widthMm": 132,
+          "heightMm": 134,
+          "cornerRadiusMm": 50,
+          "middleAboveWingRootMm": -13
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 192,
+          "widthMm": 176,
+          "heightMm": 185,
+          "cornerRadiusMm": 55,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 312,
+          "widthMm": 200,
+          "heightMm": 210,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 44,
+          "fromFrontMm": 528,
+          "widthMm": 200,
+          "heightMm": 210,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 648,
+          "widthMm": 160,
+          "heightMm": 168,
+          "cornerRadiusMm": 48,
+          "middleAboveWingRootMm": 11
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 720,
+          "widthMm": 96,
+          "heightMm": 101,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": 25
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 768,
+          "widthMm": 36,
+          "heightMm": 38,
+          "cornerRadiusMm": 18,
+          "middleAboveWingRootMm": 38
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1200,
+          "widthMm": 24,
+          "heightMm": 25,
+          "cornerRadiusMm": 12,
+          "middleAboveWingRootMm": 38
+        }
+      ]
+    },
+    {
+      "id": "yangda-sky-fury-max-hybrid",
+      "name": "Yangda Sky Fury Max Hybrid",
+      "source": {
+        "name": "Yangda Sky Fury Max Hybrid figures",
+        "url": "https://www.yangdaonline.com/yangda-sky-fury-max-hybrid-vtol-drone-airframe.html"
+      },
+      "basis": "The body is estimated from pictures. Taken from a picture from the front, against its published span.",
+      "lengthMm": 2075,
+      "widthMm": 300,
+      "heightMm": 330,
+      "bodySections": "0 14 14 100 -14; 3 42 40 90 -10; 8 66 64 75 -6; 16 88 88 62 -2; 26 100 100 56 0; 44 100 100 56 0; 54 80 80 60 5; 60 48 48 75 12; 64 18 18 100 18; 100 12 12 100 18",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 42,
+          "heightMm": 46,
+          "cornerRadiusMm": 21,
+          "middleAboveWingRootMm": -46
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 62,
+          "widthMm": 126,
+          "heightMm": 132,
+          "cornerRadiusMm": 57,
+          "middleAboveWingRootMm": -33
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 166,
+          "widthMm": 198,
+          "heightMm": 211,
+          "cornerRadiusMm": 74,
+          "middleAboveWingRootMm": -20
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 332,
+          "widthMm": 264,
+          "heightMm": 290,
+          "cornerRadiusMm": 82,
+          "middleAboveWingRootMm": -7
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 540,
+          "widthMm": 300,
+          "heightMm": 330,
+          "cornerRadiusMm": 84,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 44,
+          "fromFrontMm": 913,
+          "widthMm": 300,
+          "heightMm": 330,
+          "cornerRadiusMm": 84,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 1121,
+          "widthMm": 240,
+          "heightMm": 264,
+          "cornerRadiusMm": 72,
+          "middleAboveWingRootMm": 17
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1245,
+          "widthMm": 144,
+          "heightMm": 158,
+          "cornerRadiusMm": 54,
+          "middleAboveWingRootMm": 40
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 1328,
+          "widthMm": 54,
+          "heightMm": 59,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": 59
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 2075,
+          "widthMm": 36,
+          "heightMm": 40,
+          "cornerRadiusMm": 18,
+          "middleAboveWingRootMm": 59
+        }
+      ]
+    },
+    {
+      "id": "foxtech-baby-shark",
+      "name": "Foxtech Baby Shark 260",
+      "source": {
+        "name": "Foxtech Baby Shark 260 figures",
+        "url": "https://store.foxtech.com/baby-shark-260-vtol-new-folding-version"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1400,
+      "widthMm": 190,
+      "heightMm": 200,
+      "bodySections": "0 14 14 100 -14; 3 42 40 90 -10; 8 66 64 75 -6; 16 88 88 62 -2; 26 100 100 56 0; 44 100 100 56 0; 54 80 80 60 5; 60 48 48 75 12; 64 18 18 100 18; 100 12 12 100 18",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 27,
+          "heightMm": 28,
+          "cornerRadiusMm": 13,
+          "middleAboveWingRootMm": -28
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 42,
+          "widthMm": 80,
+          "heightMm": 80,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": -20
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 112,
+          "widthMm": 125,
+          "heightMm": 128,
+          "cornerRadiusMm": 47,
+          "middleAboveWingRootMm": -12
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 224,
+          "widthMm": 167,
+          "heightMm": 176,
+          "cornerRadiusMm": 52,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 364,
+          "widthMm": 190,
+          "heightMm": 200,
+          "cornerRadiusMm": 53,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 44,
+          "fromFrontMm": 616,
+          "widthMm": 190,
+          "heightMm": 200,
+          "cornerRadiusMm": 53,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 756,
+          "widthMm": 152,
+          "heightMm": 160,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": 10
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 840,
+          "widthMm": 91,
+          "heightMm": 96,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": 24
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 896,
+          "widthMm": 34,
+          "heightMm": 36,
+          "cornerRadiusMm": 17,
+          "middleAboveWingRootMm": 36
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1400,
+          "widthMm": 23,
+          "heightMm": 24,
+          "cornerRadiusMm": 11,
+          "middleAboveWingRootMm": 36
+        }
+      ]
+    },
+    {
+      "id": "foxtech-great-shark",
+      "name": "Foxtech Great Shark 330",
+      "source": {
+        "name": "Foxtech Great Shark 330 figures",
+        "url": "https://f.foxtech.com/manual/greatshark-manual-240113.pdf"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1750,
+      "widthMm": 230,
+      "heightMm": 250,
+      "bodySections": "0 14 14 100 -14; 3 42 40 90 -10; 8 66 64 75 -6; 16 88 88 62 -2; 26 100 100 56 0; 44 100 100 56 0; 54 80 80 60 5; 60 48 48 75 12; 64 18 18 100 18; 100 12 12 100 18",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 32,
+          "heightMm": 35,
+          "cornerRadiusMm": 16,
+          "middleAboveWingRootMm": -35
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 53,
+          "widthMm": 97,
+          "heightMm": 100,
+          "cornerRadiusMm": 43,
+          "middleAboveWingRootMm": -25
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 140,
+          "widthMm": 152,
+          "heightMm": 160,
+          "cornerRadiusMm": 57,
+          "middleAboveWingRootMm": -15
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 280,
+          "widthMm": 202,
+          "heightMm": 220,
+          "cornerRadiusMm": 63,
+          "middleAboveWingRootMm": -5
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 455,
+          "widthMm": 230,
+          "heightMm": 250,
+          "cornerRadiusMm": 64,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 44,
+          "fromFrontMm": 770,
+          "widthMm": 230,
+          "heightMm": 250,
+          "cornerRadiusMm": 64,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 945,
+          "widthMm": 184,
+          "heightMm": 200,
+          "cornerRadiusMm": 55,
+          "middleAboveWingRootMm": 13
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 1050,
+          "widthMm": 110,
+          "heightMm": 120,
+          "cornerRadiusMm": 41,
+          "middleAboveWingRootMm": 30
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 1120,
+          "widthMm": 41,
+          "heightMm": 45,
+          "cornerRadiusMm": 21,
+          "middleAboveWingRootMm": 45
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1750,
+          "widthMm": 28,
+          "heightMm": 30,
+          "cornerRadiusMm": 14,
+          "middleAboveWingRootMm": 45
+        }
+      ]
+    },
+    {
+      "id": "yangda-sky-fury",
+      "name": "Yangda Sky Fury",
+      "source": {
+        "name": "Yangda Sky Fury figures",
+        "url": "https://www.yangdaonline.com/yangda-sky-fury-electric-long-endurance-vtol-drone/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1460,
+      "widthMm": 190,
+      "heightMm": 200,
+      "bodySections": "0 12 12 100 -12; 3 42 38 85 -9; 8 68 64 68 -6; 16 90 88 55 -2; 26 100 100 48 0; 48 100 100 48 0; 62 80 78 52 6; 78 54 50 60 14; 90 38 36 75 18; 100 28 28 100 20",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 23,
+          "heightMm": 24,
+          "cornerRadiusMm": 11,
+          "middleAboveWingRootMm": -24
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 44,
+          "widthMm": 80,
+          "heightMm": 76,
+          "cornerRadiusMm": 32,
+          "middleAboveWingRootMm": -18
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 117,
+          "widthMm": 129,
+          "heightMm": 128,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": -12
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 234,
+          "widthMm": 171,
+          "heightMm": 176,
+          "cornerRadiusMm": 47,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 380,
+          "widthMm": 190,
+          "heightMm": 200,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": 701,
+          "widthMm": 190,
+          "heightMm": 200,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 62,
+          "fromFrontMm": 905,
+          "widthMm": 152,
+          "heightMm": 156,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": 12
+        },
+        {
+          "fromFrontPercent": 78,
+          "fromFrontMm": 1139,
+          "widthMm": 103,
+          "heightMm": 100,
+          "cornerRadiusMm": 30,
+          "middleAboveWingRootMm": 28
+        },
+        {
+          "fromFrontPercent": 90,
+          "fromFrontMm": 1314,
+          "widthMm": 72,
+          "heightMm": 72,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": 36
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1460,
+          "widthMm": 53,
+          "heightMm": 56,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": 40
+        }
+      ]
+    },
+    {
+      "id": "yangda-sky-fury-pro",
+      "name": "Yangda Sky Fury Pro",
+      "source": {
+        "name": "Yangda Sky Fury Pro figures",
+        "url": "https://www.yangdaonline.com/yangda-fw320-pro-vtol-drone-airframe-1788157251913889.html"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1880,
+      "widthMm": 240,
+      "heightMm": 250,
+      "bodySections": "0 12 12 100 -12; 3 42 38 85 -9; 8 68 64 68 -6; 16 90 88 55 -2; 26 100 100 48 0; 48 100 100 48 0; 62 80 78 52 6; 78 54 50 60 14; 90 38 36 75 18; 100 28 28 100 20",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 29,
+          "heightMm": 30,
+          "cornerRadiusMm": 14,
+          "middleAboveWingRootMm": -30
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 56,
+          "widthMm": 101,
+          "heightMm": 95,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": -22
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 150,
+          "widthMm": 163,
+          "heightMm": 160,
+          "cornerRadiusMm": 54,
+          "middleAboveWingRootMm": -15
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 301,
+          "widthMm": 216,
+          "heightMm": 220,
+          "cornerRadiusMm": 59,
+          "middleAboveWingRootMm": -5
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 489,
+          "widthMm": 240,
+          "heightMm": 250,
+          "cornerRadiusMm": 58,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": 902,
+          "widthMm": 240,
+          "heightMm": 250,
+          "cornerRadiusMm": 58,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 62,
+          "fromFrontMm": 1166,
+          "widthMm": 192,
+          "heightMm": 195,
+          "cornerRadiusMm": 50,
+          "middleAboveWingRootMm": 15
+        },
+        {
+          "fromFrontPercent": 78,
+          "fromFrontMm": 1466,
+          "widthMm": 130,
+          "heightMm": 125,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": 35
+        },
+        {
+          "fromFrontPercent": 90,
+          "fromFrontMm": 1692,
+          "widthMm": 91,
+          "heightMm": 90,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": 45
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1880,
+          "widthMm": 67,
+          "heightMm": 70,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": 50
+        }
+      ]
+    },
+    {
+      "id": "yangda-sky-fury-max",
+      "name": "Yangda Sky Fury Max",
+      "source": {
+        "name": "Yangda Sky Fury Max figures",
+        "url": "https://www.yangdaonline.com/yangda-sky-fury-max-vtol-drone-airframe.html"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1830,
+      "widthMm": 240,
+      "heightMm": 250,
+      "bodySections": "0 12 12 100 -12; 3 42 38 85 -9; 8 68 64 68 -6; 16 90 88 55 -2; 26 100 100 48 0; 48 100 100 48 0; 62 80 78 52 6; 78 54 50 60 14; 90 38 36 75 18; 100 28 28 100 20",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 29,
+          "heightMm": 30,
+          "cornerRadiusMm": 14,
+          "middleAboveWingRootMm": -30
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 55,
+          "widthMm": 101,
+          "heightMm": 95,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": -22
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 146,
+          "widthMm": 163,
+          "heightMm": 160,
+          "cornerRadiusMm": 54,
+          "middleAboveWingRootMm": -15
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 293,
+          "widthMm": 216,
+          "heightMm": 220,
+          "cornerRadiusMm": 59,
+          "middleAboveWingRootMm": -5
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 476,
+          "widthMm": 240,
+          "heightMm": 250,
+          "cornerRadiusMm": 58,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": 878,
+          "widthMm": 240,
+          "heightMm": 250,
+          "cornerRadiusMm": 58,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 62,
+          "fromFrontMm": 1135,
+          "widthMm": 192,
+          "heightMm": 195,
+          "cornerRadiusMm": 50,
+          "middleAboveWingRootMm": 15
+        },
+        {
+          "fromFrontPercent": 78,
+          "fromFrontMm": 1427,
+          "widthMm": 130,
+          "heightMm": 125,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": 35
+        },
+        {
+          "fromFrontPercent": 90,
+          "fromFrontMm": 1647,
+          "widthMm": 91,
+          "heightMm": 90,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": 45
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1830,
+          "widthMm": 67,
+          "heightMm": 70,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": 50
+        }
+      ]
+    },
+    {
+      "id": "yangda-fw320-pro",
+      "name": "Yangda FW320 Pro",
+      "source": {
+        "name": "Yangda FW320 Pro figures",
+        "url": "https://www.yangdaonline.com/yangda-fw-320-pro-fixed-wing-vtol-plane/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1260,
+      "widthMm": 190,
+      "heightMm": 200,
+      "bodySections": "0 12 12 100 -12; 3 42 38 85 -9; 8 68 64 68 -6; 16 90 88 55 -2; 26 100 100 48 0; 48 100 100 48 0; 62 80 78 52 6; 78 54 50 60 14; 90 38 36 75 18; 100 28 28 100 20",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 23,
+          "heightMm": 24,
+          "cornerRadiusMm": 11,
+          "middleAboveWingRootMm": -24
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 38,
+          "widthMm": 80,
+          "heightMm": 76,
+          "cornerRadiusMm": 32,
+          "middleAboveWingRootMm": -18
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 101,
+          "widthMm": 129,
+          "heightMm": 128,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": -12
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 202,
+          "widthMm": 171,
+          "heightMm": 176,
+          "cornerRadiusMm": 47,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 328,
+          "widthMm": 190,
+          "heightMm": 200,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": 605,
+          "widthMm": 190,
+          "heightMm": 200,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 62,
+          "fromFrontMm": 781,
+          "widthMm": 152,
+          "heightMm": 156,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": 12
+        },
+        {
+          "fromFrontPercent": 78,
+          "fromFrontMm": 983,
+          "widthMm": 103,
+          "heightMm": 100,
+          "cornerRadiusMm": 30,
+          "middleAboveWingRootMm": 28
+        },
+        {
+          "fromFrontPercent": 90,
+          "fromFrontMm": 1134,
+          "widthMm": 72,
+          "heightMm": 72,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": 36
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1260,
+          "widthMm": 53,
+          "heightMm": 56,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": 40
+        }
+      ]
+    },
+    {
+      "id": "yangda-sky-whale-mini",
+      "name": "Yangda Sky Whale Mini",
+      "source": {
+        "name": "Yangda Sky Whale Mini figures",
+        "url": "https://www.yangdaonline.com/yangda-sky-whale-mini-electric-long-endurance-vtol-drone/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1730,
+      "widthMm": 220,
+      "heightMm": 230,
+      "bodySections": "0 12 12 100 -12; 3 42 38 85 -9; 8 68 64 68 -6; 16 90 88 55 -2; 26 100 100 48 0; 48 100 100 48 0; 62 80 78 52 6; 78 54 50 60 14; 90 38 36 75 18; 100 28 28 100 20",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 26,
+          "heightMm": 28,
+          "cornerRadiusMm": 13,
+          "middleAboveWingRootMm": -28
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 52,
+          "widthMm": 92,
+          "heightMm": 87,
+          "cornerRadiusMm": 37,
+          "middleAboveWingRootMm": -21
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 138,
+          "widthMm": 150,
+          "heightMm": 147,
+          "cornerRadiusMm": 50,
+          "middleAboveWingRootMm": -14
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 277,
+          "widthMm": 198,
+          "heightMm": 202,
+          "cornerRadiusMm": 54,
+          "middleAboveWingRootMm": -5
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 450,
+          "widthMm": 220,
+          "heightMm": 230,
+          "cornerRadiusMm": 53,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": 830,
+          "widthMm": 220,
+          "heightMm": 230,
+          "cornerRadiusMm": 53,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 62,
+          "fromFrontMm": 1073,
+          "widthMm": 176,
+          "heightMm": 179,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": 14
+        },
+        {
+          "fromFrontPercent": 78,
+          "fromFrontMm": 1349,
+          "widthMm": 119,
+          "heightMm": 115,
+          "cornerRadiusMm": 35,
+          "middleAboveWingRootMm": 32
+        },
+        {
+          "fromFrontPercent": 90,
+          "fromFrontMm": 1557,
+          "widthMm": 84,
+          "heightMm": 83,
+          "cornerRadiusMm": 31,
+          "middleAboveWingRootMm": 41
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1730,
+          "widthMm": 62,
+          "heightMm": 64,
+          "cornerRadiusMm": 31,
+          "middleAboveWingRootMm": 46
+        }
+      ]
+    },
+    {
+      "id": "yangda-sky-whale",
+      "name": "Yangda Sky Whale",
+      "source": {
+        "name": "Yangda Sky Whale figures",
+        "url": "https://www.yangdaonline.com/yangda-sky-whale-heavy-lift-long-endurance-electric-vtol-drone/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1933,
+      "widthMm": 250,
+      "heightMm": 260,
+      "bodySections": "0 12 12 100 -12; 3 42 38 85 -9; 8 68 64 68 -6; 16 90 88 55 -2; 26 100 100 48 0; 48 100 100 48 0; 62 80 78 52 6; 78 54 50 60 14; 90 38 36 75 18; 100 28 28 100 20",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 30,
+          "heightMm": 31,
+          "cornerRadiusMm": 15,
+          "middleAboveWingRootMm": -31
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 58,
+          "widthMm": 105,
+          "heightMm": 99,
+          "cornerRadiusMm": 42,
+          "middleAboveWingRootMm": -23
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 155,
+          "widthMm": 170,
+          "heightMm": 166,
+          "cornerRadiusMm": 57,
+          "middleAboveWingRootMm": -16
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 309,
+          "widthMm": 225,
+          "heightMm": 229,
+          "cornerRadiusMm": 62,
+          "middleAboveWingRootMm": -5
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 503,
+          "widthMm": 250,
+          "heightMm": 260,
+          "cornerRadiusMm": 60,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": 928,
+          "widthMm": 250,
+          "heightMm": 260,
+          "cornerRadiusMm": 60,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 62,
+          "fromFrontMm": 1198,
+          "widthMm": 200,
+          "heightMm": 203,
+          "cornerRadiusMm": 52,
+          "middleAboveWingRootMm": 16
+        },
+        {
+          "fromFrontPercent": 78,
+          "fromFrontMm": 1508,
+          "widthMm": 135,
+          "heightMm": 130,
+          "cornerRadiusMm": 39,
+          "middleAboveWingRootMm": 36
+        },
+        {
+          "fromFrontPercent": 90,
+          "fromFrontMm": 1740,
+          "widthMm": 95,
+          "heightMm": 94,
+          "cornerRadiusMm": 35,
+          "middleAboveWingRootMm": 47
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1933,
+          "widthMm": 70,
+          "heightMm": 73,
+          "cornerRadiusMm": 35,
+          "middleAboveWingRootMm": 52
+        }
+      ]
+    },
+    {
+      "id": "foxtech-nimbus",
+      "name": "Foxtech Nimbus VTOL V2",
+      "source": {
+        "name": "Foxtech Nimbus VTOL V2 figures",
+        "url": "https://www.foxtechfpv.com/product/fixedwing/2008202-Nimbus-manual-en.pdf"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1300,
+      "widthMm": 190,
+      "heightMm": 180,
+      "bodySections": "0 10 10 100 -10; 6 38 38 80 -8; 14 66 66 60 -5; 24 90 90 46 -2; 32 100 100 42 0; 50 100 100 42 0; 62 66 66 55 8; 68 26 28 100 16; 100 16 17 100 18",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 19,
+          "heightMm": 18,
+          "cornerRadiusMm": 9,
+          "middleAboveWingRootMm": -18
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 78,
+          "widthMm": 72,
+          "heightMm": 68,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": -14
+        },
+        {
+          "fromFrontPercent": 14,
+          "fromFrontMm": 182,
+          "widthMm": 125,
+          "heightMm": 119,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": -9
+        },
+        {
+          "fromFrontPercent": 24,
+          "fromFrontMm": 312,
+          "widthMm": 171,
+          "heightMm": 162,
+          "cornerRadiusMm": 37,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 32,
+          "fromFrontMm": 416,
+          "widthMm": 190,
+          "heightMm": 180,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 50,
+          "fromFrontMm": 650,
+          "widthMm": 190,
+          "heightMm": 180,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 62,
+          "fromFrontMm": 806,
+          "widthMm": 125,
+          "heightMm": 119,
+          "cornerRadiusMm": 33,
+          "middleAboveWingRootMm": 14
+        },
+        {
+          "fromFrontPercent": 68,
+          "fromFrontMm": 884,
+          "widthMm": 49,
+          "heightMm": 50,
+          "cornerRadiusMm": 25,
+          "middleAboveWingRootMm": 29
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1300,
+          "widthMm": 30,
+          "heightMm": 31,
+          "cornerRadiusMm": 15,
+          "middleAboveWingRootMm": 32
+        }
+      ]
+    },
+    {
+      "id": "heewing-t2-cruza",
+      "name": "HeeWing T2 Cruza VTOL",
+      "source": {
+        "name": "HeeWing T2 Cruza VTOL figures",
+        "url": "https://www.rotorama.com/product/heewing-t2-cruza-vtol-pnp"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1110,
+      "widthMm": 135,
+      "heightMm": 110,
+      "bodySections": "0 58 50 45 -6; 4 74 66 40 -5; 12 92 88 36 -2; 24 100 100 34 0; 44 100 96 36 2; 54 70 66 48 8; 60 24 26 100 14; 100 18 20 100 14",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 78,
+          "heightMm": 55,
+          "cornerRadiusMm": 12,
+          "middleAboveWingRootMm": -7
+        },
+        {
+          "fromFrontPercent": 4,
+          "fromFrontMm": 44,
+          "widthMm": 100,
+          "heightMm": 73,
+          "cornerRadiusMm": 15,
+          "middleAboveWingRootMm": -6
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 133,
+          "widthMm": 124,
+          "heightMm": 97,
+          "cornerRadiusMm": 17,
+          "middleAboveWingRootMm": -2
+        },
+        {
+          "fromFrontPercent": 24,
+          "fromFrontMm": 266,
+          "widthMm": 135,
+          "heightMm": 110,
+          "cornerRadiusMm": 19,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 44,
+          "fromFrontMm": 488,
+          "widthMm": 135,
+          "heightMm": 106,
+          "cornerRadiusMm": 19,
+          "middleAboveWingRootMm": 2
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 599,
+          "widthMm": 95,
+          "heightMm": 73,
+          "cornerRadiusMm": 17,
+          "middleAboveWingRootMm": 9
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 666,
+          "widthMm": 32,
+          "heightMm": 29,
+          "cornerRadiusMm": 14,
+          "middleAboveWingRootMm": 15
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1110,
+          "widthMm": 24,
+          "heightMm": 22,
+          "cornerRadiusMm": 11,
+          "middleAboveWingRootMm": 15
+        }
+      ]
+    },
+    {
+      "id": "heewing-t1-ranger",
+      "name": "HeeWing T1 Ranger VTOL",
+      "source": {
+        "name": "HeeWing T1 Ranger VTOL figures",
+        "url": "https://kiwiquads.co.nz/product/hee-wing-t1-ranger-vtol-fixed-wing-730mm-pnp"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 645,
+      "widthMm": 90,
+      "heightMm": 75,
+      "bodySections": "0 58 50 45 -6; 4 74 66 40 -5; 12 92 88 36 -2; 24 100 100 34 0; 44 100 96 36 2; 54 70 66 48 8; 60 24 26 100 14; 100 18 20 100 14",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 52,
+          "heightMm": 38,
+          "cornerRadiusMm": 8,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 4,
+          "fromFrontMm": 26,
+          "widthMm": 67,
+          "heightMm": 50,
+          "cornerRadiusMm": 10,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 77,
+          "widthMm": 83,
+          "heightMm": 66,
+          "cornerRadiusMm": 12,
+          "middleAboveWingRootMm": -1
+        },
+        {
+          "fromFrontPercent": 24,
+          "fromFrontMm": 155,
+          "widthMm": 90,
+          "heightMm": 75,
+          "cornerRadiusMm": 13,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 44,
+          "fromFrontMm": 284,
+          "widthMm": 90,
+          "heightMm": 72,
+          "cornerRadiusMm": 13,
+          "middleAboveWingRootMm": 2
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 348,
+          "widthMm": 63,
+          "heightMm": 50,
+          "cornerRadiusMm": 12,
+          "middleAboveWingRootMm": 6
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 387,
+          "widthMm": 22,
+          "heightMm": 20,
+          "cornerRadiusMm": 10,
+          "middleAboveWingRootMm": 11
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 645,
+          "widthMm": 16,
+          "heightMm": 15,
+          "cornerRadiusMm": 8,
+          "middleAboveWingRootMm": 11
+        }
+      ]
+    },
+    {
+      "id": "arace-griffin-pro",
+      "name": "ARACE Griffin Pro",
+      "source": {
+        "name": "ARACE Griffin Pro figures",
+        "url": "https://araceuas.com/griffin-pro/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published span.",
+      "lengthMm": null,
+      "widthMm": 190,
+      "heightMm": 180,
+      "bodySections": "0 34 30 100 -10; 3 60 56 85 -8; 9 84 82 72 -4; 18 98 98 64 0; 26 100 100 62 0; 48 100 96 62 2; 62 74 68 68 10; 80 46 42 80 18; 100 26 26 100 24",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": null,
+          "widthMm": 65,
+          "heightMm": 54,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": -18
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": null,
+          "widthMm": 114,
+          "heightMm": 101,
+          "cornerRadiusMm": 43,
+          "middleAboveWingRootMm": -14
+        },
+        {
+          "fromFrontPercent": 9,
+          "fromFrontMm": null,
+          "widthMm": 160,
+          "heightMm": 148,
+          "cornerRadiusMm": 53,
+          "middleAboveWingRootMm": -7
+        },
+        {
+          "fromFrontPercent": 18,
+          "fromFrontMm": null,
+          "widthMm": 186,
+          "heightMm": 176,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": null,
+          "widthMm": 190,
+          "heightMm": 180,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": null,
+          "widthMm": 190,
+          "heightMm": 173,
+          "cornerRadiusMm": 54,
+          "middleAboveWingRootMm": 4
+        },
+        {
+          "fromFrontPercent": 62,
+          "fromFrontMm": null,
+          "widthMm": 141,
+          "heightMm": 122,
+          "cornerRadiusMm": 42,
+          "middleAboveWingRootMm": 18
+        },
+        {
+          "fromFrontPercent": 80,
+          "fromFrontMm": null,
+          "widthMm": 87,
+          "heightMm": 76,
+          "cornerRadiusMm": 30,
+          "middleAboveWingRootMm": 32
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": null,
+          "widthMm": 49,
+          "heightMm": 47,
+          "cornerRadiusMm": 23,
+          "middleAboveWingRootMm": 43
+        }
+      ]
+    },
+    {
+      "id": "arace-roc-pro",
+      "name": "ARACE Roc Pro",
+      "source": {
+        "name": "ARACE Roc Pro figures",
+        "url": "https://araceuas.com/roc-pro/"
+      },
+      "basis": "The body is measured from a picture taken from above. Length and widths are scaled off a picture from above by its published span, and the height off one from the front.",
+      "lengthMm": 1420,
+      "widthMm": 213,
+      "heightMm": 175,
+      "bodySections": "0 20 22 100 -10; 4 44 46 85 -9; 10 66 68 68 -6; 15 84 85 56 -3; 24 98 98 50 0; 30 100 100 50 0; 48 90 92 50 2; 59 76 76 54 6; 71 57 55 62 12; 83 34 36 80 18; 100 25 28 100 20",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 43,
+          "heightMm": 39,
+          "cornerRadiusMm": 19,
+          "middleAboveWingRootMm": -17
+        },
+        {
+          "fromFrontPercent": 4,
+          "fromFrontMm": 57,
+          "widthMm": 94,
+          "heightMm": 81,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": -16
+        },
+        {
+          "fromFrontPercent": 10,
+          "fromFrontMm": 142,
+          "widthMm": 141,
+          "heightMm": 119,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": -10
+        },
+        {
+          "fromFrontPercent": 15,
+          "fromFrontMm": 213,
+          "widthMm": 179,
+          "heightMm": 149,
+          "cornerRadiusMm": 42,
+          "middleAboveWingRootMm": -5
+        },
+        {
+          "fromFrontPercent": 24,
+          "fromFrontMm": 341,
+          "widthMm": 209,
+          "heightMm": 172,
+          "cornerRadiusMm": 43,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 30,
+          "fromFrontMm": 426,
+          "widthMm": 213,
+          "heightMm": 175,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": 682,
+          "widthMm": 192,
+          "heightMm": 161,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": 3
+        },
+        {
+          "fromFrontPercent": 59,
+          "fromFrontMm": 838,
+          "widthMm": 162,
+          "heightMm": 133,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": 10
+        },
+        {
+          "fromFrontPercent": 71,
+          "fromFrontMm": 1008,
+          "widthMm": 121,
+          "heightMm": 96,
+          "cornerRadiusMm": 30,
+          "middleAboveWingRootMm": 21
+        },
+        {
+          "fromFrontPercent": 83,
+          "fromFrontMm": 1179,
+          "widthMm": 72,
+          "heightMm": 63,
+          "cornerRadiusMm": 25,
+          "middleAboveWingRootMm": 32
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1420,
+          "widthMm": 53,
+          "heightMm": 49,
+          "cornerRadiusMm": 25,
+          "middleAboveWingRootMm": 35
+        }
+      ]
+    },
+    {
+      "id": "arace-phoenix",
+      "name": "ARACE Phoenix",
+      "source": {
+        "name": "ARACE Phoenix figures",
+        "url": "https://araceuas.com/phoenix/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published span.",
+      "lengthMm": null,
+      "widthMm": 200,
+      "heightMm": 190,
+      "bodySections": "0 30 26 90 -10; 4 58 50 70 -8; 12 86 80 54 -4; 22 100 98 46 0; 34 100 100 46 0; 66 90 88 50 4; 84 66 64 60 10; 100 34 36 90 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": null,
+          "widthMm": 60,
+          "heightMm": 49,
+          "cornerRadiusMm": 22,
+          "middleAboveWingRootMm": -19
+        },
+        {
+          "fromFrontPercent": 4,
+          "fromFrontMm": null,
+          "widthMm": 116,
+          "heightMm": 95,
+          "cornerRadiusMm": 33,
+          "middleAboveWingRootMm": -15
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": null,
+          "widthMm": 172,
+          "heightMm": 152,
+          "cornerRadiusMm": 41,
+          "middleAboveWingRootMm": -8
+        },
+        {
+          "fromFrontPercent": 22,
+          "fromFrontMm": null,
+          "widthMm": 200,
+          "heightMm": 186,
+          "cornerRadiusMm": 43,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 34,
+          "fromFrontMm": null,
+          "widthMm": 200,
+          "heightMm": 190,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 66,
+          "fromFrontMm": null,
+          "widthMm": 180,
+          "heightMm": 167,
+          "cornerRadiusMm": 42,
+          "middleAboveWingRootMm": 8
+        },
+        {
+          "fromFrontPercent": 84,
+          "fromFrontMm": null,
+          "widthMm": 132,
+          "heightMm": 122,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": 19
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": null,
+          "widthMm": 68,
+          "heightMm": 68,
+          "cornerRadiusMm": 31,
+          "middleAboveWingRootMm": 30
+        }
+      ]
+    },
+    {
+      "id": "mfe-pioneer",
+      "name": "MakeFlyEasy Pioneer",
+      "source": {
+        "name": "MakeFlyEasy Pioneer figures",
+        "url": "https://www.3dxr.co.uk/products/mfe-pioneer-fixed-wing-vtol-kit"
+      },
+      "basis": "The body is measured from a picture taken from above. Widths are scaled off a picture from above by its published span. The height is judged from the front.",
+      "lengthMm": 1680,
+      "widthMm": 265,
+      "heightMm": 250,
+      "bodySections": "0 20 20 100 -10; 4 61 56 80 -8; 7 79 74 68 -6; 12 95 92 58 -3; 21 100 100 52 0; 47 100 100 52 0; 52 82 88 54 4; 64 68 70 58 10; 76 56 54 64 15; 84 50 46 72 17; 100 35 34 100 20",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 53,
+          "heightMm": 50,
+          "cornerRadiusMm": 25,
+          "middleAboveWingRootMm": -25
+        },
+        {
+          "fromFrontPercent": 4,
+          "fromFrontMm": 67,
+          "widthMm": 162,
+          "heightMm": 140,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": -20
+        },
+        {
+          "fromFrontPercent": 7,
+          "fromFrontMm": 118,
+          "widthMm": 209,
+          "heightMm": 185,
+          "cornerRadiusMm": 63,
+          "middleAboveWingRootMm": -15
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 202,
+          "widthMm": 252,
+          "heightMm": 230,
+          "cornerRadiusMm": 67,
+          "middleAboveWingRootMm": -7
+        },
+        {
+          "fromFrontPercent": 21,
+          "fromFrontMm": 353,
+          "widthMm": 265,
+          "heightMm": 250,
+          "cornerRadiusMm": 65,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 47,
+          "fromFrontMm": 790,
+          "widthMm": 265,
+          "heightMm": 250,
+          "cornerRadiusMm": 65,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 52,
+          "fromFrontMm": 874,
+          "widthMm": 217,
+          "heightMm": 220,
+          "cornerRadiusMm": 59,
+          "middleAboveWingRootMm": 10
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 1075,
+          "widthMm": 180,
+          "heightMm": 175,
+          "cornerRadiusMm": 51,
+          "middleAboveWingRootMm": 25
+        },
+        {
+          "fromFrontPercent": 76,
+          "fromFrontMm": 1277,
+          "widthMm": 148,
+          "heightMm": 135,
+          "cornerRadiusMm": 43,
+          "middleAboveWingRootMm": 38
+        },
+        {
+          "fromFrontPercent": 84,
+          "fromFrontMm": 1411,
+          "widthMm": 133,
+          "heightMm": 115,
+          "cornerRadiusMm": 41,
+          "middleAboveWingRootMm": 43
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1680,
+          "widthMm": 93,
+          "heightMm": 85,
+          "cornerRadiusMm": 43,
+          "middleAboveWingRootMm": 50
+        }
+      ]
+    },
+    {
+      "id": "mfe-fighter",
+      "name": "MakeFlyEasy Fighter VTOL",
+      "source": {
+        "name": "MakeFlyEasy Fighter VTOL figures",
+        "url": "https://www.3dxr.co.uk/products/make-fly-easy-mfe-fighter-2430mm-wingspan-vtol"
+      },
+      "basis": "The body height is published. The rest is from pictures. The height is published. Widths are scaled off a picture from above by its published span.",
+      "lengthMm": 1450,
+      "widthMm": 235,
+      "heightMm": 180,
+      "bodySections": "0 28 34 100 0; 8 67 68 72 -2; 13 88 86 60 -1; 22 99 98 52 0; 30 100 100 50 0; 49 96 98 50 1; 58 84 84 54 6; 64 73 74 58 10; 73 62 62 64 15; 81 53 52 72 19; 100 42 40 90 24",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 66,
+          "heightMm": 61,
+          "cornerRadiusMm": 31,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 116,
+          "widthMm": 157,
+          "heightMm": 122,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 13,
+          "fromFrontMm": 189,
+          "widthMm": 207,
+          "heightMm": 155,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": -2
+        },
+        {
+          "fromFrontPercent": 22,
+          "fromFrontMm": 319,
+          "widthMm": 233,
+          "heightMm": 176,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 30,
+          "fromFrontMm": 435,
+          "widthMm": 235,
+          "heightMm": 180,
+          "cornerRadiusMm": 45,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 49,
+          "fromFrontMm": 711,
+          "widthMm": 226,
+          "heightMm": 176,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": 2
+        },
+        {
+          "fromFrontPercent": 58,
+          "fromFrontMm": 841,
+          "widthMm": 197,
+          "heightMm": 151,
+          "cornerRadiusMm": 41,
+          "middleAboveWingRootMm": 11
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 928,
+          "widthMm": 172,
+          "heightMm": 133,
+          "cornerRadiusMm": 39,
+          "middleAboveWingRootMm": 18
+        },
+        {
+          "fromFrontPercent": 73,
+          "fromFrontMm": 1059,
+          "widthMm": 146,
+          "heightMm": 112,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": 27
+        },
+        {
+          "fromFrontPercent": 81,
+          "fromFrontMm": 1175,
+          "widthMm": 125,
+          "heightMm": 94,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": 34
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1450,
+          "widthMm": 99,
+          "heightMm": 72,
+          "cornerRadiusMm": 32,
+          "middleAboveWingRootMm": 43
+        }
+      ]
+    },
+    {
+      "id": "mfe-hero",
+      "name": "MakeFlyEasy Hero VTOL",
+      "source": {
+        "name": "MakeFlyEasy Hero VTOL figures",
+        "url": "https://www.3dxr.co.uk/products/make-fly-easy-mfe-hero-2180mm-wingspan-vtol"
+      },
+      "basis": "The body is measured from a picture taken from above. The length is published. Widths are scaled off a picture from above by its published span, and the height off one from the side.",
+      "lengthMm": 1140,
+      "widthMm": 174,
+      "heightMm": 165,
+      "bodySections": "0 30 34 100 -6; 4 61 58 80 -5; 7 71 72 70 -4; 13 97 92 56 -1; 25 100 100 50 0; 51 98 98 50 0; 54 89 92 52 3; 60 77 80 56 7; 66 65 68 60 11; 78 48 50 72 17; 100 31 32 100 22",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 52,
+          "heightMm": 56,
+          "cornerRadiusMm": 26,
+          "middleAboveWingRootMm": -10
+        },
+        {
+          "fromFrontPercent": 4,
+          "fromFrontMm": 46,
+          "widthMm": 106,
+          "heightMm": 96,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": -8
+        },
+        {
+          "fromFrontPercent": 7,
+          "fromFrontMm": 80,
+          "widthMm": 124,
+          "heightMm": 119,
+          "cornerRadiusMm": 42,
+          "middleAboveWingRootMm": -7
+        },
+        {
+          "fromFrontPercent": 13,
+          "fromFrontMm": 148,
+          "widthMm": 169,
+          "heightMm": 152,
+          "cornerRadiusMm": 43,
+          "middleAboveWingRootMm": -2
+        },
+        {
+          "fromFrontPercent": 25,
+          "fromFrontMm": 285,
+          "widthMm": 174,
+          "heightMm": 165,
+          "cornerRadiusMm": 41,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 51,
+          "fromFrontMm": 581,
+          "widthMm": 171,
+          "heightMm": 162,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 616,
+          "widthMm": 155,
+          "heightMm": 152,
+          "cornerRadiusMm": 39,
+          "middleAboveWingRootMm": 5
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 684,
+          "widthMm": 134,
+          "heightMm": 132,
+          "cornerRadiusMm": 37,
+          "middleAboveWingRootMm": 12
+        },
+        {
+          "fromFrontPercent": 66,
+          "fromFrontMm": 752,
+          "widthMm": 113,
+          "heightMm": 112,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": 18
+        },
+        {
+          "fromFrontPercent": 78,
+          "fromFrontMm": 889,
+          "widthMm": 84,
+          "heightMm": 83,
+          "cornerRadiusMm": 30,
+          "middleAboveWingRootMm": 28
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1140,
+          "widthMm": 54,
+          "heightMm": 53,
+          "cornerRadiusMm": 26,
+          "middleAboveWingRootMm": 36
+        }
+      ]
+    },
+    {
+      "id": "mfe-striver-mini",
+      "name": "MakeFlyEasy Striver Mini VTOL",
+      "source": {
+        "name": "MakeFlyEasy Striver Mini VTOL figures",
+        "url": "https://www.3dxr.co.uk/products/make-fly-easy-mfe-mini-striver-mini-fighter-2100m-wingspan-vtol"
+      },
+      "basis": "The body height is published. The rest is from pictures. The height is published. The width leaves room for the published 150 mm load bay, with the outline of the MakeFlyEasy Fighter.",
+      "lengthMm": 1200,
+      "widthMm": 185,
+      "heightMm": 156,
+      "bodySections": "0 28 34 100 0; 8 67 68 72 -2; 13 88 86 60 -1; 22 99 98 52 0; 30 100 100 50 0; 49 96 98 50 1; 58 84 84 54 6; 64 73 74 58 10; 73 62 62 64 15; 81 53 52 72 19; 100 42 40 90 24",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 52,
+          "heightMm": 53,
+          "cornerRadiusMm": 26,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 96,
+          "widthMm": 124,
+          "heightMm": 106,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": -3
+        },
+        {
+          "fromFrontPercent": 13,
+          "fromFrontMm": 156,
+          "widthMm": 163,
+          "heightMm": 134,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": -2
+        },
+        {
+          "fromFrontPercent": 22,
+          "fromFrontMm": 264,
+          "widthMm": 183,
+          "heightMm": 153,
+          "cornerRadiusMm": 40,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 30,
+          "fromFrontMm": 360,
+          "widthMm": 185,
+          "heightMm": 156,
+          "cornerRadiusMm": 39,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 49,
+          "fromFrontMm": 588,
+          "widthMm": 178,
+          "heightMm": 153,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": 2
+        },
+        {
+          "fromFrontPercent": 58,
+          "fromFrontMm": 696,
+          "widthMm": 155,
+          "heightMm": 131,
+          "cornerRadiusMm": 35,
+          "middleAboveWingRootMm": 9
+        },
+        {
+          "fromFrontPercent": 64,
+          "fromFrontMm": 768,
+          "widthMm": 135,
+          "heightMm": 115,
+          "cornerRadiusMm": 33,
+          "middleAboveWingRootMm": 16
+        },
+        {
+          "fromFrontPercent": 73,
+          "fromFrontMm": 876,
+          "widthMm": 115,
+          "heightMm": 97,
+          "cornerRadiusMm": 31,
+          "middleAboveWingRootMm": 23
+        },
+        {
+          "fromFrontPercent": 81,
+          "fromFrontMm": 972,
+          "widthMm": 98,
+          "heightMm": 81,
+          "cornerRadiusMm": 29,
+          "middleAboveWingRootMm": 30
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1200,
+          "widthMm": 78,
+          "heightMm": 62,
+          "cornerRadiusMm": 28,
+          "middleAboveWingRootMm": 37
+        }
+      ]
+    },
+    {
+      "id": "mfe-believer",
+      "name": "MakeFlyEasy Believer",
+      "source": {
+        "name": "MakeFlyEasy Believer figures",
+        "url": "https://www.3dxr.co.uk/products/make-fly-easy-mfe-believer-kit"
+      },
+      "basis": "The body height is published. The rest is from pictures. The height is published. Widths are scaled off a picture from above by its published span, and the outline off one from the side.",
+      "lengthMm": 1070,
+      "widthMm": 190,
+      "heightMm": 185,
+      "bodySections": "0 29 30 100 -10; 3 68 60 80 -8; 6 81 78 70 -6; 8 96 88 62 -4; 11 100 96 58 -2; 20 100 100 56 0; 50 100 98 56 1; 58 86 84 58 7; 67 68 64 64 16; 78 45 44 76 26; 100 30 30 100 34",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 55,
+          "heightMm": 56,
+          "cornerRadiusMm": 28,
+          "middleAboveWingRootMm": -18
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 32,
+          "widthMm": 129,
+          "heightMm": 111,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": -15
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 64,
+          "widthMm": 154,
+          "heightMm": 144,
+          "cornerRadiusMm": 51,
+          "middleAboveWingRootMm": -11
+        },
+        {
+          "fromFrontPercent": 8,
+          "fromFrontMm": 86,
+          "widthMm": 182,
+          "heightMm": 163,
+          "cornerRadiusMm": 50,
+          "middleAboveWingRootMm": -7
+        },
+        {
+          "fromFrontPercent": 11,
+          "fromFrontMm": 118,
+          "widthMm": 190,
+          "heightMm": 178,
+          "cornerRadiusMm": 52,
+          "middleAboveWingRootMm": -4
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 214,
+          "widthMm": 190,
+          "heightMm": 185,
+          "cornerRadiusMm": 52,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 50,
+          "fromFrontMm": 535,
+          "widthMm": 190,
+          "heightMm": 181,
+          "cornerRadiusMm": 51,
+          "middleAboveWingRootMm": 2
+        },
+        {
+          "fromFrontPercent": 58,
+          "fromFrontMm": 621,
+          "widthMm": 163,
+          "heightMm": 155,
+          "cornerRadiusMm": 45,
+          "middleAboveWingRootMm": 13
+        },
+        {
+          "fromFrontPercent": 67,
+          "fromFrontMm": 717,
+          "widthMm": 129,
+          "heightMm": 118,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": 30
+        },
+        {
+          "fromFrontPercent": 78,
+          "fromFrontMm": 835,
+          "widthMm": 86,
+          "heightMm": 81,
+          "cornerRadiusMm": 31,
+          "middleAboveWingRootMm": 48
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1070,
+          "widthMm": 57,
+          "heightMm": 56,
+          "cornerRadiusMm": 28,
+          "middleAboveWingRootMm": 63
+        }
+      ]
+    },
+    {
+      "id": "t-drones-va23",
+      "name": "T-Drones VA23",
+      "source": {
+        "name": "T-Drones VA23 figures",
+        "url": "https://www.3dxr.co.uk/products/t-drones-va23"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1250,
+      "widthMm": 170,
+      "heightMm": 170,
+      "bodySections": "0 36 36 100 0; 3 56 56 78 -1; 10 80 80 56 -1; 20 96 96 44 0; 30 100 100 40 0; 48 96 98 40 1; 66 70 72 46 6; 84 42 46 58 12; 100 24 30 80 16",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 61,
+          "heightMm": 61,
+          "cornerRadiusMm": 31,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 38,
+          "widthMm": 95,
+          "heightMm": 95,
+          "cornerRadiusMm": 37,
+          "middleAboveWingRootMm": -2
+        },
+        {
+          "fromFrontPercent": 10,
+          "fromFrontMm": 125,
+          "widthMm": 136,
+          "heightMm": 136,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": -2
+        },
+        {
+          "fromFrontPercent": 20,
+          "fromFrontMm": 250,
+          "widthMm": 163,
+          "heightMm": 163,
+          "cornerRadiusMm": 36,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 30,
+          "fromFrontMm": 375,
+          "widthMm": 170,
+          "heightMm": 170,
+          "cornerRadiusMm": 34,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 48,
+          "fromFrontMm": 600,
+          "widthMm": 163,
+          "heightMm": 167,
+          "cornerRadiusMm": 33,
+          "middleAboveWingRootMm": 2
+        },
+        {
+          "fromFrontPercent": 66,
+          "fromFrontMm": 825,
+          "widthMm": 119,
+          "heightMm": 122,
+          "cornerRadiusMm": 27,
+          "middleAboveWingRootMm": 10
+        },
+        {
+          "fromFrontPercent": 84,
+          "fromFrontMm": 1050,
+          "widthMm": 71,
+          "heightMm": 78,
+          "cornerRadiusMm": 21,
+          "middleAboveWingRootMm": 20
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1250,
+          "widthMm": 41,
+          "heightMm": 51,
+          "cornerRadiusMm": 16,
+          "middleAboveWingRootMm": 27
+        }
+      ]
+    },
+    {
+      "id": "t-drones-va17",
+      "name": "T-Drones VA17",
+      "source": {
+        "name": "T-Drones VA17 figures",
+        "url": "https://www.3dxr.co.uk/products/t-drones-va17-tilt-rotor-vtol-pnp"
+      },
+      "basis": "The body is estimated from pictures. Taken from pictures from the front and the side, against its published length.",
+      "lengthMm": 1178,
+      "widthMm": 190,
+      "heightMm": 170,
+      "bodySections": "0 10 10 100 -12; 3 38 36 90 -10; 9 66 62 78 -6; 18 90 88 70 -2; 28 100 100 66 0; 40 98 96 66 1; 50 80 74 70 6; 57 40 38 90 14; 61 20 20 100 18; 100 16 17 100 18",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 19,
+          "heightMm": 17,
+          "cornerRadiusMm": 9,
+          "middleAboveWingRootMm": -20
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 35,
+          "widthMm": 72,
+          "heightMm": 61,
+          "cornerRadiusMm": 28,
+          "middleAboveWingRootMm": -17
+        },
+        {
+          "fromFrontPercent": 9,
+          "fromFrontMm": 106,
+          "widthMm": 125,
+          "heightMm": 105,
+          "cornerRadiusMm": 41,
+          "middleAboveWingRootMm": -10
+        },
+        {
+          "fromFrontPercent": 18,
+          "fromFrontMm": 212,
+          "widthMm": 171,
+          "heightMm": 150,
+          "cornerRadiusMm": 52,
+          "middleAboveWingRootMm": -3
+        },
+        {
+          "fromFrontPercent": 28,
+          "fromFrontMm": 330,
+          "widthMm": 190,
+          "heightMm": 170,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 40,
+          "fromFrontMm": 471,
+          "widthMm": 186,
+          "heightMm": 163,
+          "cornerRadiusMm": 54,
+          "middleAboveWingRootMm": 2
+        },
+        {
+          "fromFrontPercent": 50,
+          "fromFrontMm": 589,
+          "widthMm": 152,
+          "heightMm": 126,
+          "cornerRadiusMm": 44,
+          "middleAboveWingRootMm": 10
+        },
+        {
+          "fromFrontPercent": 57,
+          "fromFrontMm": 671,
+          "widthMm": 76,
+          "heightMm": 65,
+          "cornerRadiusMm": 29,
+          "middleAboveWingRootMm": 24
+        },
+        {
+          "fromFrontPercent": 61,
+          "fromFrontMm": 719,
+          "widthMm": 38,
+          "heightMm": 34,
+          "cornerRadiusMm": 17,
+          "middleAboveWingRootMm": 31
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1178,
+          "widthMm": 30,
+          "heightMm": 29,
+          "cornerRadiusMm": 14,
+          "middleAboveWingRootMm": 31
+        }
+      ]
+    },
+    {
+      "id": "x-uav-talon",
+      "name": "X-UAV Talon",
+      "source": {
+        "name": "X-UAV Talon figures",
+        "url": "https://www.3dxr.co.uk/products/x-uav-talon-full-size-1718mm-v3"
+      },
+      "basis": "The body is estimated from pictures. Taken from a picture of the open body from above, against its published length.",
+      "lengthMm": 1100,
+      "widthMm": 150,
+      "heightMm": 160,
+      "bodySections": "0 30 28 100 -8; 2 62 58 100 -7; 6 86 80 88 -5; 12 96 94 72 -2; 22 100 100 62 0; 52 100 100 60 0; 66 82 78 62 8; 82 58 54 70 18; 100 38 38 90 26",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 45,
+          "heightMm": 45,
+          "cornerRadiusMm": 22,
+          "middleAboveWingRootMm": -13
+        },
+        {
+          "fromFrontPercent": 2,
+          "fromFrontMm": 22,
+          "widthMm": 93,
+          "heightMm": 93,
+          "cornerRadiusMm": 46,
+          "middleAboveWingRootMm": -11
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 66,
+          "widthMm": 129,
+          "heightMm": 128,
+          "cornerRadiusMm": 56,
+          "middleAboveWingRootMm": -8
+        },
+        {
+          "fromFrontPercent": 12,
+          "fromFrontMm": 132,
+          "widthMm": 144,
+          "heightMm": 150,
+          "cornerRadiusMm": 52,
+          "middleAboveWingRootMm": -3
+        },
+        {
+          "fromFrontPercent": 22,
+          "fromFrontMm": 242,
+          "widthMm": 150,
+          "heightMm": 160,
+          "cornerRadiusMm": 47,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 52,
+          "fromFrontMm": 572,
+          "widthMm": 150,
+          "heightMm": 160,
+          "cornerRadiusMm": 45,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 66,
+          "fromFrontMm": 726,
+          "widthMm": 123,
+          "heightMm": 125,
+          "cornerRadiusMm": 38,
+          "middleAboveWingRootMm": 13
+        },
+        {
+          "fromFrontPercent": 82,
+          "fromFrontMm": 902,
+          "widthMm": 87,
+          "heightMm": 86,
+          "cornerRadiusMm": 30,
+          "middleAboveWingRootMm": 29
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1100,
+          "widthMm": 57,
+          "heightMm": 61,
+          "cornerRadiusMm": 26,
+          "middleAboveWingRootMm": 42
+        }
+      ]
+    },
+    {
+      "id": "shield-ai-v-bat",
+      "name": "Shield AI V-BAT",
+      "source": {
+        "name": "Shield AI V-BAT figures",
+        "url": "https://shield.ai/v-bat/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 2900,
+      "widthMm": 300,
+      "heightMm": 300,
+      "bodySections": "0 36 36 100 0; 3 62 62 85 0; 9 82 82 64 0; 18 92 92 56 0; 40 96 96 54 0; 70 100 100 56 0; 90 96 96 70 0; 100 88 88 90 0",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 108,
+          "heightMm": 108,
+          "cornerRadiusMm": 54,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 3,
+          "fromFrontMm": 87,
+          "widthMm": 186,
+          "heightMm": 186,
+          "cornerRadiusMm": 79,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 9,
+          "fromFrontMm": 261,
+          "widthMm": 246,
+          "heightMm": 246,
+          "cornerRadiusMm": 79,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 18,
+          "fromFrontMm": 522,
+          "widthMm": 276,
+          "heightMm": 276,
+          "cornerRadiusMm": 77,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 40,
+          "fromFrontMm": 1160,
+          "widthMm": 288,
+          "heightMm": 288,
+          "cornerRadiusMm": 78,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 70,
+          "fromFrontMm": 2030,
+          "widthMm": 300,
+          "heightMm": 300,
+          "cornerRadiusMm": 84,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 90,
+          "fromFrontMm": 2610,
+          "widthMm": 288,
+          "heightMm": 288,
+          "cornerRadiusMm": 101,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 2900,
+          "widthMm": 264,
+          "heightMm": 264,
+          "cornerRadiusMm": 119,
+          "middleAboveWingRootMm": 0
+        }
+      ]
+    },
+    {
+      "id": "aerovironment-raven",
+      "name": "AeroVironment Raven RQ-11B",
+      "source": {
+        "name": "AeroVironment Raven RQ-11B figures",
+        "url": "https://www.avinc.com/solution/raven-b/"
+      },
+      "basis": "The body is estimated from pictures. The height is scaled off a picture from the side by its published length. The width is judged by eye.",
+      "lengthMm": 900,
+      "widthMm": 100,
+      "heightMm": 125,
+      "bodySections": "0 56 48 60 4; 5 82 66 40 4; 14 96 84 26 0; 28 100 100 24 0; 38 100 92 26 4; 47 74 62 40 -4; 54 26 24 90 -12; 100 18 16 100 -12",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 56,
+          "heightMm": 60,
+          "cornerRadiusMm": 17,
+          "middleAboveWingRootMm": 5
+        },
+        {
+          "fromFrontPercent": 5,
+          "fromFrontMm": 45,
+          "widthMm": 82,
+          "heightMm": 83,
+          "cornerRadiusMm": 16,
+          "middleAboveWingRootMm": 5
+        },
+        {
+          "fromFrontPercent": 14,
+          "fromFrontMm": 126,
+          "widthMm": 96,
+          "heightMm": 105,
+          "cornerRadiusMm": 12,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 28,
+          "fromFrontMm": 252,
+          "widthMm": 100,
+          "heightMm": 125,
+          "cornerRadiusMm": 12,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 38,
+          "fromFrontMm": 342,
+          "widthMm": 100,
+          "heightMm": 115,
+          "cornerRadiusMm": 13,
+          "middleAboveWingRootMm": 5
+        },
+        {
+          "fromFrontPercent": 47,
+          "fromFrontMm": 423,
+          "widthMm": 74,
+          "heightMm": 78,
+          "cornerRadiusMm": 15,
+          "middleAboveWingRootMm": -5
+        },
+        {
+          "fromFrontPercent": 54,
+          "fromFrontMm": 486,
+          "widthMm": 26,
+          "heightMm": 30,
+          "cornerRadiusMm": 12,
+          "middleAboveWingRootMm": -15
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 900,
+          "widthMm": 18,
+          "heightMm": 20,
+          "cornerRadiusMm": 9,
+          "middleAboveWingRootMm": -15
+        }
+      ]
+    },
+    {
+      "id": "aerovironment-puma",
+      "name": "AeroVironment Puma 3 AE",
+      "source": {
+        "name": "AeroVironment Puma 3 AE figures",
+        "url": "https://www.avinc.com/solution/puma-3-ae/"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1400,
+      "widthMm": 160,
+      "heightMm": 180,
+      "bodySections": "0 34 34 90 4; 5 64 60 62 2; 14 90 88 42 0; 26 100 100 36 0; 42 98 96 38 1; 60 68 66 46 8; 80 38 36 64 16; 100 20 20 100 20",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 54,
+          "heightMm": 61,
+          "cornerRadiusMm": 24,
+          "middleAboveWingRootMm": 7
+        },
+        {
+          "fromFrontPercent": 5,
+          "fromFrontMm": 70,
+          "widthMm": 102,
+          "heightMm": 108,
+          "cornerRadiusMm": 32,
+          "middleAboveWingRootMm": 4
+        },
+        {
+          "fromFrontPercent": 14,
+          "fromFrontMm": 196,
+          "widthMm": 144,
+          "heightMm": 158,
+          "cornerRadiusMm": 30,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 26,
+          "fromFrontMm": 364,
+          "widthMm": 160,
+          "heightMm": 180,
+          "cornerRadiusMm": 29,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 42,
+          "fromFrontMm": 588,
+          "widthMm": 157,
+          "heightMm": 173,
+          "cornerRadiusMm": 30,
+          "middleAboveWingRootMm": 2
+        },
+        {
+          "fromFrontPercent": 60,
+          "fromFrontMm": 840,
+          "widthMm": 109,
+          "heightMm": 119,
+          "cornerRadiusMm": 25,
+          "middleAboveWingRootMm": 14
+        },
+        {
+          "fromFrontPercent": 80,
+          "fromFrontMm": 1120,
+          "widthMm": 61,
+          "heightMm": 65,
+          "cornerRadiusMm": 19,
+          "middleAboveWingRootMm": 29
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1400,
+          "widthMm": 32,
+          "heightMm": 36,
+          "cornerRadiusMm": 16,
+          "middleAboveWingRootMm": 36
+        }
+      ]
+    },
+    {
+      "id": "eflite-apprentice",
+      "name": "E-flite Apprentice STS trainer",
+      "source": {
+        "name": "E-flite Apprentice STS trainer figures",
+        "url": "https://www.amainhobbies.com/eflite-apprentice-sts-1.5m-rtf-basic-smart-trainer-electric-airplane-1500mm-efl370001/p1465508"
+      },
+      "basis": "The body is estimated from pictures. Judged by eye against its published length.",
+      "lengthMm": 1080,
+      "widthMm": 130,
+      "heightMm": 180,
+      "bodySections": "0 58 44 60 -10; 6 80 54 36 -10; 16 96 66 26 -8; 25 100 88 22 0; 32 100 100 20 6; 50 92 86 22 2; 66 66 60 28 4; 84 38 36 40 10; 100 16 24 60 14",
+      "crossSections": [
+        {
+          "fromFrontPercent": 0,
+          "fromFrontMm": 0,
+          "widthMm": 75,
+          "heightMm": 79,
+          "cornerRadiusMm": 23,
+          "middleAboveWingRootMm": -18
+        },
+        {
+          "fromFrontPercent": 6,
+          "fromFrontMm": 65,
+          "widthMm": 104,
+          "heightMm": 97,
+          "cornerRadiusMm": 17,
+          "middleAboveWingRootMm": -18
+        },
+        {
+          "fromFrontPercent": 16,
+          "fromFrontMm": 173,
+          "widthMm": 125,
+          "heightMm": 119,
+          "cornerRadiusMm": 15,
+          "middleAboveWingRootMm": -14
+        },
+        {
+          "fromFrontPercent": 25,
+          "fromFrontMm": 270,
+          "widthMm": 130,
+          "heightMm": 158,
+          "cornerRadiusMm": 14,
+          "middleAboveWingRootMm": 0
+        },
+        {
+          "fromFrontPercent": 32,
+          "fromFrontMm": 346,
+          "widthMm": 130,
+          "heightMm": 180,
+          "cornerRadiusMm": 13,
+          "middleAboveWingRootMm": 11
+        },
+        {
+          "fromFrontPercent": 50,
+          "fromFrontMm": 540,
+          "widthMm": 120,
+          "heightMm": 155,
+          "cornerRadiusMm": 13,
+          "middleAboveWingRootMm": 4
+        },
+        {
+          "fromFrontPercent": 66,
+          "fromFrontMm": 713,
+          "widthMm": 86,
+          "heightMm": 108,
+          "cornerRadiusMm": 12,
+          "middleAboveWingRootMm": 7
+        },
+        {
+          "fromFrontPercent": 84,
+          "fromFrontMm": 907,
+          "widthMm": 49,
+          "heightMm": 65,
+          "cornerRadiusMm": 10,
+          "middleAboveWingRootMm": 18
+        },
+        {
+          "fromFrontPercent": 100,
+          "fromFrontMm": 1080,
+          "widthMm": 21,
+          "heightMm": 43,
+          "cornerRadiusMm": 6,
+          "middleAboveWingRootMm": 25
+        }
+      ]
+    }
+  ]
+}

@@ -13,6 +13,7 @@
         "layout": "conventional",
         "lift": "separate",
         "material": "Kevlar",
+        "bodyShape": "sections",
         "motorCount": "1",
         "referenceAirframe": "foxtech-great-shark"
       },

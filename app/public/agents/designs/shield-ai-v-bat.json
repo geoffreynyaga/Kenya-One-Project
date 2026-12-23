@@ -12,6 +12,7 @@
         "launch": "vtol",
         "layout": "conventional",
         "lift": "tail-sitter",
+        "bodyShape": "sections",
         "motorCount": "1",
         "referenceAirframe": "shield-ai-v-bat"
       },
