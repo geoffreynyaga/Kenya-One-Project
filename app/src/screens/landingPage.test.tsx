@@ -148,3 +148,35 @@ test("filters projects by name and aircraft class", async () => {
   ).not.toBeInTheDocument();
   expect(screen.getByText("1 OF 2 SHOWN · STORED LOCALLY")).toBeVisible();
 });
+
+test("renders a not-found page with links back to workspaces on unknown routes", () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const store = createStore();
+
+  render(
+    <Provider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/unknown/route"]}>
+          <LandingPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </Provider>
+  );
+
+  expect(screen.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "PROJECTS" })).toHaveAttribute(
+    "href",
+    "/"
+  );
+  expect(screen.getByRole("link", { name: "DRONE STUDIES" })).toHaveAttribute(
+    "href",
+    "/drones"
+  );
+  expect(
+    document.head
+      .querySelector('meta[name="robots"]')
+      ?.getAttribute("content")
+  ).toBe("noindex, nofollow");
+});

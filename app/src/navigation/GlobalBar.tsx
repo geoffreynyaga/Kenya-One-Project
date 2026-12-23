@@ -38,7 +38,10 @@ export default function GlobalBar() {
   // An open drone study has its own header and none of the project state below.
   if (pathname.startsWith("/drones/")) return null;
 
-  if (pathname === "/" || pathname === "/drones") {
+  const inProject =
+    pathname.startsWith("/projects/") && pathname !== "/projects/create";
+
+  if (!inProject) {
     const tab =
       "flex items-center border-r border-rule-mid px-3 font-mono text-meta tracking-tab no-underline sm:px-[22px] aria-[current=page]:text-ink";
     return (
@@ -78,8 +81,6 @@ export default function GlobalBar() {
     );
   }
 
-  const inProject =
-    pathname.startsWith("/projects/") && pathname !== "/projects/create";
   const project = pathname.split("/").slice(0, 3).join("/");
   const current = groupOf(pathname);
 

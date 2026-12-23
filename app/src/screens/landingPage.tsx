@@ -22,6 +22,8 @@ import {
 import { aircraftTypeLabel, ProjectRecord } from "../domain/projects";
 import AircraftSketch from "./AircraftSketch";
 import CreateProject from "./CreateProject";
+import NotFound from "./NotFound";
+import { RouteMetadata } from "../seo/RouteMetadata";
 
 const DroneWorkspace = lazy(() => import("../drones/DroneWorkspace"));
 
@@ -301,6 +303,7 @@ function ProjectsIndex() {
 function LandingPage() {
   return (
     <div className="flex flex-1 flex-col">
+      <RouteMetadata />
       <Routes>
         <Route path="/" element={<ProjectsIndex />} />
         <Route
@@ -313,6 +316,7 @@ function LandingPage() {
         />
         <Route path="/projects/create" element={<CreateProject />} />
         <Route path="/projects/:id/*" element={<ProjectDetail />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </div>
   );
