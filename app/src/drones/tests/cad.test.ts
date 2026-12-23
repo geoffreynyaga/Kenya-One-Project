@@ -189,8 +189,9 @@ test("each boom is a hollow tube from the front lift motor to the rear one", () 
     front.point[2] * 1000
   );
   const step = cadStep(assembly);
-  // An outer and an inner wall for both booms and both halves of the spar.
-  expect(step.match(/CYLINDRICAL_SURFACE/g)).toHaveLength(8);
+  const ribHoles = assembly.bodies.filter(({ hole }) => hole).length;
+  // An outer and an inner wall for both booms and both halves of the spar, plus one hole per rib.
+  expect(step.match(/CYLINDRICAL_SURFACE/g)).toHaveLength(8 + ribHoles);
   expect(step.match(/,1\.25000000000E\+1\)/g)).toHaveLength(6);
   const uses = step.match(/ORIENTED_EDGE\('',\*,\*,#\d+/g)!;
   expect(uses).toHaveLength(2 * step.match(/ EDGE_CURVE/g)!.length);

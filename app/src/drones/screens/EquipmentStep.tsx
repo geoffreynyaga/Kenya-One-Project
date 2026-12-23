@@ -30,7 +30,7 @@ import { roughMasses } from "../model/starts";
 import type { Point } from "../model/mesh";
 import { clashes, pointMass } from "../model/packaging";
 import { counts, changeDriveCount } from "../model/powerSystem";
-import { readRibs, ribFaces, ribPlaces } from "../model/ribs";
+import { readRibs, ribFaces, ribPlan } from "../model/ribs";
 import { readSpar, sparLine } from "../model/spar";
 import type { Draft } from "../model/study";
 import type { Tube } from "../model/tube";
@@ -108,9 +108,10 @@ function plates(draft: Draft, geometry: Geometry, parts: Part[]) {
   const reading = readRibs(draft);
   if (reading.status !== "ok" || !wing || !thickness) return undefined;
   const { ribs } = reading;
-  const places = ribPlaces(wing, body, parts, ribs);
+  const plan = ribPlan(wing, body, parts, ribs);
+  if (plan.status !== "ok") return undefined;
   return {
-    faces: ribFaces(wing, thickness, places, ribs),
+    faces: ribFaces(wing, thickness, plan.places, ribs),
     material: ribs.material.id,
   };
 }

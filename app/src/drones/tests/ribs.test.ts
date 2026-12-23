@@ -9,12 +9,14 @@ import { writeChoices } from "../model/fields";
 import { bodyWidthAt } from "../model/geometry";
 import { fieldsOf } from "../model/requirements";
 import {
+  MAX_RIBS_PER_HALF,
   readRibs,
   RIB_GAP_BODY,
   RIB_GAP_TIP,
   RIB_MATERIAL,
   RIB_THICKNESS,
   ribPlaces,
+  ribPlan,
   ribsKg,
   type Ribs,
 } from "../model/ribs";
@@ -158,19 +160,151 @@ test("a built-up wing starts with gaps of half a chord and one chord", () => {
   expect(start("EPO foam")).toEqual(["nylon", "369", "369"]);
 });
 
-test("every rib leaves as a closed solid of its own", () => {
+test("every rib leaves as a closed solid of its own with a spar cut-out", () => {
   const { bodies, checks } = cadAssembly({
     draft,
     geometry,
     parts,
     issues: [],
   });
-  const names = bodies.map(({ name }) => name);
   const places = ribPlaces(wing, geometry.body, parts, ribs);
-  expect(names.filter((name) => name.startsWith("Wing rib"))).toHaveLength(
-    2 * places.length
-  );
+  const ribSolids = bodies.filter(({ name }) => name.startsWith("Wing rib"));
+  expect(ribSolids).toHaveLength(2 * places.length);
+  expect(ribSolids.every((body) => body.hole?.radiusMm === 10)).toBe(true);
   expect(checks.join()).not.toContain("ribs");
   const step = cadStep({ bodies, components: [], checks });
   expect(step).toContain("MANIFOLD_SOLID_BREP('Wing rib 1, left'");
+  expect(step).toContain("ELLIPSE(");
+  const uses = new Map<string, string>();
+  for (const [, id, way] of step.matchAll(
+    /ORIENTED_EDGE\('',\*,\*,(#\d+),\.(T|F)\.\)/g
+  ))
+    uses.set(id, (uses.get(id) ?? "") + way);
+  expect(uses.size).toBe(step.match(/ EDGE_CURVE/g)!.length);
+  expect([...uses.values()].filter((ways) => !/^(TF|FT)$/.test(ways))).toEqual(
+    []
+  );
+});
+
+test("ribs stay clear of narrow-spacing booms and left-wing equipment", () => {
+  const boomPart = {
+    ...parts.find(({ id }) => id === "lift2")!,
+    point: [0, 0.5, 0] as [number, number, number],
+    boomMm: 25,
+  };
+  const tight = ribPlaces(wing, null, [boomPart], {
+    ...ribs,
+    thicknessMm: 4,
+    gapsMm: [20, 20],
+  });
+  // Boom spans 487.5 to 512.5 mm; 4 mm ribs must stay outside (485.5, 514.5) mm.
+  expect(tight.some((y) => y > 0.4855 + 1e-6 && y < 0.5145 - 1e-6)).toBe(false);
+  for (let i = 1; i < tight.length; i++)
+    expect(tight[i] - tight[i - 1]).toBeGreaterThanOrEqual(0.004 - 1e-9);
+
+  // A servo placed on the left wing at -500 mm must also stay clear of mirrored ribs.
+  const plain = ribPlaces(wing, geometry.body, [], ribs);
+  const leftServo = {
+    ...parts.find(({ id }) => id === "right")!,
+    id: "left",
+    point: [0.1, -(plain[3] + 0.002), 0] as [number, number, number],
+    sizeMm: [23, 12, 24] as [number, number, number],
+  };
+  const cleared = ribPlaces(wing, geometry.body, [leftServo], ribs);
+  const leftInner = Math.abs(leftServo.point[1]) - 0.006 - ribs.thicknessMm / 2000;
+  const leftOuter = Math.abs(leftServo.point[1]) + 0.006 + ribs.thicknessMm / 2000;
+  expect(
+    cleared.some((y) => y > leftInner + 1e-6 && y < leftOuter - 1e-6)
+  ).toBe(false);
+});
+
+test("impossible rib spacing and runaway rib counts are rejected before allocation", () => {
+  const overlapping = writeChoices(draft, {
+    [RIB_GAP_BODY.id]: "4",
+    [RIB_THICKNESS.id]: "4",
+  });
+  expect(readRibs(overlapping).status).toBe("invalid");
+
+  const tinyGap = writeChoices(draft, {
+    [RIB_GAP_BODY.id]: "0.01",
+    [RIB_GAP_TIP.id]: "0.01",
+    [RIB_THICKNESS.id]: "0.005",
+  });
+  const reading = readRibs(tinyGap);
+  expect(reading.status).toBe("ok");
+  if (reading.status === "ok") {
+    const plan = ribPlan(wing, null, [], reading.ribs);
+    expect(plan.status).toBe("invalid");
+    if (plan.status === "invalid")
+      expect(plan.message).toContain(String(MAX_RIBS_PER_HALF));
+    expect(ribPlaces(wing, null, [], reading.ribs)).toEqual([]);
+  }
+  const { bodies, checks } = cadAssembly({
+    draft: tinyGap,
+    geometry,
+    parts,
+    issues: [],
+  });
+  expect(bodies.some(({ name }) => name.startsWith("Wing rib"))).toBe(false);
+  expect(checks.some((line) => line.includes("Too many ribs"))).toBe(true);
+});
+
+test("rib spar openings follow swept and inclined wings and match rib mass", () => {
+  for (const [sweep, dihedral] of [
+    ["0", "0"],
+    ["25", "0"],
+    ["0", "20"],
+    ["0", "-20"],
+  ]) {
+    const tilted = writeChoices(draft, {
+      sweep,
+      dihedral,
+      sparOuter: "16",
+      sparWall: "1.5",
+    });
+    const plan = geometryOf(tilted);
+    const { bodies, checks } = cadAssembly({
+      draft: tilted,
+      geometry: plan,
+      parts: [],
+      issues: [],
+    });
+    const ribBodies = bodies.filter(({ name }) => name.startsWith("Wing rib"));
+    const sparBodies = bodies.filter(({ name }) => name.startsWith("Wing spar"));
+    expect(ribBodies.length).toBeGreaterThan(0);
+    expect(sparBodies).toHaveLength(2);
+    for (const rib of ribBodies) {
+      const side = rib.name.endsWith("left") ? -1 : 1;
+      const sparBody = sparBodies.find(({ name }) =>
+        name.endsWith(side < 0 ? "left" : "right")
+      )!;
+      expect(rib.hole).toBeDefined();
+      expect(rib.hole!.radiusMm).toBeCloseTo(sparBody.tube!.outerMm / 2, 9);
+      const len = Math.hypot(...sparBody.tube!.along);
+      const sparAxis = sparBody.tube!.along.map((n) => n / len);
+      rib.hole!.axis.forEach((n, k) => expect(n).toBeCloseTo(sparAxis[k], 9));
+    }
+    const step = cadStep({ bodies, components: [], checks });
+    if (sweep === "0" && dihedral === "0") {
+      expect(step).not.toContain("ELLIPSE(");
+    } else {
+      expect(step).toContain("ELLIPSE(");
+    }
+    const uses = new Map<string, string>();
+    for (const [, id, way] of step.matchAll(
+      /ORIENTED_EDGE\('',\*,\*,(#\d+),\.(T|F)\.\)/g
+    ))
+      uses.set(id, (uses.get(id) ?? "") + way);
+    expect(uses.size).toBe(step.match(/ EDGE_CURVE/g)!.length);
+    expect([...uses.values()].filter((ways) => !/^(TF|FT)$/.test(ways))).toEqual(
+      []
+    );
+  }
+
+  // Oblique spar cuts a larger elliptical hole, reducing rib mass accordingly.
+  const flatDraft = writeChoices(draft, { sweep: "0", dihedral: "0", sparOuter: "16", sparWall: "1.5" });
+  const sweptDraft = writeChoices(draft, { sweep: "30", dihedral: "0", sparOuter: "16", sparWall: "1.5" });
+  const flatMass = ribsKg(flatDraft, geometryOf(flatDraft).wing!, geometry.thickness!, [0.5], ribs);
+  const sweptMass = ribsKg(sweptDraft, geometryOf(sweptDraft).wing!, geometry.thickness!, [0.5], ribs);
+  expect(sweptMass).toBeLessThan(flatMass);
 });

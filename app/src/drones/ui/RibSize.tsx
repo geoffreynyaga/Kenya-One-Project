@@ -9,7 +9,7 @@ import {
   RIB_MATERIAL,
   RIB_MATERIALS,
   RIB_THICKNESS,
-  ribPlaces,
+  ribPlan,
   ribsKg,
 } from "../model/ribs";
 import { useStudy } from "../state/StudyProvider";
@@ -34,6 +34,8 @@ function Results({ geometry: { wing, body, thickness }, parts }: Props) {
   const { draft } = useStudy().study;
   const reading = readRibs(draft);
   if (reading.status === "none") return null;
+  if (reading.status === "invalid")
+    return <p className="m-0 text-small text-accent-dark">{reading.message}</p>;
   if (reading.status !== "ok" || !wing || !thickness)
     return (
       <p className="m-0 text-small text-ink-muted">
@@ -41,7 +43,10 @@ function Results({ geometry: { wing, body, thickness }, parts }: Props) {
       </p>
     );
   const { ribs } = reading;
-  const places = ribPlaces(wing, body, parts, ribs);
+  const plan = ribPlan(wing, body, parts, ribs);
+  if (plan.status === "invalid")
+    return <p className="m-0 text-small text-accent-dark">{plan.message}</p>;
+  const { places } = plan;
   const gaps = places.slice(1).map((y, i) => (y - places[i]) * 1000);
   return (
     <>
