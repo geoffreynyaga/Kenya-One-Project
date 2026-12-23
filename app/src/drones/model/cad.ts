@@ -196,10 +196,12 @@ function ribBodies(
       );
     })
   );
-  if (uncutRibs)
+  if (uncutRibs) {
     checks.push(
-      "Some wing ribs omit the spar cut-out because the spar is wider than the wing section."
+      "Wing ribs omitted from CAD because the spar does not fit through every rib."
     );
+    return [];
+  }
   return bodies;
 }
 

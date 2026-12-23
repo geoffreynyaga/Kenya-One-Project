@@ -308,3 +308,10 @@ test("rib spar openings follow swept and inclined wings and match rib mass", () 
   const sweptMass = ribsKg(sweptDraft, geometryOf(sweptDraft).wing!, geometry.thickness!, [0.5], ribs);
   expect(sweptMass).toBeLessThan(flatMass);
 });
+
+test("CAD omits the rib set when the spar cannot pass through it", () => {
+  const wide = writeChoices(draft, { sparOuter: "80" });
+  const { bodies, checks } = cadAssembly({ draft: wide, geometry, parts, issues: [] });
+  expect(checks.join()).toContain("spar does not fit through every rib");
+  expect(bodies.some(body => body.name.startsWith("Wing rib"))).toBe(false);
+});
