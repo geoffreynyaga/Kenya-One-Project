@@ -13,7 +13,7 @@ export interface SectionSize {
   centre: number;
 }
 
-type ShapedBody = Body & { sections: BodySection[] };
+export type ShapedBody = Body & { sections: BodySection[] };
 
 /** Smallest section between the ends, and closest two may stand. */
 const SMALLEST = 0.001;
@@ -28,6 +28,15 @@ export const sizeOf = (
   radius: (corner * Math.min(w * width, h * height)) / 2,
   centre: rise * height,
 });
+
+/** Lowest and highest points of the body, in metres. */
+export function heightsOf(body: ShapedBody): [number, number] {
+  const sizes = body.sections.map((section) => sizeOf(body, section));
+  return [
+    Math.min(...sizes.map(({ centre, height }) => centre - height / 2)),
+    Math.max(...sizes.map(({ centre, height }) => centre + height / 2)),
+  ];
+}
 
 const clamp = (value: number, low: number, high: number) =>
   Math.min(Math.max(value, low), high);
