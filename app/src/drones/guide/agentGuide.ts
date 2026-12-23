@@ -37,6 +37,7 @@ import { HARDWARE } from "../model/hardware";
 import { LANDING, LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT, MATERIAL_ID } from "../model/layoutFields";
 import { LIMITS, MASS_LIMIT } from "../model/limitFields";
+import { MATERIALS } from "../model/materials";
 import { LIFT_ID, LIFT_SYSTEMS } from "../model/liftSystem";
 import { BRIEF_ID, PROFILE, ROLE } from "../model/missionFields";
 import { OBJECTIVES, WEIGHT_MAX, weightId } from "../model/objectives";
@@ -242,7 +243,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         MATERIAL_ID,
         [
           "What the airframe is made of, in a few words. Optional. It changes no result.",
-          "  Such as carbon fibre, fibreglass, composite, Kevlar, EPO foam or EPP foam.",
+          `  Such as ${MATERIALS.join(", ")}. It sets how the aircraft looks in 3D.`,
           "  To allow for a lighter or heavier airframe, change structureShare.",
         ],
         "text"

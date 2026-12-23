@@ -1,5 +1,7 @@
 import { useId } from "react";
 
+import { coveringOf } from "../model/materials";
+
 /** One drawing hatch, as marks in a 6 by 6 tile. */
 const HATCHES = {
   carbon: <path d="M0 0H3V3H0ZM3 3H6V6H3Z" fill="currentColor" />,
@@ -12,6 +14,8 @@ const HATCHES = {
     />
   ),
   woven: <path d="M0 1.5H6M1.5 0V6" stroke="currentColor" strokeWidth="0.9" />,
+  wood: <path d="M0 1.5H6M0 4.5H6" stroke="currentColor" strokeWidth="0.9" />,
+  metal: <path d="M0 6L6 0" stroke="currentColor" strokeWidth="0.9" />,
 };
 
 type Hatch = keyof typeof HATCHES;
@@ -20,7 +24,9 @@ function hatchesOf(material: string): Hatch[] {
   const found = (["carbon", "foam"] as const).filter((name) =>
     material.includes(name)
   );
-  return found.length ? found : ["woven"];
+  if (found.length) return found;
+  const covering = coveringOf(material);
+  return [covering === "wood" || covering === "metal" ? covering : "woven"];
 }
 
 /** Names what an airframe is made of, beside the hatch a drawing uses for it. */
