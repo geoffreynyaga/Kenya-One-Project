@@ -1,6 +1,12 @@
 import type { Part } from "../model/equipment";
 import { geometryOf } from "../model/designFields";
-import { hoverRotors, rotorArms, washRadius, washSpeed } from "../model/hover";
+import {
+  hoverBalance,
+  hoverRotors,
+  rotorArms,
+  washRadius,
+  washSpeed,
+} from "../model/hover";
 import type { Point } from "../model/mesh";
 import { testStudy } from "./renderDrones";
 
@@ -24,6 +30,49 @@ test("the rotors hold the weight up without tipping about the balance point", ()
   expect(rotors[0].thrustKg).toBeGreaterThan(rotors[1].thrustKg);
 });
 
+test("an asymmetric layout still balances both pitch and roll, and respects thrust bounds", () => {
+  const skewed = [
+    rotor("fl", 0, -1),
+    rotor("rl", 2, -1),
+    rotor("fr", 0, 1),
+    rotor("rr", 3, 1),
+  ];
+  const cg: Point = [1, 0, 0];
+  const balanced = hoverRotors(skewed, cg, 4, 1.225)!;
+  const sum = (
+    rotors: typeof balanced,
+    weigh: (index: number) => number
+  ) => rotors.reduce((total, { thrustKg }, i) => total + thrustKg * weigh(i), 0);
+  expect(sum(balanced, () => 1)).toBeCloseTo(4, 9);
+  expect(sum(balanced, (i) => skewed[i].point[0] - cg[0])).toBeCloseTo(0, 9);
+  expect(sum(balanced, (i) => skewed[i].point[1] - cg[1])).toBeCloseTo(0, 9);
+  expect(balanced.every(({ thrustKg }) => thrustKg >= 0)).toBe(true);
+
+  // Redistributes thrust when a motor reaches its bench limit if a feasible split exists.
+  const capped = hoverRotors(skewed, cg, 4, 1.225, 1.2)!;
+  expect(capped.every(({ thrustKg }) => thrustKg <= 1.2 + 1e-6)).toBe(true);
+  expect(sum(capped, () => 1)).toBeCloseTo(4, 7);
+  expect(sum(capped, (i) => skewed[i].point[0] - cg[0])).toBeCloseTo(0, 7);
+  expect(sum(capped, (i) => skewed[i].point[1] - cg[1])).toBeCloseTo(0, 7);
+
+  // Reports infeasibility when the motor limit is too low to hold equilibrium.
+  const overloaded = hoverBalance(skewed, cg, 4, 1.225, 1.15);
+  expect(overloaded.status).toBe("infeasible");
+  if (overloaded.status === "infeasible") {
+    expect(overloaded.reason).toBe("thrust");
+    expect(overloaded.rotors).not.toBeNull();
+  }
+
+  // Reports infeasibility instead of negative thrust when CG is outside the rotor hull.
+  const unreachable = hoverBalance(skewed, [4, 0, 0], 4, 1.225);
+  expect(unreachable).toEqual({
+    status: "infeasible",
+    reason: "outside",
+    rotors: null,
+  });
+  expect(hoverRotors(skewed, [4, 0, 0], 4, 1.225)).toBeNull();
+});
+
 // Gudmundsson, General Aviation Aircraft Design, Example 14-15: 1633 lbf on a
 // 76 inch propeller at sea level draws air through the disc at 104.4 ft/s.
 test("the speed through the disc matches the published example", () => {
@@ -45,7 +94,7 @@ test("far below the rotor the air moves twice as fast in half the area", () => {
   expect(washRadius(1000) ** 2).toBeCloseTo(0.5, 5);
 });
 
-test("the arm runs from the rotor to the nearer edge of a swept wing", () => {
+test("the boom arm stays along the boom while blade clearance measures to the swept wing outline", () => {
   const { wing } = geometryOf(
     testStudy({
       layout: "flying-wing",
@@ -58,12 +107,15 @@ test("the arm runs from the rotor to the nearer edge of a swept wing", () => {
     }).draft
   );
   // Half a metre out, the wing covers 0.5 to 0.8 m aft.
+  // 250 mm ahead of the 45° swept leading edge is 176.8 mm perpendicular, so a 200 mm radius overlaps by 23.2 mm.
   const [front, rear] = rotorArms(
-    [rotor("front", 0.2, 0.5), rotor("rear", 1.1, 0.5)],
+    [rotor("front", 0.25, 0.5), rotor("rear", 1.1, 0.5)],
     wing!
   );
-  expect(front.armM).toBeCloseTo(0.3, 10);
-  expect(front.wingGapM).toBeCloseTo(0.1, 10);
+  expect(front.armM).toBeCloseTo(0.25, 10);
+  expect(front.wingGapM).toBeCloseTo(0.25 * Math.SQRT1_2 - 0.2, 6);
+  expect(front.wingGapM).toBeLessThan(0);
   expect(rear.armM).toBeCloseTo(0.3, 10);
-  expect(rear.rotorGapM).toBeCloseTo(0.5, 10);
+  expect(rear.wingGapM).toBeCloseTo(0.3 * Math.SQRT1_2 - 0.2, 6);
+  expect(rear.rotorGapM).toBeCloseTo(0.45, 10);
 });

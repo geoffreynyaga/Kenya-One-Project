@@ -5,7 +5,7 @@ import { geometryOf } from "../model/designFields";
 import { densityKgM3 } from "../model/energy";
 import type { Part } from "../model/equipment";
 import { toText } from "../model/fields";
-import { hoverRotors, rotorArms } from "../model/hover";
+import { hoverBalance, rotorArms } from "../model/hover";
 import { selectedLift } from "../model/liftSystem";
 import type { Point } from "../model/mesh";
 import { useStudy } from "../state/StudyProvider";
@@ -33,11 +33,17 @@ export function HoverBalance({
   const system = selectedLift(draft);
   const { wing } = geometryOf(draft);
   const { elevationM } = altitudeProfile(draft);
-  const rotors =
-    cg && massKg && elevationM !== null
-      ? hoverRotors(parts, cg, massKg, densityKgM3(elevationM))
-      : null;
-  if (!system || !wing || !rotors)
+  const reading =
+    system && cg && massKg && elevationM !== null
+      ? hoverBalance(
+          parts,
+          cg,
+          massKg,
+          densityKgM3(elevationM),
+          system.test.thrustKg
+        )
+      : { status: "open" as const };
+  if (!system || !wing || reading.status === "open")
     return (
       <PanelSection title="Lift rotors in hover" hint={HINT}>
         <p className="m-0 text-small text-ink-muted">
@@ -49,9 +55,35 @@ export function HoverBalance({
   const arms = rotorArms(parts, wing);
   const nearest = (gap: "wingGapM" | "rotorGapM") =>
     `${toText(Math.min(...arms.map((arm) => arm[gap])) * 1000, 0)} mm`;
+  if (reading.status === "infeasible" && !reading.rotors)
+    return (
+      <PanelSection title="Lift rotors in hover" hint={HINT}>
+        <p className="m-0 text-small text-accent-dark">
+          {reading.reason === "layout"
+            ? "Cannot balance in hover because the lift rotors lie on one line."
+            : "Cannot balance in hover because the centre of gravity lies outside the lift rotors."}
+        </p>
+        <dl className="m-0 mt-3 flex flex-col gap-1.5 [&>div]:flex [&>div]:justify-between [&_dd]:m-0 [&_dd]:font-medium [&_dd]:text-ink">
+          <div>
+            <dt>Least gap, blade to wing</dt>
+            <dd>{nearest("wingGapM")}</dd>
+          </div>
+          <div>
+            <dt>Least gap, blade to blade</dt>
+            <dd>{nearest("rotorGapM")}</dd>
+          </div>
+        </dl>
+      </PanelSection>
+    );
+  const rotors = reading.rotors!;
   const fastest = 2 * Math.max(...rotors.map(({ discMps }) => discMps));
   return (
     <PanelSection title="Lift rotors in hover" hint={HINT}>
+      {reading.status === "infeasible" ? (
+        <p className="m-0 mb-2.5 text-small text-accent-dark">
+          Cannot hover within bench thrust.
+        </p>
+      ) : null}
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
         {rotors.map(({ id, thrustKg }, i) => {
           const share = thrustKg / system.test.thrustKg;
