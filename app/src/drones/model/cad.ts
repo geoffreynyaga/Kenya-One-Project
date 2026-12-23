@@ -1,5 +1,5 @@
 import { boomPairs, readBoom } from "./boom";
-import { type Geometry, designFields } from "./designFields";
+import { type Geometry, type Surface, designFields } from "./designFields";
 import { setupId, type Part } from "./equipment";
 import { selectedHardware } from "./hardware";
 import { pointMass } from "./packaging";
@@ -9,7 +9,9 @@ import type { Face, Point } from "./mesh";
 import { problemWith } from "./requirements";
 import { exportStudy } from "./revisions";
 import { partSkins, type Patch } from "./skins";
+import { readSpar, sparLine } from "./spar";
 import type { Draft, StudyRecord } from "./study";
+import type { Tube } from "./tube";
 
 /** STEP child geometry is in local mm. Its origin is expressed in aircraft mm. */
 export interface CadBody {
@@ -112,6 +114,24 @@ function booms(draft: Draft, parts: Part[]): CadBody[] | string {
   });
 }
 
+/** Half a spar on each side of the centreline. */
+const spars = (wing: Surface, { outerMm, wallMm }: Tube): CadBody[] => {
+  const [from, to] = sparLine(wing).map(mm);
+  return [-1, 1].map((side) => {
+    const ends = [from, to].map(([x, y, z]) => [x, side * y, z]);
+    return {
+      name: `Wing spar, ${side < 0 ? "left" : "right"}`,
+      origin: ends[0].map((n, i) => (n + ends[1][i]) / 2) as Point,
+      faces: [],
+      tube: {
+        outerMm,
+        innerMm: outerMm - 2 * wallMm,
+        along: ends[0].map((n, i) => ends[1][i] - n) as Point,
+      },
+    };
+  });
+};
+
 export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
   const missing = cadMissing(draft);
   if (missing.length)
@@ -143,6 +163,10 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
       omitted: reason,
     };
   });
+  const spar = readSpar(draft);
+  if (spar.status === "ok") bodies.push(...spars(geometry.wing!, spar.tube));
+  else if (spar.status !== "none")
+    checks.push("Wing spar omitted from CAD. Spar size not confirmed.");
   if (parts.some(({ kind }) => kind === "lift")) {
     const tubes = booms(draft, parts);
     if (typeof tubes === "string")
@@ -161,7 +185,7 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
     units: "mm",
     datum: "Wing root leading edge. X aft, Y right, Z up.",
     limitations:
-      "Smooth airframe surfaces with a symmetric wing section and axis-aligned equipment boxes. Lift booms pass through the wing without a cut-out. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
+      "Smooth airframe surfaces with a symmetric wing section and axis-aligned equipment boxes. Spars and lift booms overlap the wing without a cut-out. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
     solids: assembly.bodies.map((b) => b.name),
     hardware: selectedHardware(study.draft),
     components: assembly.components,

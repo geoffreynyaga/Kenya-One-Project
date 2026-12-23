@@ -49,6 +49,7 @@ const DRAFTS = values(LAUNCH).flatMap((launch) =>
               ...(outline === "cranked" && {
                 hardwareId: "x2820-920-11-3700",
                 lift: "separate",
+                sparMaterial: "none",
               }),
             })
           )

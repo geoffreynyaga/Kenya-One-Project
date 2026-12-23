@@ -58,6 +58,12 @@ import {
   SIZING_FIELDS,
   SPECIFIC_ENERGY,
 } from "../model/sizingFields";
+import {
+  LOAD_FACTOR,
+  SPAR_MATERIAL,
+  SPAR_OUTER,
+  SPAR_WALL,
+} from "../model/spar";
 import { createStudy } from "../model/study";
 import {
   REQUIRED_TIME,
@@ -122,6 +128,10 @@ export const WHEN: Record<string, string> = {
   ...each(
     BOOM_FIELDS.map(({ id }) => id),
     "lift is separate"
+  ),
+  ...each(
+    [SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(({ id }) => id),
+    "sparMaterial is not none"
   ),
 };
 
@@ -325,6 +335,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "id"
       ),
       ...BOOM_FIELDS.map(entryOf),
+      ...[SPAR_MATERIAL, SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(entryOf),
       other(
         "payloadShape",
         ["How the load is drawn: cargo or camera. Optional, taken as cargo."],

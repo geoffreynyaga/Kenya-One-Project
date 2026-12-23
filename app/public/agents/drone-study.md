@@ -300,6 +300,22 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
         "boomWall": "1.4",
+        // Spar material. The spar is the tube inside the wing that holds it straight. It sets how far the wing bends and when it breaks.
+        //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
+        //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
+        //   none: No tube spar. The wing is held by its skin or by another kind of spar, which is not checked here.
+        "sparMaterial": "carbon",
+        // Spar outside diameter, mm (above 0). Needed when sparMaterial is not none. One straight tube in each half of the wing, from the centreline to the tip at a quarter of the chord. It has to fit inside the wing all the way.
+        //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, sections 14.1 and 14.2.
+        "sparOuter": "20",
+        // Spar wall thickness, mm (above 0). Needed when sparMaterial is not none. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
+        //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
+        //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
+        "sparWall": "2",
+        // Design load factor, g (1 or more). Needed when sparMaterial is not none. How many times its own weight the wing must carry in a turn, a pull-up or a gust. Level flight is 1.
+        //   Usual: About 4 for a small drone, and 3.8 at most for manoeuvres under FAR 25.
+        //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 11.3.
+        "loadFactor": "4",
         // How the load is drawn: cargo or camera. Optional, taken as cargo.
         // "payloadShape": "cargo | camera",
         // Companion computer. Optional.

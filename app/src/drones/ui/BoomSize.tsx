@@ -16,6 +16,7 @@ import { ChoiceRows } from "./ChoiceRows";
 import { EntryRow } from "./EntryRow";
 import { massLabel } from "./PartsList";
 import { PanelSection } from "./StepFrame";
+import { StrengthUsed } from "./StrengthUsed";
 
 const HINT: HintSpec = {
   label: "Lift motor booms",
@@ -48,27 +49,13 @@ function Results({ parts }: { parts: Part[] }) {
       </p>
     );
   const load = boomLoad(boom.tube, system, rotorArms(parts, wing), parts);
-  const over = load.share > 1;
   return (
     <>
-      <div className="flex items-baseline justify-between gap-3">
-        <span>Strength used at full thrust</span>
-        <span
-          className={`font-medium ${over ? "text-accent-dark" : "text-ink"}`}
-        >
-          {toText(load.share * 100, 1)}%
-        </span>
-      </div>
-      <div className="my-1 h-1 rounded-full bg-studio-fill">
-        <div
-          className={`h-1 rounded-full ${over ? "bg-accent" : "bg-ink"}`}
-          style={{ width: `${Math.min(100, load.share * 100)}%` }}
-        />
-      </div>
-      <p className="m-0 text-small text-ink-muted">
-        {toText(load.stressMpa, 1)} MPa · {toText(load.momentNm, 1)} N·m on a{" "}
-        {toText(load.armM * 1000, 0)} mm arm
-      </p>
+      <StrengthUsed
+        label="Strength used at full thrust"
+        share={load.share}
+        detail={`${toText(load.stressMpa, 1)} MPa · ${toText(load.momentNm, 1)} N·m on a ${toText(load.armM * 1000, 0)} mm arm`}
+      />
       <dl className="m-0 mt-3 flex flex-col gap-1.5 [&>div]:flex [&>div]:justify-between [&_dd]:m-0 [&_dd]:font-medium [&_dd]:text-ink">
         <div>
           <dt>Motor moves</dt>
