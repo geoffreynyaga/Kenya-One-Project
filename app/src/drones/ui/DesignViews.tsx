@@ -84,7 +84,9 @@ export function DesignViews({
     figure = (
       <Suspense fallback={null}>
         <AircraftScene
-          solid
+          fixed
+          skin="solid"
+          material={study.draft.choices.material}
           geometry={geometry}
           parent={parent}
           parts={motors}

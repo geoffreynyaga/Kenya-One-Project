@@ -28,7 +28,7 @@ import { counts, changeDriveCount } from "../model/powerSystem";
 import { hasChanges, saveRevision } from "../model/revisions";
 import { assemblyAtom, flightDraftAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
-import type { SceneView } from "../ui/AircraftScene";
+import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { ButtonLink, SELECT, Todo } from "../ui/controls";
 import { HardwarePicker } from "../ui/HardwarePicker";
@@ -47,6 +47,12 @@ const VIEWS = (["3D", "Top", "Side", "Front", "Detail"] as const).map((id) => ({
   id,
   label: id,
 }));
+
+const SKINS: { id: Skin; label: string }[] = [
+  { id: "glass", label: "Clear" },
+  { id: "open", label: "Cut open" },
+  { id: "none", label: "No shell" },
+];
 
 const LOAD: ChoiceField = {
   id: "load",
@@ -81,10 +87,10 @@ export function EquipmentStep() {
   const geometry = useMemo(() => geometryOf(starts.preview), [starts]);
   const [view, setView] = useState<{ name: SceneView }>({ name: "3D" });
   const [shown, setShown] = useState({
-    shell: true,
     dimensions: true,
     propellers: true,
   });
+  const [skin, setSkin] = useState<Skin>("glass");
   const [id, select] = useState("battery");
   const [landing, setLanding] = useState(false);
   const [rail, setRail] = useState(true);
@@ -359,6 +365,8 @@ export function EquipmentStep() {
               parts={parts}
               view={view}
               {...shown}
+              skin={skin}
+              material={draft.choices.material}
               selected={selected.id}
               tag={
                 selected.kg === null
@@ -389,11 +397,16 @@ export function EquipmentStep() {
             <ViewToggles
               label="Shown on the drawing"
               options={[
-                { id: "shell", label: "Shell", on: shown.shell },
                 { id: "dimensions", label: "Dimensions", on: shown.dimensions },
                 { id: "propellers", label: "Propellers", on: shown.propellers },
               ]}
               onChange={(option, on) => setShown({ ...shown, [option]: on })}
+            />
+            <ViewChoice
+              label="Shell"
+              options={SKINS}
+              value={skin}
+              onChange={setSkin}
             />
           </ViewBar>
         </>
