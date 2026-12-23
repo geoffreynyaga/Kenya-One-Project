@@ -60,9 +60,15 @@ export function StudyList() {
     <main className="flex flex-1 flex-col items-center px-5 pb-11 pt-9 sm:px-[34px]">
       <div className="flex w-full max-w-[1080px] flex-col gap-[22px]">
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-          <h1 className="m-0 text-lead font-semibold text-ink">
-            Drone studies
-          </h1>
+          <div className="max-w-[600px]">
+            <h1 className="m-0 text-lead font-semibold text-ink">
+              Drone studies
+            </h1>
+            <p className="mb-0 mt-1 text-copy text-ink-muted">
+              Mission-driven conceptual sizing for hand-launched, catapult,
+              runway, and VTOL fixed-wing drones.
+            </p>
+          </div>
           <div className="flex flex-wrap justify-end gap-3">
             <ButtonAnchor href={GUIDE_PATH}>Agent instructions</ButtonAnchor>
             <ImportStudy />
@@ -155,6 +161,43 @@ export function StudyList() {
             </p>
           </>
         ) : null}
+
+        <section
+          aria-labelledby="drone-workflow-heading"
+          className="mt-4 grid gap-4 sm:grid-cols-3"
+        >
+          <h2 id="drone-workflow-heading" className="sr-only">
+            Drone design workflow
+          </h2>
+          <div className="studio-panel p-4">
+            <h3 className="mb-1 mt-0 text-copy font-semibold text-ink">
+              Mission and launch
+            </h3>
+            <p className="m-0 text-small text-ink-muted">
+              Define cruise range, operating altitude, flight time, payload,
+              launch and recovery method, and airframe layout.
+            </p>
+          </div>
+          <div className="studio-panel p-4">
+            <h3 className="mb-1 mt-0 text-copy font-semibold text-ink">
+              Airframe and equipment
+            </h3>
+            <p className="m-0 text-small text-ink-muted">
+              Start from an empty study or a library of real fixed-wing and VTOL
+              reference aircraft, then place propulsion, batteries, and
+              avionics.
+            </p>
+          </div>
+          <div className="studio-panel p-4">
+            <h3 className="mb-1 mt-0 text-copy font-semibold text-ink">
+              Mass, energy, and trade-offs
+            </h3>
+            <p className="m-0 text-small text-ink-muted">
+              Check takeoff mass closure, battery energy reserve, and
+              multi-objective design candidates across revisions.
+            </p>
+          </div>
+        </section>
       </div>
     </main>
   );

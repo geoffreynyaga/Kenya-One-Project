@@ -191,8 +191,17 @@ function ProjectsIndex() {
   return (
     <main className="flex flex-1 flex-col items-center bg-panel bg-draft bg-grid-32 px-5 pb-11 pt-9 sm:px-[34px]">
       <div className="flex w-full max-w-[1080px] flex-col">
-        <header className="mb-[22px] flex items-end justify-between gap-6">
-          <h1 className="m-0 text-[26px] font-normal leading-[1.15]">Projects</h1>
+        <header className="mb-[22px] flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-[660px]">
+            <h1 className="m-0 text-[26px] font-normal leading-[1.15]">
+              Projects
+            </h1>
+            <p className="mb-0 mt-1.5 text-body text-ink-muted">
+              Conceptual aircraft design in the browser — size takeoff weight,
+              wing area, powerplant, flight performance, and control surfaces
+              locally.
+            </p>
+          </div>
           <Link
             to="/projects/create"
             className="border border-accent bg-accent px-6 py-3 font-mono text-meta font-medium tracking-label text-white no-underline hover:bg-accent-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -295,6 +304,65 @@ function ProjectsIndex() {
         <p className="m-0 px-0.5 pt-[14px] font-mono text-meta text-ink-faint">
           {rows.length} OF {projects.length} SHOWN · STORED LOCALLY
         </p>
+
+        <section
+          aria-labelledby="disciplines-heading"
+          className="mt-10 border-t border-rule-soft pt-7"
+        >
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-4">
+            <h2
+              id="disciplines-heading"
+              className="m-0 font-mono text-label font-medium tracking-label text-ink-label"
+            >
+              CONCEPTUAL AIRCRAFT DESIGN WORKFLOW
+            </h2>
+            <Link
+              to="/drones"
+              className="font-mono text-meta tracking-tab text-ink-muted no-underline hover:text-accent"
+            >
+              FIXED-WING &amp; VTOL DRONES →
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            <article className="border border-rule-soft bg-field p-4">
+              <h3 className="mb-1.5 mt-0 font-mono text-meta font-medium tracking-band text-ink">
+                SIZING &amp; GEOMETRY
+              </h3>
+              <p className="m-0 text-body text-ink-muted">
+                Estimate maximum takeoff weight (MTOW), match wing loading and
+                powerplant constraints, check stall limits, build detailed
+                component weights, V–n flight envelopes, NACA airfoils, parasite
+                drag, wing structure, and cost.
+              </p>
+            </article>
+            <article className="border border-rule-soft bg-field p-4">
+              <h3 className="mb-1.5 mt-0 font-mono text-meta font-medium tracking-band text-ink">
+                FLIGHT PERFORMANCE
+              </h3>
+              <p className="m-0 text-body text-ink-muted">
+                Evaluate takeoff ground roll and obstacle clearance, rate and
+                angle of climb, cruise speed and drag polar, range and
+                endurance, and landing distance across your chosen design point.
+              </p>
+            </article>
+            <article className="border border-rule-soft bg-field p-4">
+              <h3 className="mb-1.5 mt-0 font-mono text-meta font-medium tracking-band text-ink">
+                CONTROL &amp; DRONE STUDIES
+              </h3>
+              <p className="m-0 text-body text-ink-muted">
+                Size tail arm, aileron, elevator, and rudder surfaces for crewed
+                aircraft, or open the{" "}
+                <Link
+                  to="/drones"
+                  className="text-ink underline decoration-rule hover:text-accent"
+                >
+                  drone workspace
+                </Link>{" "}
+                for mission-driven fixed-wing and VTOL UAV sizing.
+              </p>
+            </article>
+          </div>
+        </section>
       </div>
     </main>
   );

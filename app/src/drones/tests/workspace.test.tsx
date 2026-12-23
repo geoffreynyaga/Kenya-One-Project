@@ -36,3 +36,16 @@ test("an unknown link says so", async () => {
   renderDrones("/not-here");
   expect(await screen.findByRole("alert")).toHaveTextContent("no study");
 });
+
+test("describes the drone sizing workflow on the studies index", async () => {
+  renderDrones();
+  expect(
+    await screen.findByRole("heading", { name: "Drone studies" })
+  ).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "Mission and launch" })
+  ).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "Mass, energy, and trade-offs" })
+  ).toBeVisible();
+});
