@@ -27,6 +27,7 @@ import type { Point } from "../model/mesh";
 import { clashes, pointMass } from "../model/packaging";
 import { counts, changeDriveCount } from "../model/powerSystem";
 import { readSpar, sparLine } from "../model/spar";
+import type { Tube } from "../model/tube";
 import { hasChanges, saveRevision } from "../model/revisions";
 import { assemblyAtom, flightDraftAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
@@ -84,12 +85,13 @@ const PARTS_HINT = {
   body: "Drag a part on the drawing to move it. Drag anywhere else to turn the aircraft, and scroll to zoom. Parts are drawn at true scale.",
 };
 
-const sparHalves = (wing: Surface, outerMm: number) => {
+const sparHalves = (wing: Surface, { outerMm, material }: Tube) => {
   const [from, to] = sparLine(wing);
   return [1, -1].map((side) => ({
     from,
     to: [to[0], side * to[1], to[2]] as Point,
     outerMm,
+    material: material.id,
   }));
 };
 
@@ -393,7 +395,7 @@ export function EquipmentStep() {
               skin={skin}
               tubes={
                 spar.status === "ok"
-                  ? sparHalves(geometry.wing, spar.tube.outerMm)
+                  ? sparHalves(geometry.wing, spar.tube)
                   : undefined
               }
               material={draft.choices.material}
