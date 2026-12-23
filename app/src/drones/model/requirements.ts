@@ -34,6 +34,7 @@ import {
 } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
 import { SIZING_FIELDS } from "./sizingFields";
+import { sparFields } from "./spar";
 import type { Draft } from "./study";
 import {
   asksStationTime,
@@ -130,6 +131,7 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...requiredFields(draft),
   ...designFields(draft),
   ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
+  ...sparFields(draft),
   ...powerFields(draft, SIZING_FIELDS),
   ...powerFields(draft, ENERGY_FIELDS),
   ...evidenceFields(draft),

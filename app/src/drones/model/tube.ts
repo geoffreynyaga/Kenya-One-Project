@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { ChoiceOption, Reading } from "./fields";
+
 const MM_PER_M = 1000;
 
 export interface TubeMaterial {
@@ -33,6 +35,14 @@ export const TUBE_MATERIALS: TubeMaterial[] = [
   },
 ];
 
+export const tubeOptions: ChoiceOption[] = TUBE_MATERIALS.map(
+  ({ id, label, density, modulusGpa, strengthMpa }) => ({
+    value: id,
+    label,
+    note: `${modulusGpa} GPa stiffness, ${strengthMpa} MPa strength, ${density} kg/m³`,
+  })
+);
+
 /** A round tube with one wall thickness along its length. */
 export interface Tube {
   outerMm: number;
@@ -40,12 +50,32 @@ export interface Tube {
   material: TubeMaterial;
 }
 
-export const tubeSize = z
+const tubeSize = z
   .object({ outerMm: z.number().positive(), wallMm: z.number().positive() })
   .refine(
     ({ outerMm, wallMm }) => 2 * wallMm <= outerMm,
     "The wall is thicker than half the diameter."
   );
+
+export type TubeReading =
+  | { status: "ok"; tube: Tube }
+  | { status: "open" }
+  | { status: "invalid"; message: string };
+
+/** A tube from its entries, once every one of them is settled. */
+export function tubeOf(
+  materialId: string | null,
+  outer: Reading,
+  wall: Reading
+): TubeReading {
+  const material = TUBE_MATERIALS.find(({ id }) => id === materialId);
+  if (!material || outer.status !== "ok" || wall.status !== "ok")
+    return { status: "open" };
+  const size = tubeSize.safeParse({ outerMm: outer.value, wallMm: wall.value });
+  return size.success
+    ? { status: "ok", tube: { ...size.data, material } }
+    : { status: "invalid", message: size.error.issues[0].message };
+}
 
 const insideMm = ({ outerMm, wallMm }: Tube) => outerMm - 2 * wallMm;
 

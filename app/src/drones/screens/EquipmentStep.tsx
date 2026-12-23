@@ -1,7 +1,7 @@
 import { useAtomValue } from "jotai";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
-import { geometryOf } from "../model/designFields";
+import { geometryOf, type Surface } from "../model/designFields";
 import {
   balance,
   dimensions,
@@ -23,8 +23,10 @@ import {
 } from "../model/fields";
 import { hasLiftRotors, selectedLift } from "../model/liftSystem";
 import { roughMasses } from "../model/starts";
+import type { Point } from "../model/mesh";
 import { clashes, pointMass } from "../model/packaging";
 import { counts, changeDriveCount } from "../model/powerSystem";
+import { readSpar, sparLine } from "../model/spar";
 import { hasChanges, saveRevision } from "../model/revisions";
 import { assemblyAtom, flightDraftAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
@@ -32,6 +34,7 @@ import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { ButtonLink, SELECT, Todo } from "../ui/controls";
 import { BoomSize } from "../ui/BoomSize";
+import { useCruiseLift } from "../ui/CruiseLift";
 import { HoverBalance } from "../ui/HoverBalance";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LiftPicker } from "../ui/LiftPicker";
@@ -39,6 +42,7 @@ import { BalanceLimits, PartSize } from "../ui/PackagingControls";
 import { PartPosition } from "../ui/PartPosition";
 import { massLabel, PartsList } from "../ui/PartsList";
 import { Segmented } from "../ui/Segmented";
+import { SparSize } from "../ui/SparSize";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 import { ViewBar, ViewChoice, ViewToggles } from "../ui/ViewBar";
@@ -80,6 +84,15 @@ const PARTS_HINT = {
   body: "Drag a part on the drawing to move it. Drag anywhere else to turn the aircraft, and scroll to zoom. Parts are drawn at true scale.",
 };
 
+const sparHalves = (wing: Surface, outerMm: number) => {
+  const [from, to] = sparLine(wing);
+  return [1, -1].map((side) => ({
+    from,
+    to: [to[0], side * to[1], to[2]] as Point,
+    outerMm,
+  }));
+};
+
 /** Where everything inside the aircraft goes, what it weighs and where it balances. */
 export function EquipmentStep() {
   const { study, starts, update } = useStudy();
@@ -106,7 +119,9 @@ export function EquipmentStep() {
   const parts = loads[landing ? 1 : 0];
   const selected: Part | undefined =
     parts.find((part) => part.id === id) ?? parts[0];
-  const exact = geometryOf(draft);
+  const exact = useMemo(() => geometryOf(draft), [draft]);
+  const cruise = useCruiseLift(exact);
+  const spar = readSpar(starts.preview);
   const known = exact.wettedM2 !== null;
   const hits = clashes(draft, exact, parts);
   const pending = parts.filter((part) => part.provisional);
@@ -273,6 +288,7 @@ export function EquipmentStep() {
                 <BoomSize parts={parts} />
               </>
             ) : null}
+            <SparSize geometry={exact} cruise={cruise} />
             <PanelSection title={selected.name}>
               <PartPosition part={selected} geometry={geometry} write={write} />
               <PartSize part={selected} write={write} />
@@ -375,6 +391,11 @@ export function EquipmentStep() {
               view={view}
               {...shown}
               skin={skin}
+              tubes={
+                spar.status === "ok"
+                  ? sparHalves(geometry.wing, spar.tube.outerMm)
+                  : undefined
+              }
               material={draft.choices.material}
               selected={selected.id}
               tag={

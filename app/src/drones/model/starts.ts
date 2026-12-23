@@ -87,6 +87,12 @@ import {
   STRUCTURE_SHARE,
   SUBSYSTEMS_SHARE,
 } from "./sizingFields";
+import {
+  LOAD_FACTOR,
+  SPAR_MATERIAL,
+  SPAR_OUTER,
+  SPAR_WALL,
+} from "./spar";
 import type { Draft } from "./study";
 import {
   asksStationTime,
@@ -290,6 +296,11 @@ function startFlight(fill: Filler) {
     600,
     `Middle of 200 to 1900 for lithium-polymer, ${GUNDLACH} Table 8.2`
   );
+  const spar = `Wing spar of a 15 kg aircraft, ${KEANE} section 14.2`;
+  fill.choose(SPAR_MATERIAL, "carbon", spar);
+  fill.put(SPAR_OUTER, 20, spar);
+  fill.put(SPAR_WALL, 2, spar);
+  fill.put(LOAD_FACTOR, 4, `Usual choice, ${KEANE} section 11.3`);
   if (hasLiftRotors(fill.draft)) {
     const tube = `Tail booms of a 15 kg aircraft, ${KEANE} Table 15.1`;
     fill.choose(BOOM_MATERIAL, "carbon", tube);
