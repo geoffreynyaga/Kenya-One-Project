@@ -119,6 +119,9 @@ export function overlaps(a: Solid, b: Solid) {
 /** Space from a lift rotor tip to the wing, as a share of its radius. */
 const ROTOR_GAP = 0.1;
 
+/** Half an inch between blades and airframe, as 14 CFR 23.925(d) asked for. */
+const BLADE_GAP_M = 0.0127;
+
 const SPREAD_STEP = 0.005;
 const SPREAD_TRIES = 200;
 
@@ -330,19 +333,35 @@ export function equipment(
       Math.abs(y) * Math.tan((wing.dihedralDeg * Math.PI) / 180),
     ];
   };
+  const driveShare = (690 + 152) / 1201 / motors;
+  const driveKg = budgets.get("Propulsion") ?? roughKg.Propulsion ?? null;
+  const driveShown = kit
+    ? { propDiameterMm: kit.propDiameterMm, sizeMm: kit.motor.sizeMm }
+    : estimateSize("motor", driveKg === null ? null : driveKg * driveShare);
+  const sweptM = (driveShown?.propDiameterMm ?? 0) / 2000;
   for (let i = 0; i < motors; i++) {
     const centreline = motors === 1 || (motors === 3 && i === 2);
-    const y = centreline ? 0 : (i % 2 ? 1 : -1) * half * (i < 2 ? 0.32 : 0.68);
+    const clear = body ? body.width / 2 + sweptM * (1 + ROTOR_GAP) : 0;
+    const out = Math.min(half, Math.max(half * (i < 2 ? 0.32 : 0.68), clear));
+    const y = centreline ? 0 : (i % 2 ? 1 : -1) * out;
     const suffix = motors === 1 ? "" : " " + (i + 1);
     const mount: Point = centreline ? [nose, 0, 0] : wingAt(y, 0);
     if (kit) mount[0] -= kit.motor.sizeMm[0] / 2000;
+    if (!centreline && driveShown) {
+      // The blades turn ahead of the wing over the whole width they sweep.
+      const edges = [out - sweptM, out + sweptM].map(
+        (at) => wingAt(Math.min(half, Math.max(0, at)), 0)[0]
+      );
+      const front = Math.min(...edges) - BLADE_GAP_M;
+      mount[0] = Math.min(mount[0], front + driveShown.sizeMm[0] / 2000);
+    }
     add(
       "motor" + i,
       "Motor + propeller" + suffix,
       "motor",
       "Propulsion",
       mount,
-      (690 + 152) / 1201 / motors
+      driveShare
     );
     add(
       "esc" + i,

@@ -47,8 +47,14 @@ export function HoverBalance({
       </PanelSection>
     );
   const arms = rotorArms(parts, wing);
-  const nearest = (gap: "wingGapM" | "rotorGapM") =>
-    `${toText(Math.min(...arms.map((arm) => arm[gap])) * 1000, 0)} mm`;
+  const nearest = (gap: "wingGapM" | "rotorGapM") => {
+    const mm = Math.min(...arms.map((arm) => arm[gap])) * 1000;
+    return mm < 0 ? (
+      <span className="text-accent-dark">Overlaps by {toText(-mm, 0)} mm</span>
+    ) : (
+      `${toText(mm, 0)} mm`
+    );
+  };
   const fastest = 2 * Math.max(...rotors.map(({ discMps }) => discMps));
   return (
     <PanelSection title="Lift rotors in hover" hint={HINT}>
@@ -83,11 +89,11 @@ export function HoverBalance({
       </ul>
       <dl className="m-0 mt-3 flex flex-col gap-1.5 [&>div]:flex [&>div]:justify-between [&_dd]:m-0 [&_dd]:font-medium [&_dd]:text-ink">
         <div>
-          <dt>Least gap, blade to wing</dt>
+          <dt>Least gap from above, blade to wing</dt>
           <dd>{nearest("wingGapM")}</dd>
         </div>
         <div>
-          <dt>Least gap, blade to blade</dt>
+          <dt>Least gap from above, blade to blade</dt>
           <dd>{nearest("rotorGapM")}</dd>
         </div>
         <div>

@@ -11,6 +11,7 @@ import {
 import { readChoice, readText } from "./fields";
 import { MOUNT } from "./payloadFields";
 import { stretchHolding } from "./geometry";
+import { airframeHits } from "./propellerClearance";
 import type { Draft } from "./study";
 import { readSpar, sparBox } from "./spar";
 
@@ -160,6 +161,7 @@ export function clashes(
         });
     }
   }
+  issues.push(...airframeHits(geometry, known));
   return issues;
 }
 
