@@ -2,6 +2,7 @@ import { cadAssembly, cadManifest, type CadInput } from "../model/cad";
 import { cadDrawing } from "../model/cadDrawing";
 import { cadStep } from "../model/cadStep";
 import { geometryOf } from "../model/designFields";
+import { DESIGNS } from "../model/designs";
 import { HARDWARE } from "../model/hardware";
 import { equipment, placement, setupId, type Part } from "../model/equipment";
 import { referenceDimensions } from "../model/referenceAirframes";
@@ -158,4 +159,51 @@ test("switching three drives to two removes the centre drive and moves the real 
       count
     );
   }
+});
+
+const vtol = (changes: Record<string, string> = {}): CadInput => {
+  const design = DESIGNS.find(({ id }) => id === "vtol-survey")!;
+  const { draft } = createStudy("VTOL", { ...design.choices, ...changes });
+  const geometry = geometryOf(draft);
+  return {
+    draft,
+    geometry,
+    parts: equipment(draft, geometry, null),
+    issues: [],
+  };
+};
+
+test("each boom is a hollow tube from the front lift motor to the rear one", () => {
+  const input = vtol();
+  const assembly = cadAssembly(input);
+  const booms = assembly.bodies.filter(({ tube }) => tube);
+  expect(booms.map(({ name }) => name)).toEqual([
+    "Lift boom, left",
+    "Lift boom, right",
+  ]);
+  const [front, rear] = input.parts.filter(({ kind }) => kind === "lift");
+  const { origin, tube } = booms[0];
+  expect(tube).toMatchObject({ outerMm: 25, innerMm: 22.2 });
+  expect(tube!.along[0]).toBeCloseTo((rear.point[0] - front.point[0]) * 1000);
+  expect(origin[2] + 12.5 + front.sizeMm![2] / 2).toBeCloseTo(
+    front.point[2] * 1000
+  );
+  const step = cadStep(assembly);
+  expect(step.match(/CYLINDRICAL_SURFACE/g)).toHaveLength(4);
+  expect(step.match(/,1\.25000000000E\+1\)/g)).toHaveLength(6);
+  const uses = step.match(/ORIENTED_EDGE\('',\*,\*,#\d+/g)!;
+  expect(uses).toHaveLength(2 * step.match(/ EDGE_CURVE/g)!.length);
+  expect(cadDrawing(input.geometry, assembly).match(/data-boom/g)).toHaveLength(
+    2
+  );
+});
+
+test.each([
+  [{ boomOuter: "" }, "Boom size not confirmed"],
+  [{ boomWall: "20" }, "The wall is thicker than half the diameter"],
+  [{ equipmentSetup: "" }, "PROVISIONAL layout"],
+])("booms are left out of CAD with a reason: %o", (changes, reason) => {
+  const { bodies, checks } = cadAssembly(vtol(changes));
+  expect(bodies.some(({ tube }) => tube)).toBe(false);
+  expect(checks).toContain(`Lift booms omitted from CAD. ${reason}.`);
 });
