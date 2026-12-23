@@ -1,5 +1,7 @@
 import type { CadAssembly, CadBody, CadTube } from "./cad";
 import { normalOf, type Face, type Point } from "./mesh";
+import type { Patch } from "./skins";
+import { fitSpline } from "./spline";
 
 type Add = (entity: string) => string;
 const real = (value: number) => {
@@ -14,6 +16,9 @@ const direction = (v: Point) => {
 };
 const label = (s: string) =>
   `'${s.replace(/[^ -~]|\\/g, " ").replace(/'/g, "''")}'`;
+
+const notClosed = (name: string) =>
+  Error(`Could not form a closed solid for ${name}. Check its dimensions.`);
 
 /**
  * STEP AP214. Neighbouring faces share topological edges, including the
@@ -37,10 +42,6 @@ function solid(add: Add, body: CadBody) {
     cartesian.set(id, position);
     return id;
   };
-  const fail = () =>
-    Error(
-      `Could not form a closed solid for ${body.name}. Check its dimensions.`
-    );
   const face = (loop: Face) => {
     const ids = loop.map(vertex);
     let x = "";
@@ -53,7 +54,7 @@ function solid(add: Add, body: CadBody) {
       if (i === 0) x = add(direction(v));
       let edge = edges.get(key);
       if (edge) {
-        if (edge.start === start || edge.usedTwice) throw fail();
+        if (edge.start === start || edge.usedTwice) throw notClosed(body.name);
         edge.usedTwice = true;
       } else {
         const vector = add(`VECTOR('',${i === 0 ? x : add(direction(v))},1.)`);
@@ -83,7 +84,7 @@ function solid(add: Add, body: CadBody) {
     // A face welded down to a line leaves its neighbours sharing that line.
     return loop.length < 3 ? [] : [face(loop)];
   });
-  if ([...edges.values()].some((e) => !e.usedTwice)) throw fail();
+  if ([...edges.values()].some((e) => !e.usedTwice)) throw notClosed(body.name);
   const shell = add(`CLOSED_SHELL('',(${faces}))`);
   return add(`MANIFOLD_SOLID_BREP(${label(body.name)},${shell})`);
 }
@@ -149,6 +150,140 @@ function tubeSolid(add: Add, name: string, tube: CadTube) {
   return add(`MANIFOLD_SOLID_BREP(${label(name)},${shell})`);
 }
 
+/** Knots without repeats, then how often each one repeats. */
+function knotLists(knots: number[]) {
+  const values = [...new Set(knots)];
+  const counts = values.map((value) => knots.filter((k) => k === value).length);
+  return { values: values.map(real), counts };
+}
+
+/**
+ * Smooth surfaces sewn along the edges they share. Edges left over lie in
+ * planes across the open ends and are closed with flat faces.
+ */
+function skinSolid(add: Add, name: string, patches: Patch[]) {
+  const spot = (p: Point) => p.map((n) => Math.round(n * 1e6)).join();
+  const vertices = new Map<string, { vertex: string; position: string }>();
+  const vertexAt = (p: Point) => {
+    const key = spot(p);
+    const found = vertices.get(key);
+    if (found) return found;
+    const position = add(point(p));
+    const made = { position, vertex: add(`VERTEX_POINT('',${position})`) };
+    vertices.set(key, made);
+    return made;
+  };
+  interface Edge {
+    id: string;
+    row: Point[];
+    uses: boolean[];
+  }
+  const edges = new Map<string, Edge>();
+  /** The edge along `row`, or null when the row closes to a point. */
+  const edgeAlong = (row: Point[], at: number[]) => {
+    const ends = [row[0], row[row.length - 1]];
+    const middle = [0, 1, 2].map(
+      (axis) => row.reduce((sum, p) => sum + p[axis], 0) / row.length
+    ) as Point;
+    if (spot(ends[0]) === spot(ends[1]) && spot(middle) === spot(ends[0]))
+      return null;
+    const key = [...ends.map(spot).sort(), spot(middle)].join("|");
+    let edge = edges.get(key);
+    const forward = !edge || spot(edge.row[0]) === spot(ends[0]);
+    if (!edge) {
+      const [from, to] = ends.map(vertexAt);
+      let curve: string;
+      if (row.length === 2) {
+        const way = add(
+          direction(row[1].map((n, i) => n - row[0][i]) as Point)
+        );
+        curve = add(`LINE('',${from.position},${add(`VECTOR('',${way},1.)`)})`);
+      } else {
+        const { degree, knots, through } = fitSpline(at);
+        const { values, counts } = knotLists(knots);
+        const poles = through(row).map((p) => add(point(p)));
+        curve = add(
+          `B_SPLINE_CURVE_WITH_KNOTS('',${degree},(${poles}),.UNSPECIFIED.,.F.,.F.,(${counts}),(${values}),.UNSPECIFIED.)`
+        );
+      }
+      const id = add(`EDGE_CURVE('',${from.vertex},${to.vertex},${curve},.T.)`);
+      edge = { id, row, uses: [] };
+      edges.set(key, edge);
+    }
+    if (edge.uses.includes(forward)) throw notClosed(name);
+    edge.uses.push(forward);
+    return add(`ORIENTED_EDGE('',*,*,${edge.id},.${forward ? "T" : "F"}.)`);
+  };
+  const face = (uses: (string | null)[], surface: string) => {
+    const loop = add(`EDGE_LOOP('',(${uses.filter((use) => use !== null)}))`);
+    const bound = add(`FACE_OUTER_BOUND('',${loop},.T.)`);
+    return add(`ADVANCED_FACE('',(${bound}),${surface},.T.)`);
+  };
+  const sides = patches.map(({ points, rows, columns }) => {
+    const [u, v] = [rows, columns].map(fitSpline);
+    const partly = points.map(v.through);
+    const poles = partly[0]
+      .map((_, j) => u.through(partly.map((row) => row[j])))
+      .map((column) => column.map((p) => add(point(p))));
+    const grid = rows.map((_, i) => `(${poles.map((column) => column[i])})`);
+    const [alongU, alongV] = [u, v].map(({ knots }) => knotLists(knots));
+    const surface = add(
+      `B_SPLINE_SURFACE_WITH_KNOTS('',${u.degree},${v.degree},(${grid}),.UNSPECIFIED.,.F.,.F.,.F.,(${alongU.counts}),(${alongV.counts}),(${alongU.values}),(${alongV.values}),.UNSPECIFIED.)`
+    );
+    const last = columns.length - 1;
+    const back = (at: number[]) => at.map((t) => 1 - t).reverse();
+    return face(
+      [
+        edgeAlong(
+          points.map((row) => row[0]),
+          rows
+        ),
+        edgeAlong(points[points.length - 1], columns),
+        edgeAlong(points.map((row) => row[last]).reverse(), back(rows)),
+        edgeAlong([...points[0]].reverse(), back(columns)),
+      ],
+      surface
+    );
+  });
+  const open = [...edges.values()]
+    .filter(({ uses }) => uses.length === 1)
+    .map(({ row, uses }) => (uses[0] ? [...row].reverse() : row));
+  const caps: string[] = [];
+  while (open.length) {
+    const loop = [open.pop()!];
+    for (;;) {
+      const end = loop[loop.length - 1];
+      const from = spot(end[end.length - 1]);
+      if (from === spot(loop[0][0])) break;
+      const next = open.findIndex((row) => spot(row[0]) === from);
+      if (next < 0) throw notClosed(name);
+      loop.push(...open.splice(next, 1));
+    }
+    const outline = loop.flatMap((row) => row.slice(1));
+    const z = add(direction(normalOf(outline)));
+    const across = loop[0][loop[0].length - 1].map((n, i) => n - loop[0][0][i]);
+    const x = add(direction(across as Point));
+    const at = vertexAt(loop[0][0]).position;
+    const plane = add(
+      `PLANE('',${add(`AXIS2_PLACEMENT_3D('',${at},${z},${x})`)})`
+    );
+    caps.push(
+      face(
+        loop.map((row) => edgeAlong(row, [])),
+        plane
+      )
+    );
+  }
+  const shell = add(`CLOSED_SHELL('',(${[...sides, ...caps]}))`);
+  return add(`MANIFOLD_SOLID_BREP(${label(name)},${shell})`);
+}
+
+function solidOf(add: Add, body: CadBody) {
+  if (body.tube) return tubeSolid(add, body.name, body.tube);
+  if (body.skin) return skinSolid(add, body.name, body.skin);
+  return solid(add, body);
+}
+
 export function cadStep({ bodies }: CadAssembly, now = new Date()): string {
   const entities: string[] = [];
   const add: Add = (entity) => {
@@ -202,7 +337,7 @@ export function cadStep({ bodies }: CadAssembly, now = new Date()): string {
   const assembly = product("DRAFT drone assembly", root);
   bodies.forEach((body, i) => {
     const rep = add(
-      `ADVANCED_BREP_SHAPE_REPRESENTATION('',(${origin},${body.tube ? tubeSolid(add, body.name, body.tube) : solid(add, body)}),${context})`
+      `ADVANCED_BREP_SHAPE_REPRESENTATION('',(${origin},${solidOf(add, body)}),${context})`
     );
     const def = product(body.name, rep);
     const usage = add(
@@ -220,7 +355,7 @@ export function cadStep({ bodies }: CadAssembly, now = new Date()): string {
   return [
     "ISO-10303-21;",
     "HEADER;",
-    "FILE_DESCRIPTION(('DRAFT. Faceted airframe, equipment envelopes and boom tubes only. No propeller solids. Not for manufacture.'),'2;1');",
+    "FILE_DESCRIPTION(('DRAFT. Outside of the airframe, equipment envelopes and boom tubes only. No propeller solids. Not for manufacture.'),'2;1');",
     `FILE_NAME('drone-draft.step','${now.toISOString().slice(0, 19)}',(''),(''),'Ostrich','Ostrich','');`,
     "FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));",
     "ENDSEC;",
