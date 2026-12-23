@@ -8,6 +8,7 @@ import { openStarts } from "../model/starts";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeDimensions } from "../ui/AirframeDimensions";
 import { ChordGraph } from "../ui/ChordGraph";
+import { CruiseLift, useCruiseLift } from "../ui/CruiseLift";
 import { ButtonLink } from "../ui/controls";
 import {
   DesignViews,
@@ -44,6 +45,7 @@ export function DesignStep() {
     () => (parent ? geometryOf(parent.draft) : undefined),
     [parent]
   );
+  const cruise = useCruiseLift(geometry);
   const chosen = readChoice(draft, LAYOUT);
   const drawable = Boolean(chosen && drawn.wing);
   const provisional = openStarts(draft, starts, "design").length > 0;
@@ -72,6 +74,8 @@ export function DesignStep() {
           parent={ghost}
           view={view}
           onView={setView}
+          lift={cruise.curves}
+          marks={cruise.marks}
         />
         {isSolid(view.name) ? null : <FigureNote provisional={provisional} />}
       </>
@@ -113,6 +117,7 @@ export function DesignStep() {
                 <ChordGraph wing={geometry.wing} areaM2={geometry.areaM2} />
               </PanelSection>
             ) : null}
+            <CruiseLift cruise={cruise} />
             <PanelSection title="Outside dimensions">
               <AirframeDimensions hasBody={Boolean(drawn.body)} />
             </PanelSection>

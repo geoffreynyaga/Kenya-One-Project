@@ -3,10 +3,12 @@ import { lazy, Suspense, useMemo, useState } from "react";
 
 import type { Geometry } from "../model/designFields";
 import { equipment } from "../model/equipment";
+import type { Point } from "../model/mesh";
 import { roughMasses } from "../model/starts";
 import { assemblyAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeView } from "./AirframeView";
+import type { LiftCurve } from "./AircraftScene";
 import { DesignFigure } from "./DesignFigure";
 import { Unavailable } from "./Unavailable";
 import { ViewBar, ViewChoice, ViewToggles } from "./ViewBar";
@@ -41,9 +43,14 @@ export function DesignViews({
   parent,
   view,
   onView,
+  lift,
+  marks,
 }: {
   geometry: Geometry;
   parent?: Geometry;
+  /** Lift in cruise, once the entries it needs are settled. */
+  lift?: LiftCurve[] | null;
+  marks?: { at: Point; text: string }[];
   view: { name: View };
   onView: (view: { name: View }) => void;
 }) {
@@ -51,6 +58,7 @@ export function DesignViews({
   const result = useAtomValue(assemblyAtom);
   const [dimensions, setDimensions] = useState(true);
   const [propellers, setPropellers] = useState(true);
+  const [lifting, setLifting] = useState(true);
   const motors = useMemo(
     () =>
       equipment(
@@ -87,6 +95,8 @@ export function DesignViews({
           fixed
           skin="solid"
           material={study.draft.choices.material}
+          lift={lifting && lift ? lift : undefined}
+          marks={lifting ? marks : undefined}
           geometry={geometry}
           parent={parent}
           parts={motors}
@@ -121,9 +131,16 @@ export function DesignViews({
             options={[
               { id: "dimensions", label: "Dimensions", on: dimensions },
               { id: "propellers", label: "Propellers", on: propellers },
+              ...(lift || marks?.length
+                ? [{ id: "lift" as const, label: "Lift", on: lifting }]
+                : []),
             ]}
             onChange={(id, on) =>
-              id === "dimensions" ? setDimensions(on) : setPropellers(on)
+              ({
+                dimensions: setDimensions,
+                propellers: setPropellers,
+                lift: setLifting,
+              })[id](on)
             }
           />
         ) : null}

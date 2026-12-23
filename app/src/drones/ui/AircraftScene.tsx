@@ -31,11 +31,20 @@ export type SceneView = "3D" | "Top" | "Side" | "Front" | "Detail";
 /** How the airframe is covered. Open removes the top of the body. */
 export type Skin = "solid" | "glass" | "open" | "none";
 
+/** Lift along one surface, as heights to draw above its quarter chord. */
+export interface LiftCurve {
+  id: string;
+  points: { at: Point; heightM: number }[];
+}
+
 type Props = {
   geometry: Geometry;
   /** What the airframe is made of, as named in the study. */
   material?: string;
   skin: Skin;
+  lift?: LiftCurve[];
+  /** Points named on the drawing. */
+  marks?: { at: Point; text: string }[];
   /** Drawn behind as a dashed outline at the same scale. */
   parent?: Geometry;
   parts: Part[];
@@ -73,6 +82,9 @@ const DIRECTIONS: Record<SceneView, [number, number, number]> = {
   Front: [-1, 0, 0],
 };
 
+/** Length of the line from a named point to its label, in pixels. */
+const LEADER = 74;
+
 /** Lines and labels laid over the drawing, kept at one size on screen. */
 function createOverlay(host: HTMLDivElement) {
   const layer = document.createElement("div");
@@ -93,6 +105,7 @@ function createOverlay(host: HTMLDivElement) {
   const spans = [0, 1].map(() =>
     label("-translate-x-1/2 -translate-y-1/2 bg-studio-canvas px-1.5")
   );
+  const names: HTMLElement[] = [];
   const axes = ["Aft", "Right", "Up"].map((name) => {
     const element = label(
       "-translate-x-1/2 -translate-y-1/2 !text-small !text-ink-muted"
@@ -117,6 +130,7 @@ function createOverlay(host: HTMLDivElement) {
     draw(
       measures: { from: T.Vector2; to: T.Vector2; text: string }[],
       pinned: { at: T.Vector2; text: string } | null,
+      marks: { at: T.Vector2; text: string }[],
       compass: { at: T.Vector2; ends: T.Vector2[] }
     ) {
       let path = "";
@@ -142,6 +156,23 @@ function createOverlay(host: HTMLDivElement) {
       });
       scale.style.left = `${at.x - 38}px`;
       scale.style.top = `${at.y + 52}px`;
+      while (names.length < marks.length)
+        names.push(
+          label(
+            "-translate-x-1/2 -translate-y-1/2 rounded bg-studio-canvas px-1.5"
+          )
+        );
+      names.forEach((element, index) => {
+        const mark = marks[index];
+        if (!mark) {
+          element.hidden = true;
+          return;
+        }
+        // One above and one below, since the two points are often close.
+        const end = mark.at.y + (index % 2 ? LEADER : -LEADER);
+        path += `M${mark.at.x - 4} ${mark.at.y}h8m-4 -4v8M${mark.at.x} ${mark.at.y}V${end}`;
+        place(element, mark.at.x, end, mark.text);
+      });
       line.setAttribute("d", path);
       if (pinned) {
         place(tag, pinned.at.x, pinned.at.y - 10, pinned.text);
@@ -237,8 +268,9 @@ function createScene(host: HTMLDivElement, props: Props) {
   const shell = new T.Group(),
     gear = new T.Group(),
     booms = new T.Group(),
+    curves = new T.Group(),
     ruler = new T.Group();
-  scene.add(floor, shell, gear, booms, ruler);
+  scene.add(floor, shell, gear, booms, curves, ruler);
   const halo = new T.Box3Helper(new T.Box3(), 0x14171a);
   const cg = cgMarker();
   scene.add(halo, cg);
@@ -371,6 +403,10 @@ function createScene(host: HTMLDivElement, props: Props) {
         text,
       })),
       pinned,
+      (current.marks ?? []).map(({ at, text }) => ({
+        at: onScreen(turn.set(...at)),
+        text,
+      })),
       {
         at: new T.Vector2(wide ? 62 : 48, host.clientHeight - (wide ? 92 : 80)),
         ends: [
@@ -698,6 +734,62 @@ function createScene(host: HTMLDivElement, props: Props) {
         shell.add(ghost);
       }
   }
+  /** Lift as a sheet standing on each surface. */
+  function layCurves() {
+    dispose(curves);
+    for (const { points } of current.lift ?? []) {
+      const both = [
+        ...points
+          .map(({ at: [x, y, z], heightM }) => ({ x, y: -y, z, heightM }))
+          .reverse(),
+        ...points.map(({ at: [x, y, z], heightM }) => ({ x, y, z, heightM })),
+      ];
+      const sheet = new T.BufferGeometry();
+      sheet.setAttribute(
+        "position",
+        new T.Float32BufferAttribute(
+          both.flatMap(({ x, y, z, heightM }) => [x, y, z, x, y, z + heightM]),
+          3
+        )
+      );
+      sheet.setIndex(
+        both.slice(1).flatMap((_, i) => {
+          const a = 2 * i;
+          return [a, a + 1, a + 2, a + 1, a + 3, a + 2];
+        })
+      );
+      const fill = new T.Mesh(
+        sheet,
+        new T.MeshBasicMaterial({
+          color: 0x1c4fa1,
+          transparent: true,
+          opacity: 0.16,
+          side: T.DoubleSide,
+          depthWrite: false,
+        })
+      );
+      fill.renderOrder = 5;
+      const blue = { color: 0x1c4fa1 };
+      const tops = both.map(
+        ({ x, y, z, heightM }) => new T.Vector3(x, y, z + heightM)
+      );
+      const stems = both.flatMap(({ x, y, z }, i) => [
+        new T.Vector3(x, y, z),
+        tops[i],
+      ]);
+      curves.add(
+        fill,
+        ...strokes(
+          tops.slice(1).flatMap((top, i) => [tops[i], top]),
+          inkLine({ ...blue, linewidth: 2 })
+        ),
+        ...strokes(
+          stems,
+          inkLine({ ...blue, transparent: true, opacity: 0.35 })
+        )
+      );
+    }
+  }
   /** Clear of the lowest blade. */
   function layGround() {
     const lowest = Math.min(
@@ -770,6 +862,7 @@ function createScene(host: HTMLDivElement, props: Props) {
         halo.box.setFromObject(asset.children[0]).expandByScalar(unit * 0.12);
     }
     layBooms();
+    layCurves();
     layGround();
     halo.visible = !!next.selected;
     cg.visible = !!next.cg;
