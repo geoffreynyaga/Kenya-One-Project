@@ -31,6 +31,7 @@ import { useStudy } from "../state/StudyProvider";
 import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
 import { ButtonLink, SELECT, Todo } from "../ui/controls";
+import { HoverBalance } from "../ui/HoverBalance";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LiftPicker } from "../ui/LiftPicker";
 import { BalanceLimits, PartSize } from "../ui/PackagingControls";
@@ -89,6 +90,7 @@ export function EquipmentStep() {
   const [shown, setShown] = useState({
     dimensions: true,
     propellers: true,
+    hover: false,
   });
   const [skin, setSkin] = useState<Skin>("glass");
   const [id, select] = useState("battery");
@@ -264,6 +266,9 @@ export function EquipmentStep() {
                 onSelect={select}
               />
             </PanelSection>
+            {lifted ? (
+              <HoverBalance parts={parts} cg={cg} massKg={total} />
+            ) : null}
             <PanelSection title={selected.name}>
               <PartPosition part={selected} geometry={geometry} write={write} />
               <PartSize part={selected} write={write} />
@@ -399,6 +404,9 @@ export function EquipmentStep() {
               options={[
                 { id: "dimensions", label: "Dimensions", on: shown.dimensions },
                 { id: "propellers", label: "Propellers", on: shown.propellers },
+                ...(lifted
+                  ? [{ id: "hover" as const, label: "Hover", on: shown.hover }]
+                  : []),
               ]}
               onChange={(option, on) => setShown({ ...shown, [option]: on })}
             />
