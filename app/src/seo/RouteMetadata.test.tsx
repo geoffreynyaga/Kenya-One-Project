@@ -10,7 +10,8 @@ describe("resolveRouteMetadata", () => {
 
   test("marks public entry routes as indexable with self canonicals", () => {
     expect(resolveRouteMetadata("/", origin)).toMatchObject({
-      title: "Ostrich — Conceptual Aircraft & Drone Design",
+      title: "Aircraft Design for General Aviation and Drones | Ostrich",
+      description: expect.stringMatching(/general aviation.*MDO.*AI-assisted aircraft design/i),
       canonical: "https://ostrich.aero/",
       robots: "index, follow",
     });
@@ -38,6 +39,9 @@ describe("resolveRouteMetadata", () => {
     expect(resolveRouteMetadata("/projects/kestrel/sref", origin)).toMatchObject(
       {
         title: "Wing Area & Power Sizing — Ostrich",
+        description: expect.stringMatching(
+          /general aviation.*MDO.*AI-assisted aircraft design/i
+        ),
         canonical: "https://ostrich.aero/",
         robots: "noindex, follow",
       }
