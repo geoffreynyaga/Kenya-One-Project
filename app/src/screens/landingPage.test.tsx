@@ -181,29 +181,56 @@ test("renders a not-found page with links back to workspaces on unknown routes",
   ).toBe("noindex, nofollow");
 });
 
-test("describes conceptual aircraft design disciplines on the landing route", () => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const store = createStore();
-
+test("toggles between general aviation and drone workflows and identifies study limitations", async () => {
+  const user = userEvent.setup();
   render(
-    <Provider store={store}>
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={["/"]}>
+    <Provider store={createStore()}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
           <LandingPage />
         </MemoryRouter>
       </QueryClientProvider>
     </Provider>
   );
 
+  expect(screen.getByRole("link", { name: "Create aircraft project" }))
+    .toHaveAttribute("href", "/projects/create");
+  expect(screen.getByRole("link", { name: "Open drone studies" }))
+    .toHaveAttribute("href", "/drones");
   expect(
-    screen.getByRole("heading", { name: "CONCEPTUAL AIRCRAFT DESIGN WORKFLOW" })
-  ).toBeVisible();
+    screen.queryByRole("heading", {
+      name: "CONCEPTUAL AIRCRAFT DESIGN WORKFLOW",
+    })
+  ).not.toBeInTheDocument();
+
+  // Drones is selected by default with the 20 kg VTOL screenshots and checks.
+  expect(screen.getByText("703 Wh")).toBeVisible();
+  expect(screen.getByText("3,243 Wh")).toBeVisible();
   expect(
-    screen.getByRole("heading", { name: "SIZING & GEOMETRY" })
-  ).toBeVisible();
+    screen.getAllByText(/failed endurance and hover checks/i).length
+  ).toBeGreaterThan(0);
   expect(
-    screen.getByRole("heading", { name: "FLIGHT PERFORMANCE" })
-  ).toBeVisible();
+    screen.getByRole("link", { name: /Open full-size Wing spar clearance/ })
+  ).toHaveAttribute("href", "/studies/bay.webp");
+  expect(
+    screen.getByRole("link", { name: /Open full-size Exposed ribs and bay/ })
+  ).toHaveAttribute("href", "/studies/bwb.webp");
+
+  // Switch to General aviation and verify live MTOW sizing and workspace sheets.
+  await user.click(screen.getByRole("button", { name: /GENERAL AVIATION/i }));
+  expect(screen.getByText("2,854 lb")).toBeVisible();
+  await user.selectOptions(screen.getByLabelText("Passengers"), "1");
+  expect(screen.getByText("1,682 lb")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: /Open full-size Constraint diagram/ })
+  ).toHaveAttribute("href", "/studies/area.webp");
+  expect(
+    screen.getByRole("link", { name: /Open full-size Aileron sizing/ })
+  ).toHaveAttribute("href", "/studies/aileron.webp");
+  expect(
+    screen.getByRole("link", { name: /Open full-size Break-even economics/ })
+  ).toHaveAttribute("href", "/studies/cost.webp");
+  expect(
+    screen.getByRole("link", { name: /Open full-size Manoeuvre envelope/ })
+  ).toHaveAttribute("href", "/studies/envelope.webp");
 });

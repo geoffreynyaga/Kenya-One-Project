@@ -13,7 +13,7 @@ export interface PageMetadata {
 }
 
 const HOME_DESCRIPTION =
-  "Open-source conceptual aircraft and drone design software in the browser. Size takeoff weight (MTOW), wing loading and power constraints, airfoils, drag, V-n envelopes, flight performance, and fixed-wing or VTOL UAV missions.";
+  "Size general aviation aircraft and drones in Ostrich. Compare weight, drag and power for MDO studies and import drone files for AI-assisted aircraft design.";
 
 const DRONES_DESCRIPTION =
   "Design and size hand-launched, catapult, runway, and VTOL fixed-wing drones in the browser. Explore mission range, altitude, payload, equipment selection, mass, energy, and reference airframes.";
@@ -82,7 +82,7 @@ export function resolveRouteMetadata(
 
   if (path === "/") {
     return {
-      title: "Ostrich — Conceptual Aircraft & Drone Design",
+      title: "Aircraft Design for General Aviation and Drones | Ostrich",
       description: HOME_DESCRIPTION,
       canonical: toAbsoluteUrl("/", siteUrl),
       robots: "index, follow",
