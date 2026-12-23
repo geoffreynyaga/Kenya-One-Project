@@ -1,6 +1,6 @@
 import type { Geometry } from "./designFields";
 import type { Part } from "./equipment";
-import { partFaces, type Point } from "./mesh";
+import { partFaces, SMOOTH, type Point } from "./mesh";
 
 const NAMES: Record<string, string> = { body: "fuselage" };
 
@@ -17,18 +17,27 @@ function discOf({ kind, point, sizeMm, propDiameterMm }: Part) {
 /** Whether a flat face passes through a disc. */
 function crosses(face: Point[], disc: NonNullable<ReturnType<typeof discOf>>) {
   const { axis, level, centre, radius } = disc;
+  let hasBelow = false;
+  let hasAbove = false;
+  for (let i = 0; i < face.length; i++) {
+    const delta = face[i][axis] - level;
+    if (delta < 0) hasBelow = true;
+    else hasAbove = true;
+  }
+  if (!hasBelow || !hasAbove) return false;
   const [u, v] = [0, 1, 2].filter((i) => i !== axis);
   const cut: [number, number][] = [];
-  face.forEach((a, i) => {
+  for (let i = 0; i < face.length; i++) {
+    const a = face[i];
     const b = face[(i + 1) % face.length];
     const [below, above] = [a[axis] - level, b[axis] - level];
-    if (below < 0 === above < 0) return;
+    if (below < 0 === above < 0) continue;
     const t = below / (below - above);
     cut.push([
       a[u] + t * (b[u] - a[u]) - centre[u],
       a[v] + t * (b[v] - a[v]) - centre[v],
     ]);
-  });
+  }
   if (cut.length < 2) return false;
   const [[x, y], [endX, endY]] = cut;
   const [dx, dy] = [endX - x, endY - y];
@@ -39,6 +48,19 @@ function crosses(face: Point[], disc: NonNullable<ReturnType<typeof discOf>>) {
 
 /** Whether any of a flat face lies inside the box of a part. */
 function enters(face: Point[], { point, sizeMm }: Part) {
+  for (let axis = 0; axis < 3; axis++) {
+    const half = sizeMm![axis] / 2000;
+    const low = point[axis] - half;
+    const high = point[axis] + half;
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < face.length; i++) {
+      const value = face[i][axis];
+      if (value < min) min = value;
+      if (value > max) max = value;
+    }
+    if (max <= low || min >= high) return false;
+  }
   let left = face;
   for (const axis of [0, 1, 2])
     for (const side of [1, -1]) {
@@ -58,7 +80,8 @@ function enters(face: Point[], { point, sizeMm }: Part) {
 
 /**
  * The parts of the airframe that each propeller, or the motor of a lift rotor,
- * runs into. Any other motor is mounted on the airframe, so it may touch it.
+ * runs into. Uses the same smooth mesh displayed on screen. Any other motor is
+ * mounted on the airframe, so it may touch it.
  */
 export function airframeHits(geometry: Geometry, parts: Part[]) {
   const swept = parts.flatMap((part) => {
@@ -66,7 +89,7 @@ export function airframeHits(geometry: Geometry, parts: Part[]) {
     return disc ? [{ part, disc }] : [];
   });
   if (!swept.length || !geometry.thickness) return [];
-  const airframe = partFaces(geometry, geometry.thickness);
+  const airframe = partFaces(geometry, geometry.thickness, SMOOTH);
   return swept.flatMap(({ part, disc }) =>
     airframe.flatMap(({ id, faces }) => {
       const name = NAMES[id] ?? id;

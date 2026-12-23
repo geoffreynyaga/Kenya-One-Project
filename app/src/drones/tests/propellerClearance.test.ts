@@ -57,6 +57,38 @@ test("a propeller beside the fuselage hits it once its radius reaches the side",
   ]);
 });
 
+test("a lift rotor near the curved leading edge matches the smooth displayed wing", () => {
+  const smoothWing = {
+    ...geometry,
+    body: null,
+    surfaces: [],
+    thickness: 0.12,
+    wing: {
+      ...geometry.wing!,
+      dihedralDeg: 0,
+      stations: [
+        { y: 0, x: 0, chord: 0.4 },
+        { y: 1, x: 0, chord: 0.4 },
+      ],
+    },
+  };
+  const check = (discZMm: number) =>
+    airframeHits(smoothWing, [
+      {
+        ...parts[0],
+        name: "Rotor",
+        kind: "lift",
+        // Blade tip overlaps the leading edge by 3 mm, where the smooth NACA 0012
+        // rises ~5.4 mm while the coarse mesh only reached ~2.1 mm.
+        point: [-RADIUS_M + 0.003, 0.5, discZMm / 1000 - 0.02],
+        sizeMm: [40, 40, 40],
+        propDiameterMm: 2000 * RADIUS_M,
+      },
+    ]).map(({ message }) => message);
+  expect(check(3.75)).toEqual(["Rotor has a propeller that hits the wing."]);
+  expect(check(7.0)).toEqual([]);
+});
+
 test("no suggested position puts a propeller into the airframe", () => {
   for (const design of DESIGNS) {
     const { preview } = startsOf(createStudy("Any", design.choices).draft);
