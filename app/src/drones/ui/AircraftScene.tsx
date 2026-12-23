@@ -49,6 +49,8 @@ type Props = {
   lift?: LiftCurve[];
   /** Round tubes inside the airframe, from end to end in metres. */
   tubes?: { from: Point; to: Point; outerMm: number; material: string }[];
+  /** Plates across the wing. */
+  ribs?: { faces: Face[]; material: string };
   /** Points named on the drawing. */
   marks?: { at: Point; text: string }[];
   /** Drawn behind as a dashed outline at the same scale. */
@@ -279,10 +281,11 @@ function createScene(host: HTMLDivElement, props: Props) {
   const shell = new T.Group(),
     gear = new T.Group(),
     tubes = new T.Group(),
+    plates = new T.Group(),
     washes = new T.Group(),
     curves = new T.Group(),
     ruler = new T.Group();
-  scene.add(floor, shell, gear, tubes, washes, curves, ruler);
+  scene.add(floor, shell, gear, tubes, plates, washes, curves, ruler);
   const halo = new T.Box3Helper(new T.Box3(), 0x14171a);
   const cg = cgMarker();
   scene.add(halo, cg);
@@ -658,6 +661,18 @@ function createScene(host: HTMLDivElement, props: Props) {
       layTube(from, to, boomMm, boomMaterial);
     }
   }
+  function layPlates() {
+    dispose(plates);
+    if (!current.ribs) return;
+    const { faces, material } = current.ribs;
+    const ribs = new T.Mesh(
+      surfaceOf("wing", faces, patternMetres(material)),
+      solidSkin(material)
+    );
+    ribs.castShadow = true;
+    ribs.receiveShadow = true;
+    plates.add(ribs);
+  }
   function layTube(
     from: T.Vector3,
     to: T.Vector3,
@@ -945,6 +960,7 @@ function createScene(host: HTMLDivElement, props: Props) {
         halo.box.setFromObject(asset.children[0]).expandByScalar(unit * 0.12);
     }
     layTubes();
+    layPlates();
     layWashes();
     layCurves();
     layGround();
