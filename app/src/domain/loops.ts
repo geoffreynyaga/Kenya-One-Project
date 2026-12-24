@@ -41,7 +41,7 @@ export const DESIGN_LOOPS = {
    * Workbook: Drag!E12, E13 read Sref!H80; Sref!B15 reads Drag!E15.
    */
   cd0Area: {
-    label: "CD0 ⇄ AREA",
+    label: "Changes with the wing area",
     via: ["cd0", "wingArea"],
     staleStages: ["sref"],
     because:
@@ -55,7 +55,7 @@ export const DESIGN_LOOPS = {
    * Workbook: Wing & Airfoil reads Sref!H80, B17; Sref!B18 reads W&A!M33.
    */
   oswaldPlanform: {
-    label: "e ⇄ PLANFORM",
+    label: "Changes with the wing shape",
     via: ["oswaldEfficiency", "aspectRatio", "wingArea"],
     staleStages: ["sref", "wingAndAirfoil"],
     because:
@@ -69,7 +69,7 @@ export const DESIGN_LOOPS = {
    * Workbook: Detailed Weights reads Drag!P8; Drag!E4 reads DW!S4.
    */
   wettedAreaWeights: {
-    label: "AREA ⇄ WEIGHT",
+    label: "Changes with the weights",
     via: ["wettedArea", "dragOverQ", "componentWeights"],
     staleStages: ["drag", "detailedWeights"],
     because:
@@ -83,7 +83,7 @@ export const DESIGN_LOOPS = {
    * B12, B14, B32.
    */
   tailGeometryWeights: {
-    label: "TAIL ⇄ GEOMETRY",
+    label: "Changes with the tail weight",
     via: ["tailWeight", "wingGeometry"],
     staleStages: ["wingAndAirfoil", "detailedWeights"],
     because:
