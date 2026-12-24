@@ -62,7 +62,7 @@ const cosineStations = (n: number) =>
   Array.from({ length: n }, (_, i) => 0.5 * (1 - Math.cos((Math.PI * i) / (n - 1))));
 
 /** NACA 4- and 5-digit thickness distribution, closed trailing edge. */
-const thickness = (x: number, tc: number) =>
+export const thickness = (x: number, tc: number) =>
   5 *
   tc *
   (0.2969 * Math.sqrt(x) -
