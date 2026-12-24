@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createColumnHelper,
   flexRender,
@@ -7,50 +8,149 @@ import {
 } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 
-import { PAGE_BUTTON } from "../../components/pageButton";
+import { COMPACT_BUTTON, PAGE_FOCUS } from "../../components/pageButton";
 import { GUIDE_PATH } from "../guide/guidePath";
 import type { StudyRecord } from "../model/study";
 import { studyKeys } from "../state/studyKeys";
-import { getStudyStore } from "../storage/studyStore";
+import {
+  getStudyStore,
+  type StudyList as StoredStudyList,
+} from "../storage/studyStore";
 import { Button, Notice } from "../ui/controls";
 import { downloadJson } from "../ui/download";
 import { ImportStudy } from "../ui/ImportStudy";
 
 const NO_STUDIES: StudyRecord[] = [];
 const column = createColumnHelper<StudyRecord>();
-const columns = [
-  column.accessor("name", {
-    header: "Study",
-    cell: ({ row }) => (
-      <Link
-        className="block px-5 py-4 text-[16px] font-medium text-ink no-underline"
-        to={`/drones/${row.original.id}/design`}
-      >
-        {row.original.name}
-      </Link>
-    ),
-  }),
-  column.accessor("updatedAt", {
-    header: "Last changed",
-    cell: ({ getValue }) => (
-      <time
-        dateTime={getValue()}
-        className="block px-5 text-[16px] text-ink-body"
-      >
-        {new Date(getValue())
-          .toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
-      </time>
-    ),
-  }),
-];
 
 export function StudyList() {
+  const queryClient = useQueryClient();
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const list = useQuery({
     queryKey: studyKeys.list,
     queryFn: () => getStudyStore().list(),
     // Another tab may have saved since, and reading the local list is cheap.
     staleTime: 0,
   });
+
+  const removeStudy = useMutation({
+    mutationFn: (id: string) => getStudyStore().remove(id),
+    onSuccess: (_data, id) => {
+      setConfirmingId((current) => (current === id ? null : current));
+      queryClient.removeQueries({ queryKey: studyKeys.detail(id) });
+      queryClient.setQueryData<StoredStudyList>(studyKeys.list, (current) =>
+        current
+          ? {
+              ...current,
+              studies: current.studies.filter((study) => study.id !== id),
+            }
+          : current
+      );
+      queryClient.invalidateQueries({ queryKey: studyKeys.list });
+    },
+  });
+  const {
+    mutate: mutateRemoveStudy,
+    reset: resetRemoveStudy,
+    isPending: isRemovingStudy,
+    variables: removingStudyId,
+  } = removeStudy;
+
+  useEffect(() => {
+    if (!confirmingId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmingId(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmingId]);
+
+  const columns = useMemo(
+    () => [
+      column.accessor("name", {
+        header: "Study",
+        cell: ({ row }) => (
+          <Link
+            className={`block px-4 py-2.5 text-[15px] font-medium text-ink no-underline hover:underline ${PAGE_FOCUS}`}
+            to={`/drones/${row.original.id}/design`}
+          >
+            {row.original.name}
+          </Link>
+        ),
+      }),
+      column.accessor("updatedAt", {
+        header: "Last changed",
+        cell: ({ getValue }) => (
+          <time
+            dateTime={getValue()}
+            className="block whitespace-nowrap px-4 text-[13px] text-ink-body"
+          >
+            {new Date(getValue()).toLocaleString("en-GB", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </time>
+        ),
+      }),
+      column.display({
+        id: "actions",
+        header: () => <span className="sr-only">Actions</span>,
+        cell: ({ row }) => {
+          const study = row.original;
+          const isConfirming = confirmingId === study.id;
+          const isDeleting = isRemovingStudy && removingStudyId === study.id;
+
+          if (!isConfirming) {
+            return (
+              <div className="px-4 py-2 text-right">
+                <button
+                  type="button"
+                  aria-label={`Delete ${study.name}`}
+                  onClick={() => {
+                    resetRemoveStudy();
+                    setConfirmingId(study.id);
+                  }}
+                  className={`inline-flex min-h-[32px] items-center justify-center rounded-md bg-studio-fill px-3 text-[13px] font-medium text-ink-body transition-colors hover:bg-studio-rule hover:text-ink ${PAGE_FOCUS}`}
+                >
+                  Delete
+                </button>
+              </div>
+            );
+          }
+
+          return (
+            <div className="inline-flex w-full items-center justify-end gap-1.5 px-4 py-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setConfirmingId(null)}
+                className={`inline-flex min-h-[32px] items-center justify-center rounded-md bg-studio-fill px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-rule disabled:cursor-not-allowed disabled:text-ink-muted ${PAGE_FOCUS}`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                aria-label={`Confirm delete ${study.name}`}
+                onClick={() => mutateRemoveStudy(study.id)}
+                className={`inline-flex min-h-[32px] items-center justify-center rounded-md bg-ink px-2.5 text-[13px] font-medium text-white transition-colors hover:bg-ink-body disabled:cursor-not-allowed disabled:bg-studio-trough disabled:text-ink-muted ${PAGE_FOCUS}`}
+              >
+                {isDeleting ? "Deleting…" : "Confirm delete"}
+              </button>
+            </div>
+          );
+        },
+      }),
+    ],
+    [
+      confirmingId,
+      isRemovingStudy,
+      mutateRemoveStudy,
+      removingStudyId,
+      resetRemoveStudy,
+    ]
+  );
+
   const table = useReactTable({
     data: list.data?.studies ?? NO_STUDIES,
     columns,
@@ -58,18 +158,18 @@ export function StudyList() {
   });
 
   return (
-    <main className="mx-auto w-full max-w-[1144px] flex-1 px-4 pb-20 pt-12 sm:px-8">
-      <div className="flex flex-col gap-6">
-        <header className="flex flex-wrap items-center justify-between gap-5">
-          <h1 className="m-0 text-[44px] font-semibold leading-[1.05] tracking-[-0.03em] text-ink">
+    <main className="mx-auto w-full max-w-[960px] flex-1 px-4 pb-14 pt-6 sm:px-6">
+      <div className="flex flex-col gap-5">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="m-0 text-[26px] font-semibold leading-[1.2] tracking-[-0.015em] text-ink">
             Drone studies
           </h1>
           <div className="flex flex-wrap items-center gap-2">
-            <a href={GUIDE_PATH} className={PAGE_BUTTON.quiet}>
+            <a href={GUIDE_PATH} className={COMPACT_BUTTON.quiet}>
               Agent instructions
             </a>
-            <ImportStudy buttonClassName={PAGE_BUTTON.quiet} />
-            <Link to="/drones/create" className={PAGE_BUTTON.ink}>
+            <ImportStudy buttonClassName={COMPACT_BUTTON.quiet} />
+            <Link to="/drones/create" className={COMPACT_BUTTON.ink}>
               New drone
             </Link>
           </div>
@@ -80,6 +180,11 @@ export function StudyList() {
             actions={<Button onClick={() => list.refetch()}>Try again</Button>}
           >
             Saved studies could not be read from this browser.
+          </Notice>
+        ) : null}
+        {removeStudy.isError ? (
+          <Notice>
+            Could not delete that drone study from this browser.
           </Notice>
         ) : null}
         {list.data?.unreadable.length ? (
@@ -104,6 +209,7 @@ export function StudyList() {
             <table className="w-full studio-panel table-fixed border-collapse">
               <colgroup>
                 <col />
+                <col className="w-[180px]" />
                 <col className="w-[220px]" />
               </colgroup>
               <thead className="border-b border-studio-fill text-ink-muted">
@@ -113,7 +219,11 @@ export function StudyList() {
                       <th
                         key={header.id}
                         scope="col"
-                        className="px-5 py-3 text-left text-copy font-medium"
+                        className={`px-4 py-2.5 text-[13px] font-medium ${
+                          header.column.id === "actions"
+                            ? "text-right"
+                            : "text-left"
+                        }`}
                       >
                         {flexRender(
                           header.column.columnDef.header,
@@ -128,7 +238,7 @@ export function StudyList() {
                 {table.getRowModel().rows.map((row) => (
                   <tr
                     key={row.id}
-                    className="border-b border-studio-fill last:border-b-0 hover:bg-studio-fill"
+                    className="border-b border-studio-fill last:border-b-0 hover:bg-studio-canvas/50"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td key={cell.id}>
@@ -143,8 +253,8 @@ export function StudyList() {
                 {list.data.studies.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={2}
-                      className="px-5 py-10 text-[16px] text-ink-body"
+                      colSpan={3}
+                      className="px-4 py-6 text-[14px] text-ink-body"
                     >
                       No drone studies yet. Create one, or import a study file.
                     </td>
@@ -152,7 +262,7 @@ export function StudyList() {
                 ) : null}
               </tbody>
             </table>
-            <p className="m-0 -mt-2 text-copy text-ink-muted">
+            <p className="m-0 -mt-2 text-[13px] text-ink-muted">
               Stored in this browser, apart from general aviation projects. To
               import a study, drop its file anywhere on this page.
             </p>

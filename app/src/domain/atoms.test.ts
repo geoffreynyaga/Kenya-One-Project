@@ -1,9 +1,12 @@
 import { createStore } from "jotai";
 
 import {
+  aircraftTypeAtom,
   aspectRatioAtom,
   cd0Atom,
   clMaxAtom,
+  createProjectAtom,
+  deleteProjectAtom,
   inducedDragFactorAtom,
   ldMaxAtom,
   meanChordFtAtom,
@@ -11,6 +14,8 @@ import {
   powerLoadingAtom,
   powerPerEngineHpAtom,
   powerRequiredHpAtom,
+  projectNameAtom,
+  projectsAtom,
   propellerDiameterFtAtom,
   quantityStatusesAtom,
   sharedNumericQuantity,
@@ -206,5 +211,43 @@ describe("stages", () => {
     expect(STAGES.indexOf("sref")).toBeLessThan(
       STAGES.indexOf("wingAndAirfoil")
     );
+  });
+});
+
+describe("project deletion", () => {
+  it("removes the project, clears its saved layout, and activates a remaining project", () => {
+    const s = store();
+    const first = s.set(createProjectAtom, {
+      name: "Kestrel",
+      aircraftType: "GA_Single",
+    });
+    const second = s.set(createProjectAtom, {
+      name: "Rift Glider",
+      aircraftType: "SailPlane_Unpowered",
+    });
+    window.localStorage.setItem(
+      `design:layout:v1:${second.id}`,
+      JSON.stringify({ finish: "metal" })
+    );
+
+    s.set(deleteProjectAtom, second.id);
+
+    expect(s.get(projectsAtom).map(({ id }) => id)).toEqual([first.id]);
+    expect(s.get(projectNameAtom)).toBe("Kestrel");
+    expect(s.get(aircraftTypeAtom)).toBe("GA_Single");
+    expect(window.localStorage.getItem(`design:layout:v1:${second.id}`)).toBeNull();
+  });
+
+  it("clears the active project name when deleting the last project", () => {
+    const s = store();
+    const only = s.set(createProjectAtom, {
+      name: "Solo Wing",
+      aircraftType: "GA_Single",
+    });
+
+    s.set(deleteProjectAtom, only.id);
+
+    expect(s.get(projectsAtom)).toEqual([]);
+    expect(s.get(projectNameAtom)).toBe("");
   });
 });

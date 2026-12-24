@@ -134,6 +134,31 @@ export const activateProjectAtom = atom(null, (get, set, projectId: string) => {
   set(aircraftTypeAtom, project.aircraftType);
 });
 
+export const deleteProjectAtom = atom(null, (get, set, projectId: string) => {
+  const projects = get(projectsAtom);
+  const target = projects.find(({ id }) => id === projectId);
+  if (!target) return;
+
+  const remaining = projects.filter(({ id }) => id !== projectId);
+  set(projectsAtom, remaining);
+
+  if (remaining.length === 0) {
+    set(projectNameAtom, "");
+  } else if (get(projectNameAtom) === target.name) {
+    const fallback = remaining[0];
+    set(projectNameAtom, fallback.name);
+    set(aircraftTypeAtom, fallback.aircraftType);
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(`design:layout:v1:${projectId}`);
+    } catch {
+      // Storage may be unavailable or restricted.
+    }
+  }
+});
+
 // MTOW writes the selected method's live weight split.
 export const emptyWeightFractionAtom = provisional(
   "emptyWeightFraction",

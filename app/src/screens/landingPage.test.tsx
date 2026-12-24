@@ -316,3 +316,130 @@ test("lists aircraft projects and drone studies together with separate create bu
   expect(screen.getByRole("heading", { name: "Kestrel" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Survey VTOL" })).not.toBeInTheDocument();
 });
+
+test("deletes aircraft projects and drone studies after confirmation", async () => {
+  setCalculationClient({
+    ...localCalculationClient,
+    aircraftTypes: async () => [
+      {
+        value: "GA_Single",
+        group: "General aviation",
+        label: "Single engine",
+      },
+    ],
+  });
+  const study = {
+    ...createStudy("Survey VTOL", { launch: "vtol", layout: "conventional" }),
+    updatedAt: "2026-09-02T10:00:00.000Z",
+  };
+  const memory = memoryStudyStore([study]);
+  setStudyStore(memory.store);
+
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const store = createStore();
+  store.set(projectsAtom, [
+    {
+      id: "kestrel",
+      name: "Kestrel",
+      aircraftType: "GA_Single",
+      createdAt: "2026-08-31T10:00:00.000Z",
+    },
+  ]);
+  store.set(projectNameAtom, "Kestrel");
+  store.set(aircraftTypeAtom, "GA_Single");
+
+  render(
+    <Provider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/projects"]}>
+          <LandingPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </Provider>
+  );
+
+  const user = userEvent.setup();
+  expect(
+    await screen.findByRole("heading", { name: "Survey VTOL" })
+  ).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Kestrel" })).toBeVisible();
+
+  // Canceling keeps the project intact.
+  await user.click(screen.getByRole("button", { name: "Delete Kestrel" }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("heading", { name: "Kestrel" })).toBeVisible();
+
+  // Confirming deletes the aircraft project and clears projectNameAtom so it is not recreated.
+  await user.click(screen.getByRole("button", { name: "Delete Kestrel" }));
+  await user.click(
+    screen.getByRole("button", { name: "Confirm delete Kestrel" })
+  );
+  expect(
+    screen.queryByRole("heading", { name: "Kestrel" })
+  ).not.toBeInTheDocument();
+  expect(store.get(projectsAtom)).toEqual([]);
+  expect(store.get(projectNameAtom)).toBe("");
+
+  // Pressing Escape cancels confirmation on a drone study.
+  await user.click(screen.getByRole("button", { name: "Delete Survey VTOL" }));
+  await user.keyboard("{Escape}");
+  expect(
+    screen.queryByRole("button", { name: "Confirm delete Survey VTOL" })
+  ).not.toBeInTheDocument();
+
+  // Confirming deletes the drone study from IndexedDB / store and leaves the list empty.
+  await user.click(screen.getByRole("button", { name: "Delete Survey VTOL" }));
+  await user.click(
+    screen.getByRole("button", { name: "Confirm delete Survey VTOL" })
+  );
+  expect(
+    screen.queryByRole("heading", { name: "Survey VTOL" })
+  ).not.toBeInTheDocument();
+  expect(memory.rows.size).toBe(0);
+  expect(screen.getByText(/No projects yet/)).toBeVisible();
+});
+
+test("shows a notice when deleting a drone study fails", async () => {
+  const study = {
+    ...createStudy("Survey VTOL", { launch: "vtol", layout: "conventional" }),
+    updatedAt: "2026-09-02T10:00:00.000Z",
+  };
+  const memory = memoryStudyStore([study]);
+  setStudyStore({
+    ...memory.store,
+    remove: async () => {
+      throw new Error("Storage blocked");
+    },
+  });
+
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const store = createStore();
+
+  render(
+    <Provider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/projects"]}>
+          <LandingPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </Provider>
+  );
+
+  const user = userEvent.setup();
+  expect(
+    await screen.findByRole("heading", { name: "Survey VTOL" })
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Delete Survey VTOL" }));
+  await user.click(
+    screen.getByRole("button", { name: "Confirm delete Survey VTOL" })
+  );
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not delete that drone study from this browser."
+  );
+  expect(screen.getByRole("heading", { name: "Survey VTOL" })).toBeVisible();
+});

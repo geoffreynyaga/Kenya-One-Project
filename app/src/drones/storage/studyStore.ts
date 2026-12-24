@@ -15,6 +15,7 @@ export interface StudyStore {
    * {@link StudyConflictError} otherwise, leaving the stored record as it was.
    */
   save(record: StudyRecord): Promise<StudyRecord>;
+  remove(id: string): Promise<void>;
 }
 
 export class StudyConflictError extends Error {
@@ -128,6 +129,14 @@ export const indexedDbStudyStore: StudyStore = {
     });
     if (!saved) throw new StudyConflictError();
     return next;
+  },
+
+  async remove(id) {
+    if (typeof indexedDB === "undefined") return;
+    await transact<void>("readwrite", (tx, done) => {
+      const request = tx.objectStore(STUDIES).delete(id);
+      request.onsuccess = () => done(undefined);
+    });
   },
 };
 
