@@ -13,6 +13,7 @@ import {
   sectionPoints,
   type Surface,
   surfacePoint,
+  tankSlopes,
 } from "./model";
 import type { Skin } from "./types";
 
@@ -374,14 +375,46 @@ export function buildAircraft(
       at: [x, y, z],
       size: [l, h, w],
     } of scene.tanks) {
-      box(g, fuel, [x, y, z], [l, h, w], Math.min(l, h, w) * 0.16);
-      for (const side of [-1, 1])
-        box(
-          g,
-          dark,
-          [x, y, z + side * w * 0.31],
-          [l * 1.005, h * 1.02, w * 0.035]
+      const [kx, ky] = tankSlopes(z, scene.wing);
+      const shear = new T.Matrix4().set(
+        1,
+        0,
+        kx,
+        0,
+        0,
+        1,
+        ky,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      );
+      const bodyGeo = new RoundedBoxGeometry(
+        l,
+        h,
+        w,
+        2,
+        Math.min(l, h, w) * 0.16
+      );
+      if (kx || ky) bodyGeo.applyMatrix4(shear);
+      mesh(g, bodyGeo, fuel, [x, y, z]);
+      for (const band of [-1, 1]) {
+        const dz = band * w * 0.31;
+        const bandGeo = new RoundedBoxGeometry(
+          l * 1.005,
+          h * 1.02,
+          w * 0.035,
+          2,
+          0.015
         );
+        if (kx || ky) bandGeo.applyMatrix4(shear);
+        mesh(g, bandGeo, dark, [x + kx * dz, y + ky * dz, z + dz]);
+      }
       tube(
         g,
         metal,

@@ -94,6 +94,28 @@ export function surfacePoint(
     : [x, s.y + r * Math.tan(rad(s.dihedral)) + y, side * r];
 }
 
+export function tankSlopes(z: number, wing?: Surface): [number, number] {
+  if (!wing || z === 0) return [0, 0];
+  const side = Math.sign(z);
+  return [
+    side * Math.tan(rad(wing.sweep)),
+    side * Math.tan(rad(wing.dihedral)),
+  ];
+}
+export function tankCorner(
+  tank: Tank,
+  wing: Surface | undefined,
+  i: number,
+  j: number,
+  k: number
+): Point {
+  const [x, y, z] = tank.at;
+  const [l, h, w] = tank.size;
+  const [kx, ky] = tankSlopes(z, wing);
+  const dz = (k * w) / 2;
+  return [x + (i * l) / 2 + kx * dz, y + (j * h) / 2 + ky * dz, z + dz];
+}
+
 function outside(b: Body, [x, y, z]: Point) {
   if (x <= 0 || x >= b.length) return true;
   const f = frame(b, x / b.length);
@@ -166,9 +188,17 @@ export function checks(scene: SceneData) {
     warnings.push(
       "The propeller disc may intersect the fuselage. Check its lateral clearance."
     );
-  tanks?.forEach(({ at: [x, y, z], size: [l, h, w] }, i) => {
-    if (tanks.slice(0, i).some((t) => Math.abs(t.at[2] - z) < w))
-      warnings.push("Tank " + (i + 1) + " overlaps another tank.");
+  tanks?.forEach((tank, idx) => {
+    const {
+      at: [x, y, z],
+      size: [l, h, w],
+    } = tank;
+    if (
+      tanks
+        .slice(0, idx)
+        .some((t) => Math.abs(t.at[2] - z) < (t.size[2] + w) / 2)
+    )
+      warnings.push("Tank " + (idx + 1) + " overlaps another tank.");
     if (
       z === 0 &&
       body &&
@@ -182,16 +212,18 @@ export function checks(scene: SceneData) {
     if (
       z !== 0 &&
       wing &&
-      [-1, 1].some((sign) => {
-        const f = (Math.abs(z) + (sign * w) / 2) / wing.reach;
+      [-1, 1].some((k) => {
+        const side = Math.sign(z);
+        const f = ((z + (k * w) / 2) * side) / wing.reach;
         if (f > 1 || f < 0) return true;
         const edge = surfacePoint(wing, 0, 0, f, 1);
         const a = rad(wing.incidence + wing.twist * f),
           chord = wing.root * (1 + f * (wing.taper - 1));
         return [-1, 1].some((i) =>
           [-1, 1].some((j) => {
-            const dx = x + (i * l) / 2 - edge[0],
-              dy = y + (j * h) / 2 - edge[1];
+            const [px, py] = tankCorner(tank, wing, i, j, k);
+            const dx = px - edge[0],
+              dy = py - edge[1];
             const u = (dx * Math.cos(a) - dy * Math.sin(a)) / chord;
             return (
               u < 0 ||
@@ -204,7 +236,7 @@ export function checks(scene: SceneData) {
       })
     )
       warnings.push(
-        "Tank " + (i + 1) + " exceeds the symmetric wing thickness envelope."
+        "Tank " + (idx + 1) + " exceeds the symmetric wing thickness envelope."
       );
   });
   return warnings;
