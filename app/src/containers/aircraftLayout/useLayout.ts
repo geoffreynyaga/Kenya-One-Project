@@ -343,6 +343,7 @@ export function assemble(
     } else if (total > 32)
       s.notes.push("The viewer supports up to 32 occupants.");
     s.notes.push(
+      "FAR Part 23 § 23.771 (Sadraey, Aircraft Design, 2012, ch. 8, p. 451, Fig. 8.18) requires pilots and aerodynamic controls to stay clear of ±5° from the plane of rotation of any inboard propeller; avoiding passenger seats there is also recommended.",
       "Seat positions do not change the mass balance. Use the Cabin view to inspect each row."
     );
   }

@@ -1,7 +1,13 @@
 import { thickness, nacaSection, isGeneratable } from "../../domain/naca";
 import type { Finish } from "./types";
 
-import { frame, type Point, type CabinGeometry, type Body } from "./fuselage";
+import {
+  frame,
+  type Point,
+  type CabinGeometry,
+  type Body,
+  type Person,
+} from "./fuselage";
 export {
   frame,
   loftPoint,
@@ -55,6 +61,154 @@ export interface SceneData extends CabinGeometry {
 }
 
 export const rad = (a: number) => (a * Math.PI) / 180;
+
+// 14 CFR / FAR Part 23, § 23.771(c); Sadraey, Aircraft Design: A Systems
+// Engineering Approach (Wiley, 2012), ch. 8, p. 451, Fig. 8.18.
+export const PROP_EXCLUSION_DEG = 5;
+export const PROP_EXCLUSION_TAN = Math.tan(rad(PROP_EXCLUSION_DEG));
+
+function boxInPropZone(
+  [hx, hy, hz]: Point,
+  [x0, x1]: [number, number],
+  [y0, y1]: [number, number],
+  [z0, z1]: [number, number]
+) {
+  const dx = Math.max(0, x0 - hx, hx - x1);
+  const dy = Math.max(Math.abs(y0 - hy), Math.abs(y1 - hy));
+  const dz = Math.max(Math.abs(z0 - hz), Math.abs(z1 - hz));
+  return dx <= PROP_EXCLUSION_TAN * Math.hypot(dy, dz);
+}
+
+/** Whether any part of a seated occupant envelope falls within ±5° of a propeller hub plane. */
+export function personInPropExclusion(person: Person, engines: Engine[]) {
+  const [x, y, z] = person.at;
+  const h = person.height;
+  // Two-box envelope matching occupant() in meshes.ts:
+  // lower body (feet, legs, seat cushion) and upper body (torso, arms, head, backrest).
+  const boxes: [[number, number], [number, number], [number, number]][] = [
+    [
+      [x - 0.71 * h, x + 0.11 * h],
+      [y - 0.416 * h, y + 0.18 * h],
+      [z - 0.25 * h, z + 0.25 * h],
+    ],
+    [
+      [x - 0.4 * h, x + 0.24 * h],
+      [y, y + h],
+      [z - 0.26 * h, z + 0.26 * h],
+    ],
+  ];
+  return engines.some((engine) =>
+    boxes.some(([xs, ys, zs]) => boxInPropZone(engine.at, xs, ys, zs))
+  );
+}
+
+/** Guide geometry for the ±5° propeller plane exclusion zone in plan, 3D, and side views. */
+export function propExclusionGuides(
+  scene: Pick<SceneData, "body" | "cabin" | "people" | "engines" | "prop">
+) {
+  const { body, cabin, people, engines, prop } = scene;
+  if (!engines?.length) return null;
+  const halfWidth = Math.max(
+    body ? body.width / 2 : 0,
+    cabin ? cabin.width / 2 : 0,
+    ...(people?.map((p) => Math.abs(p.at[2]) + 0.26 * p.height) ?? [0]),
+    0.6
+  );
+  const margin = Math.max(0.25, halfWidth * 0.25);
+  const planLines: Point[][] = [];
+  const planFills: Point[][] = [];
+  for (const {
+    at: [hx, hy, hz],
+  } of engines) {
+    if (hz !== 0) {
+      const zEnd = -Math.sign(hz) * (halfWidth + margin);
+      const dx = Math.abs(zEnd - hz) * PROP_EXCLUSION_TAN;
+      planLines.push(
+        [
+          [hx, hy, hz],
+          [hx - dx, hy, zEnd],
+        ],
+        [
+          [hx, hy, hz],
+          [hx + dx, hy, zEnd],
+        ]
+      );
+      planFills.push([
+        [hx, hy, hz],
+        [hx - dx, hy, zEnd],
+        [hx + dx, hy, zEnd],
+      ]);
+    } else {
+      const zSpan = Math.max(halfWidth + margin, (prop?.diameter ?? 0) / 2);
+      const dx = zSpan * PROP_EXCLUSION_TAN;
+      planLines.push(
+        [
+          [hx - dx, hy, -zSpan],
+          [hx, hy, 0],
+          [hx - dx, hy, zSpan],
+        ],
+        [
+          [hx + dx, hy, -zSpan],
+          [hx, hy, 0],
+          [hx + dx, hy, zSpan],
+        ]
+      );
+      planFills.push(
+        [
+          [hx, hy, 0],
+          [hx - dx, hy, -zSpan],
+          [hx + dx, hy, -zSpan],
+        ],
+        [
+          [hx, hy, 0],
+          [hx - dx, hy, zSpan],
+          [hx + dx, hy, zSpan],
+        ]
+      );
+    }
+  }
+  const [hx, hy, hz] = engines[0].at;
+  const yTop =
+    Math.max(
+      body ? body.depth / 2 : 0,
+      cabin ? cabin.floor + cabin.height : 0,
+      ...(people?.map((p) => p.at[1] + p.height) ?? [0]),
+      hy + 0.6
+    ) + 0.2;
+  const yBot =
+    Math.min(
+      body ? -body.depth / 2 : 0,
+      cabin ? cabin.floor : 0,
+      ...(people?.map((p) => p.at[1] - 0.42 * p.height) ?? [0]),
+      hy - 0.6
+    ) - 0.2;
+  const dzMax = Math.abs(hz) + halfWidth;
+  const steps = 24;
+  const sideLines: Point[][] = ([-1, 1] as const).map((sign) =>
+    Array.from({ length: steps + 1 }, (_, i) => {
+      const y = yBot + ((yTop - yBot) * i) / steps;
+      return [
+        hx + sign * PROP_EXCLUSION_TAN * Math.hypot(y - hy, dzMax),
+        y,
+        0,
+      ] as Point;
+    })
+  );
+  const sideFill: Point[] = [...sideLines[0], ...[...sideLines[1]].reverse()];
+  const planAnchor: Point =
+    hz !== 0
+      ? [hx - 0.55, hy, (halfWidth + Math.abs(hz)) / 2]
+      : [hx - 0.35, hy, Math.max(halfWidth + margin, (prop?.diameter ?? 0) / 2)];
+  const sideAnchor: Point = [hx, yTop + 0.1, 0];
+  return {
+    planLines,
+    planFills,
+    sideLines,
+    sideFill,
+    planAnchor,
+    sideAnchor,
+  };
+}
 export function sectionPoints(s: Surface) {
   if (s.section && isGeneratable(s.section)) {
     const { coordinates: c } = nacaSection(s.section);
@@ -124,7 +278,12 @@ function outside(b: Body, [x, y, z]: Point) {
 export function checks(scene: SceneData) {
   const { body, people, gear, engines, prop, tanks, wing, cabin } = scene;
   const warnings: string[] = [];
-  people?.forEach(({ at: [x, y, z], height: h, name }, i) => {
+  people?.forEach((person, i) => {
+    const {
+      at: [x, y, z],
+      height: h,
+      name,
+    } = person;
     if (
       cabin &&
       (y + h > cabin.floor + cabin.height ||
@@ -158,6 +317,14 @@ export function checks(scene: SceneData) {
         )
     )
       warnings.push(name + " overlaps another seating envelope.");
+    if (engines?.length && personInPropExclusion(person, engines))
+      warnings.push(
+        person.pilot
+          ? name +
+              " lies within the ±5° propeller plane exclusion zone (FAR 23.771). Move the pilot or propeller station clear of it."
+          : name +
+              " lies within the ±5° propeller plane zone. Avoid placing passenger seats in this region."
+      );
   });
   if (gear && gear.main <= gear.nose)
     warnings.push("Move the nose wheel ahead of the main wheels.");
