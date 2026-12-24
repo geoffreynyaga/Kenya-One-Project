@@ -89,6 +89,16 @@ export function resolveRouteMetadata(
     };
   }
 
+  if (path === "/gallery") {
+    return {
+      title: "3D Aircraft and Drone Design Gallery — Ostrich",
+      description:
+        "Explore 3D conceptual aircraft and drone designs created in Ostrich, from single-engine pistons, turboprops, canards, sailplanes, and jets to VTOL, blended-wing, and tail-sitter drones, with JSON downloads for each design.",
+      canonical: toAbsoluteUrl("/gallery", siteUrl),
+      robots: "index, follow",
+    };
+  }
+
   if (path === "/projects/create") {
     return {
       title: "Create Aircraft Project — Ostrich",

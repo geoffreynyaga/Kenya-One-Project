@@ -33,6 +33,12 @@ describe("resolveRouteMetadata", () => {
       canonical: "https://ostrich.aero/drones/create",
       robots: "index, follow",
     });
+
+    expect(resolveRouteMetadata("/gallery", origin)).toMatchObject({
+      title: "3D Aircraft and Drone Design Gallery — Ostrich",
+      canonical: "https://ostrich.aero/gallery",
+      robots: "index, follow",
+    });
   });
 
   test("sets sheet and drone step titles and marks browser-local IDs noindex", () => {

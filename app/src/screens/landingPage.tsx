@@ -8,7 +8,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useAtomValue, useSetAtom } from "jotai";
-import { Link, Route, Routes, useSearchParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 
 import { PAGE_BUTTON, PAGE_FOCUS } from "../components/pageButton";
 import { aircraftTypeKeys, AircraftType } from "../api/aircraftTypes";
@@ -30,6 +30,7 @@ import { getStudyStore } from "../drones/storage/studyStore";
 import { ImportStudy } from "../drones/ui/ImportStudy";
 import AircraftSketch from "./AircraftSketch";
 import CreateProject from "./CreateProject";
+import Gallery from "./gallery/Gallery";
 import { DroneOutline, type DroneShape } from "./landing/DroneOutline";
 import Landing from "./landing/Landing";
 import NotFound from "./NotFound";
@@ -371,6 +372,8 @@ function LandingPage() {
       <Routes>
         <Route path="/" element={<ProjectsIndex />} />
         <Route path="/projects" element={<ProjectsIndex always />} />
+        <Route path="/gallery" element={<Gallery />} />
+        <Route path="/templates" element={<Navigate to="/gallery" replace />} />
         <Route
           path="/drones/*"
           element={
