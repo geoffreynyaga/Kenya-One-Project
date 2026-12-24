@@ -20,17 +20,17 @@ export default function GlobalBar() {
   if (inWorkspace) return null;
 
   const link =
-    "py-2.5 text-[16px] text-ink no-underline hover:underline aria-[current=page]:font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+    "py-1.5 text-[14px] text-ink no-underline hover:underline aria-[current=page]:font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
   return (
     <header className="flex-none bg-studio-canvas">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-9 gap-y-2 px-4 py-4 sm:px-8">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-7 gap-y-2 px-4 py-2.5 sm:px-8">
         <Link
           to="/"
-          className="flex min-h-[44px] items-center gap-2.5 text-ink no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="flex min-h-[36px] items-center gap-2 text-ink no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
-          <OstrichBrand />
+          <OstrichBrand compact />
         </Link>
-        <nav aria-label="Main" className="flex flex-wrap gap-x-7 gap-y-1">
+        <nav aria-label="Main" className="flex flex-wrap gap-x-6 gap-y-1">
           <NavLink to="/projects" end className={link}>
             Projects
           </NavLink>

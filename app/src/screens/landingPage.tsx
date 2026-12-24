@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ColumnDef,
   flexRender,
@@ -10,13 +10,14 @@ import {
 import { useAtomValue, useSetAtom } from "jotai";
 import { Link, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 
-import { PAGE_BUTTON, PAGE_FOCUS } from "../components/pageButton";
+import { COMPACT_BUTTON, PAGE_FOCUS } from "../components/pageButton";
 import { aircraftTypeKeys, AircraftType } from "../api/aircraftTypes";
 import { getCalculationClient } from "../api/client";
 import {
   activateProjectAtom,
   aircraftTypeAtom,
   createProjectAtom,
+  deleteProjectAtom,
   projectNameAtom,
   projectsAtom,
 } from "../domain/atoms";
@@ -26,7 +27,8 @@ import { LAUNCH } from "../drones/model/launchFields";
 import { LAYOUT } from "../drones/model/layoutFields";
 import type { StudyRecord } from "../drones/model/study";
 import { studyKeys } from "../drones/state/studyKeys";
-import { getStudyStore } from "../drones/storage/studyStore";
+import { getStudyStore, type StudyList } from "../drones/storage/studyStore";
+import { Notice } from "../drones/ui/controls";
 import { ImportStudy } from "../drones/ui/ImportStudy";
 import AircraftSketch from "./AircraftSketch";
 import CreateProject from "./CreateProject";
@@ -116,12 +118,15 @@ function parseTrack(raw: string | null): ProjectTrack {
 
 function ProjectsIndex({ always = false }: { always?: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const projects = useAtomValue(projectsAtom);
   const projectName = useAtomValue(projectNameAtom);
   const aircraftType = useAtomValue(aircraftTypeAtom);
   const createProject = useSetAtom(createProjectAtom);
   const activateProject = useSetAtom(activateProjectAtom);
+  const deleteProject = useSetAtom(deleteProjectAtom);
   const [filter, setFilter] = useState("");
+  const [confirmingKey, setConfirmingKey] = useState<string | null>(null);
   const track = parseTrack(searchParams.get("track"));
 
   const aircraftTypes = useQuery({
@@ -136,6 +141,29 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
     staleTime: 0,
   });
 
+  const removeStudy = useMutation({
+    mutationFn: (id: string) => getStudyStore().remove(id),
+    onSuccess: (_data, id) => {
+      setConfirmingKey((current) => (current === `drone:${id}` ? null : current));
+      queryClient.removeQueries({ queryKey: studyKeys.detail(id) });
+      queryClient.setQueryData<StudyList>(studyKeys.list, (current) =>
+        current
+          ? {
+              ...current,
+              studies: current.studies.filter((study) => study.id !== id),
+            }
+          : current
+      );
+      queryClient.invalidateQueries({ queryKey: studyKeys.list });
+    },
+  });
+  const {
+    mutate: mutateRemoveStudy,
+    reset: resetRemoveStudy,
+    isPending: isRemovingStudy,
+    variables: removingStudyId,
+  } = removeStudy;
+
   // Recover a project created before the catalogue existed. Both values were
   // already persisted; only their list record was missing.
   useEffect(() => {
@@ -143,6 +171,15 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
       createProject({ name: projectName, aircraftType });
     }
   }, [aircraftType, createProject, projectName, projects.length]);
+
+  useEffect(() => {
+    if (!confirmingKey) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmingKey(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmingKey]);
 
   const allRows = useMemo<UnifiedProjectRow[]>(() => {
     const aircraftRows: UnifiedProjectRow[] = projects.map((project) => ({
@@ -154,7 +191,7 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
       sketch: (
         <AircraftSketch
           type={project.aircraftType}
-          className="block h-[60px] w-[92px]"
+          className="block h-[36px] w-[58px]"
         />
       ),
       to: `/projects/${project.id}/mtow`,
@@ -172,7 +209,7 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
       sketch: (
         <DroneOutline
           shape={droneShape(study)}
-          className="block h-[46px] w-20 fill-studio-panel"
+          className="block h-[30px] w-[54px] fill-studio-panel"
         />
       ),
       to: `/drones/${study.id}/design`,
@@ -203,8 +240,8 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
         accessorKey: "name",
         header: "Project",
         cell: ({ row }) => (
-          <div className="flex items-center gap-6">
-            <span className="grid h-[72px] w-[104px] flex-none place-items-center rounded-md bg-studio-fill">
+          <div className="flex items-center gap-3.5">
+            <span className="grid h-[44px] w-[68px] flex-none place-items-center rounded-md bg-studio-fill">
               {row.original.sketch}
             </span>
             <Link
@@ -216,7 +253,7 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
               }}
               className={`min-w-0 text-ink no-underline hover:underline ${PAGE_FOCUS}`}
             >
-              <h2 className="m-0 text-[19px] font-semibold [overflow-wrap:anywhere]">
+              <h2 className="m-0 text-[15px] font-semibold [overflow-wrap:anywhere]">
                 {row.original.name}
               </h2>
             </Link>
@@ -228,13 +265,81 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
         accessorKey: "timestamp",
         header: "Updated",
         cell: ({ getValue }) => (
-          <time dateTime={getValue<string>()} className="whitespace-nowrap">
+          <time
+            dateTime={getValue<string>()}
+            className="whitespace-nowrap text-[13px]"
+          >
             {projectDate(getValue<string>())}
           </time>
         ),
       },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">Actions</span>,
+        cell: ({ row }) => {
+          const item = row.original;
+          const isConfirming = confirmingKey === item.key;
+          const isDeleting =
+            isRemovingStudy &&
+            item.kind === "drone" &&
+            removingStudyId === item.id;
+
+          if (!isConfirming) {
+            return (
+              <button
+                type="button"
+                aria-label={`Delete ${item.name}`}
+                onClick={() => {
+                  resetRemoveStudy();
+                  setConfirmingKey(item.key);
+                }}
+                className={`inline-flex min-h-[32px] items-center justify-center rounded-md bg-studio-fill px-3 text-[13px] font-medium text-ink-body transition-colors hover:bg-studio-rule hover:text-ink ${PAGE_FOCUS}`}
+              >
+                Delete
+              </button>
+            );
+          }
+
+          return (
+            <div className="inline-flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setConfirmingKey(null)}
+                className={`inline-flex min-h-[32px] items-center justify-center rounded-md bg-studio-fill px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-rule disabled:cursor-not-allowed disabled:text-ink-muted ${PAGE_FOCUS}`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                aria-label={`Confirm delete ${item.name}`}
+                onClick={() => {
+                  if (item.kind === "aircraft") {
+                    deleteProject(item.id);
+                    setConfirmingKey(null);
+                  } else {
+                    mutateRemoveStudy(item.id);
+                  }
+                }}
+                className={`inline-flex min-h-[32px] items-center justify-center rounded-md bg-ink px-2.5 text-[13px] font-medium text-white transition-colors hover:bg-ink-body disabled:cursor-not-allowed disabled:bg-studio-trough disabled:text-ink-muted ${PAGE_FOCUS}`}
+              >
+                {isDeleting ? "Deleting…" : "Confirm delete"}
+              </button>
+            </div>
+          );
+        },
+      },
     ],
-    [activateProject]
+    [
+      activateProject,
+      confirmingKey,
+      deleteProject,
+      isRemovingStudy,
+      mutateRemoveStudy,
+      removingStudyId,
+      resetRemoveStudy,
+    ]
   );
 
   const table = useReactTable({
@@ -251,35 +356,47 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
   }
 
   const selectTrack = (next: ProjectTrack) => {
+    setConfirmingKey(null);
     if (next === "all") setSearchParams({});
     else setSearchParams({ track: next });
   };
 
+  const columnWidth = (columnId: string) => {
+    if (columnId === "name") return "w-[44%]";
+    if (columnId === "classLabel") return "w-[26%]";
+    if (columnId === "timestamp") return "w-[120px]";
+    if (columnId === "actions") return "w-[220px] text-right";
+    return "";
+  };
+
   return (
-    <main className="mx-auto w-full max-w-[1144px] px-4 pb-20 pt-12 text-[16px] leading-[1.5] text-ink sm:px-8">
-      <header className="flex flex-wrap items-center justify-between gap-5">
-        <h1 className="m-0 text-[44px] font-semibold leading-[1.05] tracking-[-0.03em]">
+    <main className="mx-auto w-full max-w-[960px] px-4 pb-14 pt-6 text-[14px] leading-[1.45] text-ink sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="m-0 text-[26px] font-semibold leading-[1.2] tracking-[-0.015em]">
           Projects
         </h1>
         <div className="flex flex-wrap items-center gap-2">
-          <ImportStudy buttonClassName={PAGE_BUTTON.quiet} />
-          <Link to="/projects/create" className={PAGE_BUTTON.ink}>
+          <ImportStudy buttonClassName={COMPACT_BUTTON.quiet} />
+          <Link to="/projects/create" className={COMPACT_BUTTON.ink}>
             New aircraft
           </Link>
-          <Link to="/drones/create" className={PAGE_BUTTON.ink}>
+          <Link to="/drones/create" className={COMPACT_BUTTON.ink}>
             New drone
           </Link>
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-3 pb-3 pt-8">
+      <div className="flex flex-wrap items-center gap-2.5 pb-3 pt-5">
         <input
           type="search"
           aria-label="Find a project"
           value={filter}
-          onChange={(event) => setFilter(event.target.value)}
+          onChange={(event) => {
+            setConfirmingKey(null);
+            setFilter(event.target.value);
+          }}
           placeholder="Find by name or class"
-          className={`min-h-[44px] min-w-0 flex-[1_1_260px] rounded-lg bg-studio-panel px-4 text-ink placeholder:text-ink-muted ${PAGE_FOCUS}`}
+          className={`min-h-[36px] min-w-0 flex-[1_1_240px] rounded-lg bg-studio-panel px-3.5 text-[14px] text-ink placeholder:text-ink-muted ${PAGE_FOCUS}`}
         />
         <div
           role="group"
@@ -298,7 +415,7 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
               type="button"
               aria-pressed={track === value}
               onClick={() => selectTrack(value)}
-              className={`min-h-[38px] rounded-md px-4 ${PAGE_FOCUS} ${
+              className={`min-h-[30px] rounded-md px-3 text-[13px] font-medium ${PAGE_FOCUS} ${
                 track === value
                   ? "bg-ink text-white"
                   : "text-ink-body hover:bg-studio-rule"
@@ -310,19 +427,27 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
         </div>
       </div>
 
+      {removeStudy.isError ? (
+        <div className="pb-3">
+          <Notice>
+            Could not delete that drone study from this browser.
+          </Notice>
+        </div>
+      ) : null}
+
       <section
         aria-label="Saved projects"
         className="overflow-x-auto rounded-lg bg-studio-panel"
       >
         <table className="w-full min-w-[640px] border-collapse text-left">
-          <thead className="text-[14px] text-ink-muted">
+          <thead className="text-[13px] text-ink-muted">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
                   <th
                     key={header.id}
                     scope="col"
-                    className="px-5 py-3 font-medium first:w-[54%] last:w-[16%]"
+                    className={`px-4 py-2.5 font-medium ${columnWidth(header.column.id)}`}
                   >
                     {flexRender(
                       header.column.columnDef.header,
@@ -340,7 +465,14 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
                 className="border-t border-studio-fill hover:bg-studio-canvas/50"
               >
                 {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className="px-5 py-4 text-ink-body">
+                  <td
+                    key={cell.id}
+                    className={`px-4 py-2.5 text-ink-body ${
+                      cell.column.id === "actions"
+                        ? "whitespace-nowrap text-right"
+                        : ""
+                    }`}
+                  >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}
@@ -349,7 +481,7 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
           </tbody>
         </table>
         {rows.length === 0 ? (
-          <p className="m-0 border-t border-studio-fill px-5 py-8 text-ink-body">
+          <p className="m-0 border-t border-studio-fill px-4 py-6 text-[14px] text-ink-body">
             {allRows.length === 0
               ? "No projects yet. Start with a new aircraft or a new drone."
               : "No project matches. Try a shorter name, or show all."}
@@ -357,7 +489,7 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
         ) : null}
       </section>
 
-      <p className="m-0 pt-3.5 text-[15px] text-ink-muted">
+      <p className="m-0 pt-3 text-[13px] text-ink-muted">
         Projects are stored in this browser. Drop a study file anywhere on this
         page to import it.
       </p>

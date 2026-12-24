@@ -13,6 +13,9 @@ export function memoryStudyStore(initial: StudyRecord[] = []) {
       rows.set(record.id, next);
       return next;
     },
+    remove: async (id) => {
+      rows.delete(id);
+    },
   };
   return { store, rows };
 }
