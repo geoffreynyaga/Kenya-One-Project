@@ -42,6 +42,7 @@ export const GROUPS: readonly Group[] = [
       },
       { label: "Drag", path: "drag-analysis", confirms: "drag" },
       { label: "Structure", path: "wing-structural" },
+      { label: "3D layout", path: "aircraft-layout" },
       { label: "Cost", path: "cost-analysis" },
     ],
   },

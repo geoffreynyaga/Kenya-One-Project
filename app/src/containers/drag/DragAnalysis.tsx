@@ -22,7 +22,10 @@ import {
   wingAreaM2Atom,
   wingMaxThicknessStationAtom,
 } from "../../domain/atoms";
+import { useLayoutEntries } from "../../components/sheet/useLayoutEntries";
+import { DRAG_LAYOUT_INPUT_KEYS, isDragLayoutInputKey } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
+import { EntryRow } from "../../components/sheet/EntryRow";
 import { InputSection } from "../../components/sheet/InputSection";
 import { Hint, HintSpec } from "../../components/sheet/Hint";
 import { UntilDrawnTag } from "../../components/sheet/UntilDrawnTag";
@@ -211,6 +214,8 @@ export default function DragAnalysis() {
     DEFAULT_VIEW
   );
   const { withdraw } = useStageCommit("drag");
+  const layout = useLayoutEntries(DRAG_LAYOUT_INPUT_KEYS, withdraw);
+  const layoutInputs = layout.inputs;
 
   /*
    * The quantities other stages own, read live. The sheet used to hold the
@@ -227,6 +232,12 @@ export default function DragAnalysis() {
   const inputs = useMemo<DragInputs>(
     () => ({
       ...view.inputs,
+      ...(layoutInputs.tyreWidthIn !== undefined
+        ? { tyreWidthIn: layoutInputs.tyreWidthIn }
+        : {}),
+      ...(layoutInputs.tyreDiameterIn !== undefined
+        ? { tyreDiameterIn: layoutInputs.tyreDiameterIn }
+        : {}),
       wingAreaM2,
       meanChordM,
       wingThicknessToChord,
@@ -239,6 +250,8 @@ export default function DragAnalysis() {
       cruiseSpeedKt,
       fuselageDiameterM,
       fuselageLengthM,
+      layoutInputs.tyreDiameterIn,
+      layoutInputs.tyreWidthIn,
       meanChordM,
       view.inputs,
       wingAreaM2,
@@ -288,39 +301,52 @@ export default function DragAnalysis() {
       };
     });
 
-  const field = (spec: EntrySpec) => (
-    <label
-      className={`flex items-baseline gap-2 py-[5px] pr-[18px] ${
-        spec.origin ? "shadow-carried pl-[16px]" : "pl-[18px]"
-      }`}
-      htmlFor={`drag-${spec.field}`}
-      key={spec.field}
-      title={spec.label}
-    >
-      <span className="min-w-0 flex-1 text-note text-ink-body">
-        {spec.label}
-        {spec.unit ? (
-          <span className="ml-[5px] font-mono text-label text-ink-faint">
-            [{spec.unit}]
-          </span>
-        ) : null}
-        {spec.untilDrawn ? <UntilDrawnTag quantity={spec.untilDrawn} /> : null}
-      </span>
-      <Hint inputId={`drag-${spec.field}`} spec={spec} />
-      <input
-        className={`w-[104px] shrink-0 bg-transparent pb-[2px] text-right font-mono text-value outline-none ${
-          spec.origin
-            ? "text-ink-muted"
-            : "border-b border-dashed border-rule text-ink focus:border-solid focus:border-accent"
+  const field = (spec: EntrySpec) => {
+    if (isDragLayoutInputKey(spec.field)) {
+      return (
+        <EntryRow
+          key={spec.field}
+          id={`drag-${spec.field}`}
+          spec={spec}
+          {...layout.entry(spec.field, inputs[spec.field])}
+        />
+      );
+    }
+
+    return (
+      <label
+        className={`flex items-baseline gap-2 py-[5px] pr-[18px] ${
+          spec.origin ? "shadow-carried pl-[16px]" : "pl-[18px]"
         }`}
-        id={`drag-${spec.field}`}
-        inputMode="decimal"
-        onChange={(event) => setField(spec.field, Number(event.target.value))}
-        readOnly={Boolean(spec.origin)}
-        value={spec.origin ? nf(inputs[spec.field], 4) : inputs[spec.field]}
-      />
-    </label>
-  );
+        htmlFor={`drag-${spec.field}`}
+        key={spec.field}
+        title={spec.label}
+      >
+        <span className="min-w-0 flex-1 text-note text-ink-body">
+          {spec.label}
+          {spec.unit ? (
+            <span className="ml-[5px] font-mono text-label text-ink-faint">
+              [{spec.unit}]
+            </span>
+          ) : null}
+          {spec.untilDrawn ? <UntilDrawnTag quantity={spec.untilDrawn} /> : null}
+        </span>
+        <Hint inputId={`drag-${spec.field}`} spec={spec} />
+        <input
+          className={`w-[104px] shrink-0 bg-transparent pb-[2px] text-right font-mono text-value outline-none ${
+            spec.origin
+              ? "text-ink-muted"
+              : "border-b border-dashed border-rule text-ink focus:border-solid focus:border-accent"
+          }`}
+          id={`drag-${spec.field}`}
+          inputMode="decimal"
+          onChange={(event) => setField(spec.field, Number(event.target.value))}
+          readOnly={Boolean(spec.origin)}
+          value={spec.origin ? nf(inputs[spec.field], 4) : inputs[spec.field]}
+        />
+      </label>
+    );
+  };
 
   const section = (key: string, title: string, specs: EntrySpec[]) => (
     <InputSection
@@ -383,7 +409,11 @@ export default function DragAnalysis() {
           <StageCommitBar onConfirm={publish} quantities={["cd0"]} stage="drag" />
           <button
             className="mt-4 w-full border border-rule bg-panel px-4 py-3 font-mono text-meta tracking-tab text-ink-faint hover:text-ink"
-            onClick={() => setView({ ...DEFAULT_VIEW })}
+            onClick={() => {
+              withdraw();
+              setView({ ...DEFAULT_VIEW });
+              layout.reset();
+            }}
             type="button"
           >
             RESET BUILD-UP

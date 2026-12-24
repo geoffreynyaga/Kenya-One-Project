@@ -5,7 +5,11 @@
 import { useMemo } from "react";
 
 import { DataTable } from "../../components/sheet/DataTable";
-import { NumberEntry, ResetButton } from "../../components/sheet/EntryRow";
+import {
+  EntryRow,
+  NumberEntry,
+  ResetButton,
+} from "../../components/sheet/EntryRow";
 import { Folded } from "../../components/sheet/Folded";
 import type { HintSpec } from "../../components/sheet/Hint";
 import { InputSection } from "../../components/sheet/InputSection";
@@ -13,6 +17,8 @@ import { Notes, Panel } from "../../components/sheet/Panel";
 import { CarriedList } from "../../components/sheet/SheetEntry";
 import { SheetFrame } from "../../components/sheet/SheetFrame";
 import { ValueRow } from "../../components/sheet/ValueRow";
+import { useLayoutEntries } from "../../components/sheet/useLayoutEntries";
+import { WEIGHTS_LAYOUT_INPUT_KEYS, isWeightsLayoutInputKey } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useWeightsInputs } from "./useWeightsInputs";
 import { BAND_SOURCE_LABEL } from "./weightsBands";
@@ -208,8 +214,21 @@ export default function DetailedWeights() {
     "kenya-one:weights:view",
     DEFAULT_VIEW
   );
+  const layout = useLayoutEntries(WEIGHTS_LAYOUT_INPUT_KEYS);
+  const layoutInputs = layout.inputs;
 
-  const inputs = useWeightsInputs(view.geometry);
+  const effectiveGeometry = useMemo<WeightsGeometryEntry>(() => {
+    const next: WeightsGeometryEntry = { ...view.geometry };
+    for (const key of WEIGHTS_LAYOUT_INPUT_KEYS) {
+      const confirmed = layoutInputs[key];
+      if (confirmed !== undefined) {
+        next[key] = confirmed;
+      }
+    }
+    return next;
+  }, [layoutInputs, view.geometry]);
+
+  const inputs = useWeightsInputs(effectiveGeometry);
   const { geometry } = inputs;
   const result = weightsBreakdown(inputs);
   const warnings = useMemo(() => weightsWarnings(result), [result]);
@@ -219,6 +238,7 @@ export default function DetailedWeights() {
       ...current,
       geometry: { ...current.geometry, [field]: next },
     }));
+
   const section = (key: string) => ({
     open: view.openSections.includes(key),
     onToggle: (open: boolean) =>
@@ -268,17 +288,29 @@ export default function DetailedWeights() {
         <>
           <InputSection title="Component geometry" {...section("geometry")}>
             {GEOMETRY_FIELDS.filter(({ source }) => source === "entry").map(
-              (spec) => (
-                <NumberEntry
-                  key={spec.field}
-                  id={`weights-${spec.field}`}
-                  spec={spec}
-                  value={geometry[spec.field]}
-                  onChange={(next) =>
-                    setGeometry(spec.field as keyof WeightsGeometryEntry, next)
-                  }
-                />
-              )
+              (spec) => {
+                if (isWeightsLayoutInputKey(spec.field)) {
+                  return (
+                    <EntryRow
+                      key={spec.field}
+                      id={`weights-${spec.field}`}
+                      spec={spec}
+                      {...layout.entry(spec.field, geometry[spec.field])}
+                    />
+                  );
+                }
+                return (
+                  <NumberEntry
+                    key={spec.field}
+                    id={`weights-${spec.field}`}
+                    spec={spec}
+                    value={geometry[spec.field]}
+                    onChange={(next) =>
+                      setGeometry(spec.field as keyof WeightsGeometryEntry, next)
+                    }
+                  />
+                );
+              }
             )}
           </InputSection>
           <InputSection
@@ -296,7 +328,12 @@ export default function DetailedWeights() {
               }))}
             />
           </InputSection>
-          <ResetButton onClick={() => setView({ ...DEFAULT_VIEW })}>
+          <ResetButton
+            onClick={() => {
+              setView({ ...DEFAULT_VIEW });
+              layout.reset();
+            }}
+          >
             Reset geometry
           </ResetButton>
         </>

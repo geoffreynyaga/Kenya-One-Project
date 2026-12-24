@@ -2,7 +2,9 @@
  * Sheet 08 — Wing Structural. Sizes the wing box from structureCompute.
  */
 import { useMemo } from "react";
+import { useAtomValue } from "jotai";
 
+import { resolvedPlanformAtom } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { Hint, HintSpec } from "../../components/sheet/Hint";
 import { InputSection } from "../../components/sheet/InputSection";
@@ -72,8 +74,13 @@ export default function WingStructural() {
     "kenya-one:structure:view",
     DEFAULT_VIEW
   );
-  const { inputs } = view;
-
+  const planform = useAtomValue(resolvedPlanformAtom);
+  const inputs = useMemo<StructureInputs>(
+    () => planform ? {
+      ...view.inputs, spanM:planform.span, meanChordM:planform.mean,
+      rootChordM:planform.root ?? view.inputs.rootChordM,
+    }:view.inputs, [planform,view.inputs]
+  );
   const result = useMemo(() => wingStructure(inputs), [inputs]);
   const warnings = useMemo(
     () => structureWarnings(inputs, result),

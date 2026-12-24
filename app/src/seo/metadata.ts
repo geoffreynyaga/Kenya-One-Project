@@ -24,6 +24,7 @@ const SHEET_TITLES: Record<string, string> = {
   "/wing-and-airfoil": "Wing & Airfoil Selection",
   "/drag-analysis": "Drag Buildup Analysis",
   "/wing-structural": "Wing Structural Loads",
+  "/aircraft-layout": "3D Aircraft Layout",
   "/cost-analysis": "Aircraft Cost Analysis",
   "/performance/take-off": "Takeoff Performance",
   "/performance/climb": "Climb Performance",

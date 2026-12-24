@@ -184,6 +184,11 @@ export const sectionLiftSlopePerDegAtom = provisional(
   0.106
 );
 
+// Rigging choices remain absent until the planform is edited or confirmed.
+export const wingSectionNameAtom = persisted<string | null>("wingSectionName", null);
+export const wingDihedralDegAtom = persisted<number | null>("wingDihedralDeg", null);
+export const wingTwistDegAtom = persisted<number | null>("wingTwistDeg", null);
+
 // @link spreadsheets/1. initial sizing.xlsx, Wing & Airfoil!B12
 export const sweepQuarterChordDegAtom = provisional("sweepQuarterChordDeg", 0);
 

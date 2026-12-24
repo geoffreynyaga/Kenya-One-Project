@@ -1,0 +1,146 @@
+import { renderHook, act } from "@testing-library/react";
+import { Provider, createStore } from "jotai";
+import type { ReactNode } from "react";
+import * as a from "../../../domain/atoms";
+import {
+  layoutInputsAtom,
+  resolvedPlanformAtom,
+  ribCount,
+} from "../../../domain/layoutInputs";
+import { useLayout } from "../useLayout";
+
+function setup(project = "falcon") {
+  const store = createStore();
+  const { result, unmount } = renderHook(() => useLayout(project), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <Provider store={store}>{children}</Provider>
+    ),
+  });
+  const part = (id: string) =>
+    result.current.sections.find((s) => s.id === id)!;
+  const fill = (id: string, data: Record<string, string>) => {
+    for (const [key, value] of Object.entries(data))
+      act(() =>
+        part(id)
+          .fields.find((f) => f.id === key)!
+          .set(value)
+      );
+  };
+  return { store, result, part, fill, unmount };
+}
+test("a fresh project cannot draw any inherited example", () => {
+  const { result, part } = setup();
+  expect(result.current.scene).toEqual({ finish: null });
+  expect(part("body").missing.map((m) => m.path)).toContain("detailed-weights");
+});
+test("a fuselage follows the chosen length and disappears when its width is cleared", () => {
+  const { store, result, part, fill } = setup();
+  act(() => store.set(layoutInputsAtom, { wFuselageFt: 4, dFsFt: 5 }));
+  act(() => part("body").actions![0].run());
+  fill("body", { length: "8.1" });
+  act(() => part("body").actions![0].run());
+  expect(result.current.scene.body).toEqual({
+    length: 8.1,
+    width: 4 * 0.3048,
+    depth: 5 * 0.3048,
+  });
+  act(() => store.set(layoutInputsAtom, { dFsFt: 5 }));
+  expect(result.current.scene.body).toBeUndefined();
+});
+test("a confirmed wing reacts to a different span and invalid rigging", () => {
+  const { result, store, fill } = setup();
+  act(() => {
+    store.set(a.mtowLbAtom, 2500);
+    store.set(a.aspectRatioAtom, 8.2);
+    store.set(a.wingLoadingOverrideAtom, 15);
+    store.set(a.taperRatioAtom, 0.6);
+    store.set(a.wingIncidenceDegAtom, 1);
+    store.set(a.thicknessToChordAtom, 0.13);
+    store.set(a.sweepQuarterChordDegAtom, 0);
+    store.set(a.wingDihedralDegAtom, 3);
+    store.set(a.wingTwistDegAtom, -2);
+    store.set(layoutInputsAtom, { leDistanceM: 2.1 });
+  });
+  fill("wing", { y: "-.3" });
+  const wing = result.current.scene.wing!;
+  const plan = store.get(resolvedPlanformAtom)!;
+  expect(wing.ribs).toBe(ribCount(plan.span, plan.mean));
+  expect(wing.reach * 2).toBeCloseTo(plan.span);
+  act(() => store.set(a.aspectRatioAtom, 11.4));
+  expect(result.current.scene.wing!.reach).toBeGreaterThan(wing.reach);
+  act(() => store.set(a.wingTwistDegAtom, null));
+  expect(result.current.scene.wing).toBeUndefined();
+  act(() => store.set(a.wingTwistDegAtom, 0));
+  fill("wing", { y: " " });
+  expect(result.current.scene.wing).toBeUndefined();
+});
+test("historical dimensions require a committed selection and never size another model", () => {
+  const { store, result, fill } = setup();
+  act(() => {
+    store.set(a.engineCountAtom, 2);
+    store.set(a.selectedEngineAtom, {
+      number: 13,
+      name: "O-320-D2J",
+      ratedHp: 160,
+      rpm: 2700,
+    });
+    store.set(a.propellerDiameterFtAtom, 6);
+    store.set(a.hubDiameterRatioAtom, 0.13);
+  });
+  expect(result.current.scene.engines).toBeUndefined();
+  act(() =>
+    store.set(a.committedStagesAtom, (prev) => ({ ...prev, sref: true }))
+  );
+  fill("engines", { x: "1.3", y: "0", z: "2.1" });
+  fill("prop", { blades: "2" });
+  expect(result.current.scene.engines?.map((e) => e.at[2])).toEqual([
+    -2.1, 2.1,
+  ]);
+  expect(result.current.scene.engines?.[0].size[0]).toBeCloseTo(0.73787);
+  expect(result.current.scene.prop?.diameter).toBeCloseTo(1.8288);
+  act(() =>
+    store.set(a.selectedEngineAtom, {
+      number: 12,
+      name: "O-200-A",
+      ratedHp: 100,
+      rpm: 2750,
+    })
+  );
+  expect(result.current.scene.engines).toBeUndefined();
+  expect(result.current.scene.prop).toBeUndefined();
+});
+test("a row accepts individual offsets and rejects incomplete or impossible seats", () => {
+  const { store, fill, result } = setup();
+  act(() => {
+    store.set(a.passengerCountAtom, 2);
+    store.set(a.pilotCountAtom, 1);
+  });
+  fill("people", {
+    x: "2",
+    y: "-.2",
+    height: ".88",
+    across: "2",
+    spacing: ".5",
+    pitch: ".84",
+  });
+  expect(result.current.scene.people?.map((p) => p.at[2])).toEqual([
+    -0.25, 0.25, 0,
+  ]);
+  fill("people", { "2X": ".1" });
+  expect(result.current.scene.people?.[2].at[0]).toBeCloseTo(2.94);
+  fill("people", { across: "1.5" });
+  expect(result.current.scene.people).toBeUndefined();
+});
+test("placement choices and finish survive a reload in the same project only", () => {
+  const first = setup("crane");
+  first.fill("cabin", { width: "1.2", height: "1.35", floor: "-.67" });
+  act(() => first.result.current.setFinish("carbon"));
+  first.unmount();
+  const second = setup("ibis");
+  expect(second.result.current.scene).toEqual({ finish: null });
+  second.unmount();
+  expect(setup("crane").result.current.scene).toEqual({
+    finish: "carbon",
+    cabin: { width: 1.2, height: 1.35, floor: -0.67 },
+  });
+});

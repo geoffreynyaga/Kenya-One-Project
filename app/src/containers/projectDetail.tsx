@@ -41,6 +41,7 @@ const VnDiagram = lazy(() => import("./vn/VnDiagram"));
 const WingAndAirfoil = lazy(() => import("./wingAndAirfoil/WingAndAirfoil"));
 const DragAnalysis = lazy(() => import("./drag/DragAnalysis"));
 const WingStructural = lazy(() => import("./wingAndAirfoil/WingStructural"));
+const AircraftLayout = lazy(() => import("./aircraftLayout/AircraftLayout"));
 const MTOWSizing = lazy(() => import("./InitialSizing/MTOWSizing"));
 const UasSizing = lazy(() => import("./uasSizing/UasSizing"));
 const CostAnalysis = lazy(() => import("./costs/CostAnalysis"));
@@ -101,6 +102,10 @@ const ProjectDetail = () => {
     {
       path: "wing-structural",
       component: WingStructural,
+    },
+    {
+      path: "aircraft-layout",
+      component: AircraftLayout,
     },
     {
       path: "cost-analysis",
