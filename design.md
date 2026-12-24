@@ -126,7 +126,7 @@ Both workspaces use the same shell.
 
 - Render on `#F1F0EC` with the floor grid, so the image joins the page without an edge.
 - Landing page hero: the 3D scene at full width, with the aircraft to the right and the title on empty floor to the left.
-- Aviation has no 3D view, so show it as a plan drawing to scale, with real dimensions from the sheets.
+- For general aviation, use the 3D layout to show placement and the scale plan drawing to show dimensions from the sheets.
 - Outline drawings: 1.6px ink line, panel fill, no colour.
 - Keep dimension lines. They show that the drawing is measured.
 

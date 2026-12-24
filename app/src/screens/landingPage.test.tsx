@@ -213,6 +213,9 @@ test("the landing page starts either workflow and opens drone and aircraft examp
     "/drones/create"
   );
   expect(
+    screen.getByRole("img", { name: /aircraft with an aluminium skin/ })
+  ).toHaveAttribute("src", "/images/ga-aluminium.webp");
+  expect(
     screen.getByRole("heading", { name: "Start from any of 13 crewed categories" })
   ).toBeVisible();
 

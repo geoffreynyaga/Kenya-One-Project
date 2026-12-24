@@ -30,6 +30,23 @@ The project began as Kenya One in the Aerospace Department at the Technical Univ
 
 </details>
 
+## General aviation layout
+
+Open **Sizing → 3D layout** and choose **Cutaway** to see where the seats, engine and fuel tanks sit relative to the wing ribs and landing gear. This example shows a pilot and three passengers in two rows.
+
+![Cutaway of a four-seat aircraft showing the occupants, engine, wing ribs, fuel tanks and landing gear](docs/images/aircraft-cutaway.png)
+
+<details>
+<summary>See the aluminium exterior and cabin cross section</summary>
+
+![The same four-seat aircraft with its aluminium skin visible](docs/images/aircraft-aluminium.png)
+
+Choose **Cabin** to compare the space around each row of seats with the internal width and height.
+
+![Cabin cross section showing two seated occupants and the internal dimensions](docs/images/aircraft-cabin.png)
+
+</details>
+
 ## Drone equipment layouts
 
 In the Equipment view, choose **Clear** to see the wing ribs, spar and equipment through the aircraft skin.
