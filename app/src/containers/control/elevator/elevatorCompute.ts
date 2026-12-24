@@ -334,9 +334,9 @@ export function elevatorWarnings(
       severity: "defect",
       cell: "B11",
       message:
-        "The friction holding the aeroplane back at rotation is taken from the " +
-        "ground-run grouping — the drag coefficient less the rolling friction " +
-        "times the lift coefficient — and then multiplied by the weight on the " +
+        "The friction holding the aircraft back at rotation is taken from the " +
+        "ground-run coefficient, which is the drag coefficient less the rolling " +
+        "friction times the lift coefficient, and then multiplied by the weight on the " +
         "wheels. The airframe's drag is counted twice, once properly and once " +
         "as if it were friction. It is more than twice the rolling friction " +
         `itself, and the acceleration at rotation comes out ${Math.abs(gap).toFixed(0)}% ` +
@@ -371,13 +371,12 @@ export function elevatorWarnings(
   if (!result.tailFlies) {
     warnings.push({
       key: "tail-stalls-at-rotation",
-      severity: "defect",
+      severity: "check",
       cell: "J30",
       message:
         `When the nose comes up the tail sees ${result.tailAngleAtRotationDeg.toFixed(1)} ` +
         `degrees, against the ${result.tailStallMarginDeg.toFixed(1)} it stalls ` +
-        "at. The surface would let go at the moment it is most needed, and the " +
-        "aeroplane would not rotate.",
+        "at, so the aircraft may not rotate.",
     });
   }
 
@@ -386,11 +385,11 @@ export function elevatorWarnings(
     severity: "check",
     cell: "B27 · B29",
     message:
-      "The elevator effectiveness is back-solved from the tail load rotation " +
-      `demands, and comes to ${result.requiredEffectiveness.toFixed(3)}. The ` +
-      `chord fraction beside it is typed as ${inputs.chordFraction.toFixed(2)} ` +
-      "independently. The two should be read off the same chart, and the chord " +
-      "should follow the effectiveness rather than sit next to it.",
+      "The elevator effectiveness is worked out from the tail load that rotation " +
+      `needs, and comes to ${result.requiredEffectiveness.toFixed(3)}. The ` +
+      `chord is entered separately as ${inputs.chordFraction.toFixed(2)} of the tail ` +
+      "chord. The two should come from the same chart, so choose the chord that " +
+      "gives this effectiveness.",
   });
 
   const worstAft = Math.max(
@@ -405,11 +404,11 @@ export function elevatorWarnings(
   if (worst > Math.abs(inputs.maxDeflectionDeg)) {
     warnings.push({
       key: "trim-runs-out",
-      severity: "defect",
+      severity: "check",
       message:
         `Holding the slowest speed at the forward loading asks for ${worst.toFixed(1)} ` +
         `degrees of elevator, past the ${Math.abs(inputs.maxDeflectionDeg).toFixed(0)} ` +
-        "the surface has. The aeroplane cannot be trimmed at that end of its " +
+        "the surface has. The aircraft cannot be trimmed at that end of its " +
         "envelope: the tail needs more area, more arm, or more elevator chord.",
     });
   }

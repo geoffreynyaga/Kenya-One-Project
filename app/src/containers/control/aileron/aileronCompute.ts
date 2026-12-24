@@ -228,7 +228,7 @@ export function aileronWarnings(
   if (!result.meetsRequirement) {
     warnings.push({
       key: "roll-too-slow",
-      severity: "defect",
+      severity: "check",
       message:
         `The roll takes ${result.timeToBankS.toFixed(2)} s to ` +
         `reach ${inputs.requiredBankDeg.toFixed(0)} degrees, against the ` +

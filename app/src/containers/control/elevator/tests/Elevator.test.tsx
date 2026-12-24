@@ -13,11 +13,11 @@ vi.mock("react-plotly.js/factory", () => ({
 beforeEach(() => window.localStorage.clear());
 
 describe("Elevator", () => {
-  it("shows the geometry guide and both trim curves without opening anything", () => {
+  it("shows the drawings and both trim curves without opening anything", () => {
     const { container } = render(<Elevator />);
 
     const figures = container.querySelectorAll("figure");
-    expect(figures).toHaveLength(3);
+    expect(figures).toHaveLength(4);
     figures.forEach((figure) => expect(figure.closest("details")).toBeNull());
   });
 
@@ -30,8 +30,10 @@ describe("Elevator", () => {
     const load = () =>
       parseFloat(
         screen
-          .getByText("TAIL LOAD TO ROTATE")
-          .nextElementSibling!.textContent!.replace(/,/g, "")
+          .getByText("Tail load to rotate")
+          .closest("div")!
+          .querySelector("dd")!
+          .textContent!.replace(/,/g, "")
       );
 
     const store = createStore();
@@ -55,8 +57,8 @@ describe("Elevator", () => {
 
   it("says whether the tail is still flying at rotation", () => {
     render(<Elevator />);
-    expect(screen.getByText("DOES THE TAIL STILL FLY?")).toBeInTheDocument();
-    expect(screen.getByText(/well short of its own stall/)).toBeInTheDocument();
+    expect(screen.getByText("Tail stall at rotation")).toBeInTheDocument();
+    expect(screen.getByText(/well short of its stall/)).toBeInTheDocument();
   });
 
   it("resizes the tailplane when the tail area is edited", () => {
@@ -69,7 +71,7 @@ describe("Elevator", () => {
       );
     const before = elevatorSpan();
 
-    fireEvent.click(screen.getByText("ENTRY · THE TAILPLANE"));
+    fireEvent.click(screen.getByText("Tailplane"));
     fireEvent.change(container.querySelector("#el-horizontalTailAreaM2")!, {
       target: { value: "9" },
     });

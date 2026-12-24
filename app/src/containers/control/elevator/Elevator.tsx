@@ -1,35 +1,48 @@
 /*
- * Control 02 — Elevator. Sized to rotate the aeroplane at take-off, then
- * checked against the elevator needed to trim it at every speed and loading.
+ * The elevator: sized to raise the nose at takeoff, then checked against the
+ * deflection it takes to trim every speed and loading.
  */
-import { ReactNode, useMemo, useState } from "react";
-import Plotly from "plotly.js-basic-dist";
-import createPlotlyComponent from "react-plotly.js/factory";
+import { useAtomValue } from "jotai";
+import { useMemo, type ReactNode } from "react";
 
-import { Hint, HintSpec } from "../../../components/sheet/Hint";
-import { InputSection } from "../../../components/sheet/InputSection";
-import { ValueRow } from "../../../components/sheet/ValueRow";
-import tokens from "../../../design-tokens";
-import { ControlEffectivenessGuide } from "../ControlEffectivenessGuide";
+import { Drawing, LINE } from "../../../components/chart/Drawing";
+import { SheetChart } from "../../../components/chart/SheetChart";
+import { DataTable } from "../../../components/sheet/DataTable";
 import {
-  GeometryFrame,
-  annotationField,
-  dimensionBar,
-  dimensionLabel,
-  geometryLayout,
-  witnessLine,
-} from "../GeometryPlot";
+  NumberEntry,
+  ResetButton,
+  type RowSpec,
+} from "../../../components/sheet/EntryRow";
+import { Folded } from "../../../components/sheet/Folded";
+import type { HintSpec } from "../../../components/sheet/Hint";
+import { InputSection } from "../../../components/sheet/InputSection";
+import { Figure, Notes, Panel } from "../../../components/sheet/Panel";
+import {
+  CarriedList,
+  Readings,
+  type Reading,
+} from "../../../components/sheet/SheetEntry";
+import { SheetFrame } from "../../../components/sheet/SheetFrame";
+import {
+  fuselageLengthMAtom,
+  tailConeRootRadiusMAtom,
+  tailConeTipRadiusMAtom,
+  thicknessToChordAtom,
+  verticalTailAreaM2Atom,
+  verticalTailAspectRatioAtom,
+  verticalTailSweepDegAtom,
+  verticalTailTaperAtom,
+} from "../../../domain/atoms";
+import { AircraftSide, sideHeights, surfaceEdges } from "../AircraftSide";
+import { ControlEffectivenessGuide } from "../ControlEffectivenessGuide";
 import { elevator, elevatorWarnings } from "./elevatorCompute";
 import {
-  DimensionField,
   EntryField,
+  SectionKey,
   TailField,
   useElevatorSheet,
 } from "./useElevatorSheet";
 import { ElevatorInputs, ElevatorResult, TrimPoint } from "./utils";
-
-const Plot = createPlotlyComponent(Plotly);
-const MONO = tokens.fontFamily.mono.join(", ");
 
 const nf = (value: number, digits = 2) => {
   if (!Number.isFinite(value)) return "—";
@@ -40,679 +53,419 @@ const nf = (value: number, digits = 2) => {
 };
 
 const q = (value: number, unit: string, digits = 0) =>
-  Number.isFinite(value) ? `${nf(value, digits)} ${unit}` : "—";
+  Number.isFinite(value)
+    ? `${nf(value, digits)}${unit === "°" ? "" : " "}${unit}`
+    : "—";
 
-const axis = (text: string) => ({
-  title: { text },
-  gridcolor: tokens.colors.rule.grid,
-  zerolinecolor: tokens.colors.rule.DEFAULT,
-});
+const TRIM_COLUMNS = [
+  { id: "speed", header: "Speed, kt" },
+  { id: "pressure", header: "Dynamic pressure, Pa" },
+  { id: "cl", header: "Lift coefficient" },
+  { id: "aft", header: "Aft, sea level, °" },
+  { id: "forward", header: "Forward, sea level, °" },
+  { id: "aftCruise", header: "Aft, cruise altitude, °" },
+  { id: "forwardCruise", header: "Forward, cruise altitude, °" },
+];
 
-const figureLayout = (x: string, y: string, left = 62) => ({
-  autosize: true,
-  height: 290,
-  margin: { l: left, r: 14, t: 10, b: 50 },
-  paper_bgcolor: tokens.colors.field,
-  plot_bgcolor: tokens.colors.field,
-  font: { family: MONO, size: 10, color: tokens.colors.ink.label },
-  showlegend: true,
-  legend: { orientation: "h" as const, y: -0.3 },
-  xaxis: axis(x),
-  yaxis: axis(y),
-});
+type Entry<Field> = RowSpec & { field: Field };
 
-function Figure({
-  title,
-  caption,
-  children,
-}: {
-  title: string;
-  caption: string;
-  children: ReactNode;
-}) {
-  return (
-    <figure className="m-0 border border-rule-mid bg-field">
-      <figcaption className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-        {title}
-      </figcaption>
-      <div className="p-3">{children}</div>
-      <p className="border-t border-rule-hair px-4 py-3 font-mono text-meta leading-[1.6] text-ink-muted">
-        {caption}
-      </p>
-    </figure>
-  );
-}
-
-interface EntrySpec extends HintSpec {
-  field: EntryField;
+interface CarriedValue extends HintSpec {
+  value: number;
   unit?: string;
+  digits?: number;
 }
 
-interface TailSpec extends HintSpec {
-  field: TailField;
-  unit?: string;
-}
-
-/*
- * The tailplane the elevator hinges off. These are shared quantities the
- * workbook types in by hand — they come off a drawing or an iteration, not out
- * of a formula — and no upstream stage owns them yet, so the elevator sheet
- * does. The aileron sheet reads them for its roll damping.
- */
-const TAIL_FIELDS: TailSpec[] = [
+/** Shared values nobody else owns yet. The aileron reads them for its roll damping. */
+const TAIL_FIELDS: Entry<TailField>[] = [
   {
     field: "horizontalTailAreaM2",
-    label: "Tail area",
+    label: "Tailplane area",
     unit: "m²",
     cell: "Aileron!B8",
     body: "Horizontal tail area. The elevator is a fraction of it, and with the aspect ratio it sets the span and chords the drawing is built from.",
   },
   {
     field: "horizontalTailAspectRatio",
-    label: "Tail aspect ratio",
+    label: "Tailplane aspect ratio",
     cell: "Aileron!B17",
     body: "Sets the tail's own lift-curve slope and, with the area, its span.",
-    typical: "3–5.",
+    typical: "3 to 5.",
   },
   {
     field: "horizontalTailTaper",
-    label: "Tail taper",
+    label: "Tailplane taper",
     cell: "Aileron!B20",
-    body: "Tail tip chord over root chord. It sets the sweep the trailing edge carries in the drawing. The elevator's own sizing does not use it; the aileron's roll damping and the weight estimate do.",
-    typical: "0.7–1.0.",
+    body: "Tail tip chord over root chord. It shapes the drawing. The elevator sizing does not use it, but the aileron and the weight estimate do.",
+    typical: "0.7 to 1.0.",
   },
 ];
 
-const SURFACE_FIELDS: EntrySpec[] = [
+const SURFACE_FIELDS: Entry<EntryField>[] = [
   {
     field: "maxDeflectionDeg",
-    label: "Max deflection",
+    label: "Largest deflection",
     unit: "°",
     cell: "B1",
-    body: "How far the elevator throws, trailing edge up. Negative, because up-elevator is a negative deflection by convention and it is what rotates the nose.",
+    body: "How far the elevator moves with its trailing edge up, which raises the nose. Up is negative by convention.",
     typical: "−20 to −25°.",
   },
   {
     field: "chordFraction",
-    label: "Chord fraction",
-    unit: "c",
+    label: "Chord",
+    unit: "of tail chord",
     cell: "B29",
-    body: "Elevator chord as a fraction of the tailplane's. It should follow from the effectiveness the rotation demands rather than be picked independently.",
-    typical: "0.30–0.45.",
+    body: "Elevator chord as a fraction of the tailplane's. Choose it from the effectiveness that rotation needs. The guide shows the chord that gives it.",
+    typical: "0.30 to 0.45.",
   },
   {
     field: "spanFraction",
-    label: "Span fraction",
-    unit: "b",
+    label: "Span",
+    unit: "of tail span",
     cell: "B40",
     body: "How much of the tail span the elevator covers. One means the whole tail hinges, which is usual when there is no trim tab.",
-    typical: "0.9–1.0.",
+    typical: "0.9 to 1.0.",
   },
 ];
 
-const ROTATION_FIELDS: EntrySpec[] = [
+const ROTATION_FIELDS: Entry<EntryField>[] = [
   {
     field: "thrustN",
     label: "Thrust at rotation",
     unit: "N",
     cell: "B13",
-    body: "Total thrust from all engines as the nose comes up. It takes a lever about the wheels, so it pitches the aeroplane as well as accelerating it.",
+    body: "Total thrust from all engines as the nose comes up. It acts above the wheels, so it pitches the aircraft as well as accelerating it.",
   },
   {
     field: "pitchAccelerationDegS2",
     label: "Pitch acceleration",
     unit: "°/s²",
     cell: "E12",
-    body: "How briskly the nose is asked to come up. The tail has to supply this on top of balancing everything else, and it is what turns the sizing from a static balance into a dynamic one.",
-    typical: "8–12°/s² for a light aeroplane.",
+    body: "How fast the nose starts to rise. The tail has to supply this on top of balancing everything else.",
+    typical: "8 to 12°/s² for a light aircraft.",
   },
 ];
 
-const GEOMETRY_FIELDS: EntrySpec[] = [
+const GEOMETRY_FIELDS: Entry<EntryField>[] = [
   {
     field: "mainGearXM",
-    label: "Main wheels, x",
+    label: "Main wheels position",
     unit: "m",
     cell: "B17",
-    body: "The datum. Everything rotates about this point, so it is where all the moments are taken.",
+    body: "The point the other positions are measured from. The aircraft rotates about it, so the moments are taken here.",
   },
   {
     field: "cgXM",
-    label: "Centre of gravity, x",
+    label: "Center of gravity position",
     unit: "m",
     cell: "B18",
-    body: "Ahead of the wheels, which is what keeps the aeroplane sitting on its nosewheel and what the elevator has to lift.",
+    body: "Ahead of the wheels, so it is negative. The elevator has to lift this weight about the wheels.",
   },
   {
     field: "wingAcXM",
-    label: "Wing AC, x",
+    label: "Wing aerodynamic center position",
     unit: "m",
     cell: "B21",
     body: "Where the wing and fuselage lift acts, measured from the wheels.",
   },
   {
     field: "cgZM",
-    label: "Centre of gravity, z",
+    label: "Center of gravity height",
     unit: "m",
     cell: "B22",
-    body: "Height of the centre of gravity above the wheels. With the acceleration it makes an inertial pitching moment.",
+    body: "Height of the center of gravity above the wheels. With the acceleration it makes an inertial pitching moment.",
   },
   {
     field: "dragZM",
-    label: "Drag line, z",
+    label: "Drag height",
     unit: "m",
     cell: "B19",
     body: "Height the airframe drag acts at.",
   },
   {
     field: "thrustZM",
-    label: "Thrust line, z",
+    label: "Thrust height",
     unit: "m",
     cell: "B23",
     body: "Height the thrust acts at. Above the wheels it pitches the nose down as power comes on.",
   },
   {
     field: "mainGearZM",
-    label: "Wheels, z",
+    label: "Main wheels height",
     unit: "m",
     cell: "B20",
-    body: "Zero by construction — it is the datum the heights are measured from.",
+    body: "Zero, because the other heights are measured from it.",
   },
   {
     field: "cgArmM",
-    label: "CG from the leading edge",
+    label: "Center of gravity from leading edge",
     unit: "m",
     cell: "H16",
-    body: "How far back the centre of gravity sits along the chord. With the aerodynamic centre below it, it sets the static stability.",
+    body: "How far back the center of gravity sits along the chord. With the aerodynamic center below it, it sets the static stability.",
   },
   {
     field: "acArmM",
-    label: "AC from the leading edge",
+    label: "Aerodynamic center from leading edge",
     unit: "m",
     cell: "H17",
-    body: "The same for the aerodynamic centre. The distance between the two is the stability margin.",
+    body: "The same for the aerodynamic center. The distance between the two is the stability margin.",
   },
   {
     field: "forwardTailArmM",
-    label: "Tail arm, forward CG",
+    label: "Tail arm, forward loading",
     unit: "m",
     cell: "P38",
-    body: "The tail arm when the aeroplane is loaded as far forward as it may be. Longer, since the centre of gravity has moved away from the tail.",
+    body: "The tail arm when the aircraft is loaded as far forward as it may be. Longer, since the center of gravity has moved away from the tail.",
   },
   {
     field: "forwardCgToAcM",
-    label: "CG to AC, forward",
+    label: "Stability margin, forward loading",
     unit: "m",
     cell: "T38",
-    body: "The stability margin at the forward limit. Larger, which is why the forward loading needs more elevator to trim.",
+    body: "Distance from the center of gravity to the aerodynamic center at the forward limit. Larger, which is why the forward loading needs more elevator to trim.",
   },
 ];
 
-interface CarriedSpec extends HintSpec {
-  value: number;
-  unit?: string;
-  digits?: number;
-}
-
 /**
- * The tailplane in plan, to scale. The leading edge is straight and at the top,
- * as the wing is drawn on the aileron sheet, and the taper ratio puts the sweep
- * on the trailing edge. The tail chord this sheet reports is the mean geometric
- * chord, so the root chord comes back from it the way a mean geometric chord
- * does, not through the mean aerodynamic chord relation. The elevator is the
- * constant-chord strip on the trailing edge.
+ * The tailplane from above, to scale. The tail chord on this sheet is the mean
+ * geometric chord, so the root chord follows from it and the taper.
  */
-function tailPlanform(inputs: ElevatorInputs, result: ElevatorResult) {
-  const spanM = result.tailSpanM;
-  const taper = inputs.horizontalTailTaper;
-  const semi = spanM / 2;
-  const rootChordM = (2 * result.tailChordM) / (1 + taper);
-  const tipChordM = rootChordM * taper;
-  const chordAt = (y: number) =>
-    rootChordM + ((tipChordM - rootChordM) * Math.abs(y)) / semi;
+function TailplaneDrawing({
+  inputs,
+  result,
+}: {
+  inputs: ElevatorInputs;
+  result: ElevatorResult;
+}) {
+  const semi = result.tailSpanM / 2;
+  const root = (2 * result.tailChordM) / (1 + inputs.horizontalTailTaper);
+  const tip = root * inputs.horizontalTailTaper;
+  if (!(semi > 0) || !(root > 0)) return null;
 
-  const elevatorSemi = result.elevatorSpanM / 2;
+  const chordAt = (y: number) => root + ((tip - root) * Math.abs(y)) / semi;
   const hingeAt = (y: number) => chordAt(y) - result.elevatorChordM;
-  const surface = [-elevatorSemi, 0, elevatorSemi];
+  const end = result.elevatorSpanM / 2;
+  const room = semi * 0.13;
+  const back = Math.max(root, tip);
 
-  return {
-    semi,
-    rootChordM,
-    elevatorSemi,
-    elevatorChordM: result.elevatorChordM,
-    tipChordM,
-    hingeAtRoot: hingeAt(0),
-    hingeAtTip: hingeAt(semi),
-    tail: {
-      x: [-semi, semi, semi, 0, -semi, -semi],
-      y: [0, 0, tipChordM, rootChordM, tipChordM, 0],
-    },
-    elevator: {
-      x: [...surface, ...[...surface].reverse()],
-      y: [
-        ...surface.map(hingeAt),
-        ...[...surface].reverse().map(chordAt),
-      ],
-    },
-  };
+  return (
+    <Figure
+      id="elevator-planform"
+      title="Tailplane and elevator"
+      body="The tailplane from above, drawn to scale with its leading edge at the top. The elevator is the strip along the trailing edge."
+    >
+      <div className="max-w-[640px]">
+        <Drawing
+          label="Tailplane from above with the elevator on its trailing edge"
+          box={[-semi - room * 0.3, -room * 0.2, (semi + room * 0.3) * 2, back + room * 1.2]}
+          labels={[
+            {
+              text: `Tailplane ${q(result.tailSpanM, "m", 2)} by ${q(result.tailChordM, "m", 2)}`,
+              x: 0,
+              y: hingeAt(0) / 2,
+            },
+            {
+              text: `Elevator ${q(result.elevatorSpanM, "m", 2)} by ${q(result.elevatorChordM, "m", 2)}`,
+              x: 0,
+              y: back + room * 0.5,
+            },
+          ]}
+        >
+          <path
+            {...LINE}
+            className="fill-studio-panel text-ink-muted"
+            d={`M ${-semi},0 H ${semi} V ${tip} L 0,${root} L ${-semi},${tip} Z`}
+          />
+          <path
+            {...LINE}
+            className="fill-studio-fill text-ink"
+            d={`M ${-end},${hingeAt(end)} L 0,${hingeAt(0)} L ${end},${hingeAt(end)} V ${chordAt(end)} L 0,${root} L ${-end},${chordAt(end)} Z`}
+            strokeLinejoin="round"
+            strokeWidth="2.5"
+          />
+        </Drawing>
+      </div>
+    </Figure>
+  );
 }
 
-/** The dimensions drawn on the tailplane, in the same metres as the tail. */
-function tailDimensions(
-  view: ReturnType<typeof tailPlanform>,
-  active: EntryField | null,
-) {
-  const { semi, rootChordM, tipChordM, hingeAtTip, elevatorSemi } = view;
-  if (!Number.isFinite(semi) || !Number.isFinite(rootChordM)) {
-    return { shapes: [], annotations: [] };
-  }
+/** The forces on the aircraft about the main wheels, at the positions entered. */
+function RotationDrawing({
+  inputs,
+  result,
+}: {
+  inputs: ElevatorInputs;
+  result: ElevatorResult;
+}) {
+  const fuselageLength = useAtomValue(fuselageLengthMAtom);
+  const rootRadius = useAtomValue(tailConeRootRadiusMAtom);
+  const tipRadius = useAtomValue(tailConeTipRadiusMAtom);
+  const wingThicknessRatio = useAtomValue(thicknessToChordAtom);
+  const finArea = useAtomValue(verticalTailAreaM2Atom);
+  const finAspect = useAtomValue(verticalTailAspectRatioAtom);
+  const finTaper = useAtomValue(verticalTailTaperAtom);
+  const finSweepDeg = useAtomValue(verticalTailSweepDegAtom);
 
-  const step = rootChordM * 0.35;
-  const tick = step * 0.26;
-  const spanRow = rootChordM + step;
-  const chordColumn = semi + step;
+  const { cgXM, mainGearXM, wingAcXM, tailAcXM, cgZM, mainGearZM } = inputs;
+  const arm = tailAcXM - wingAcXM;
+  if (!(arm > 0) || !(tailAcXM > cgXM) || !(finArea > 0)) return null;
 
-  const shapes = [
-    ...witnessLine({
-      from: rootChordM,
-      to: spanRow,
-      at: elevatorSemi,
-      vertical: true,
-      active: active === "spanFraction",
-    }),
-    ...witnessLine({
-      from: rootChordM,
-      to: spanRow,
-      at: -elevatorSemi,
-      vertical: true,
-      active: active === "spanFraction",
-    }),
-    ...dimensionBar({
-      from: -elevatorSemi,
-      to: elevatorSemi,
-      at: spanRow,
-      tick,
-      active: active === "spanFraction",
-    }),
-    ...dimensionBar({
-      from: hingeAtTip,
-      to: tipChordM,
-      at: chordColumn,
-      tick,
-      vertical: true,
-      active: active === "chordFraction",
-    }),
-  ];
-
-  const annotations = [
-    ...dimensionLabel({
-      field: "spanFraction",
-      symbol: "bₑ",
-      x: 0,
-      y: spanRow,
-      yShift: 13,
-      active: active === "spanFraction",
-    }),
-    ...dimensionLabel({
-      field: "chordFraction",
-      symbol: "Cₑ",
-      x: chordColumn,
-      xShift: 16,
-      y: (hingeAtTip + tipChordM) / 2,
-      active: active === "chordFraction",
-    }),
-  ];
-
-  return { shapes, annotations };
-}
-
-/**
- * The stations the rotation is worked out about, on true metre axes. Only the
- * quantities measured from the nose are drawn; the arms this sheet keeps from
- * the leading edge are a different datum and stay in the key.
- */
-function stationDimensions(
-  inputs: ElevatorInputs,
-  active: DimensionField | null,
-) {
-  const { cgXM, mainGearXM, wingAcXM, tailAcXM } = inputs;
-  if (![cgXM, mainGearXM, wingAcXM, tailAcXM].every(Number.isFinite)) {
-    return { shapes: [], annotations: [], points: { x: [], y: [] } };
-  }
-
-  const spread = Math.max(tailAcXM - cgXM, 1);
-  const armRow = -spread * 0.12;
-  const tick = spread * 0.02;
-
-  const shapes = [
-    ...witnessLine({ from: armRow, to: inputs.cgZM, at: cgXM, vertical: true }),
-    ...witnessLine({ from: armRow, to: 0, at: tailAcXM, vertical: true }),
-    ...dimensionBar({
-      from: cgXM,
-      to: tailAcXM,
-      at: armRow,
-      tick,
-      active: active === "tailAcXM",
-    }),
-    ...dimensionBar({
-      from: mainGearXM,
-      to: cgXM,
-      at: inputs.mainGearZM - spread * 0.06,
-      tick,
-      active: active === "mainGearXM",
-    }),
-  ];
-
-  const annotations = [
-    ...dimensionLabel({
-      field: "cgXM",
-      symbol: "CG",
-      x: cgXM,
-      y: inputs.cgZM,
-      yShift: 15,
-      active: active === "cgXM",
-    }),
-    ...dimensionLabel({
-      field: "mainGearXM",
-      symbol: "gear",
-      x: mainGearXM,
-      y: inputs.mainGearZM,
-      yShift: -15,
-      active: active === "mainGearXM",
-    }),
-    ...dimensionLabel({
-      field: "wingAcXM",
-      symbol: "acw",
-      x: wingAcXM,
-      y: 0,
-      yShift: 15,
-      active: active === "wingAcXM",
-    }),
-    ...dimensionLabel({
-      field: "tailAcXM",
-      symbol: "ach",
-      x: tailAcXM,
-      y: 0,
-      yShift: 15,
-      active: active === "tailAcXM",
-    }),
-    ...dimensionLabel({
-      field: "thrustZM",
-      symbol: "T",
-      x: cgXM - spread * 0.1,
-      y: inputs.thrustZM,
-      active: active === "thrustZM" || active === "thrustN",
-    }),
-    ...dimensionLabel({
-      field: "dragZM",
-      symbol: "D",
-      x: wingAcXM,
-      y: inputs.dragZM,
-      yShift: 14,
-      active: active === "dragZM",
-    }),
-    ...dimensionLabel({
-      field: "tailAcXM",
-      symbol: "tail arm",
-      x: (cgXM + tailAcXM) / 2,
-      y: armRow,
-      yShift: -14,
-      active: active === "tailAcXM",
-    }),
-  ];
-
-  return {
-    shapes,
-    annotations,
-    points: {
-      x: [cgXM, mainGearXM, wingAcXM, tailAcXM],
-      y: [inputs.cgZM, inputs.mainGearZM, 0, 0],
-    },
+  const span = Math.sqrt(finArea * finAspect);
+  const fin = {
+    span,
+    chord: finArea / span,
+    taper: finTaper,
+    sweepDeg: finSweepDeg,
   };
+  // The tail closes the fuselage, so the length left over is ahead of the wing.
+  const end = Math.max(
+    surfaceEdges(fin, span, arm)(0)[1],
+    arm + result.tailChordM * 0.75
+  );
+  const nose = Math.max(
+    fuselageLength - end,
+    inputs.meanChordM / 4 + rootRadius * 2
+  );
+  const heights = sideHeights(rootRadius, tipRadius);
+
+  const length = nose + end;
+  const force = length * 0.1;
+  const head = length * 0.013;
+  const room = length * 0.05;
+  const front = wingAcXM - nose;
+  const back = wingAcXM + end;
+  const ground = -mainGearZM;
+  const row = ground + room * 2.2;
+  const wheel = cgZM * 0.16;
+  const roof = -cgZM - rootRadius - force;
+  const top = Math.max(-roof + room * 1.4, cgZM - heights.finRoot + span + room * 0.4);
+  const left = front - force - room * 1.2;
+  const right = back + force + room * 1.2;
+  const tailY = -cgZM + heights.tail;
+  // The tail load is negative when the tail pushes down.
+  const tailWay = result.tailLoadN < 0 ? 1 : -1;
+  const tailTip = tailY + tailWay * (force + tipRadius);
+
+  const upright = (x: number, from: number, to: number) => {
+    const way = Math.sign(to - from);
+    return `M ${x},${from} V ${to} m ${-head},${-way * head * 1.6} l ${head},${way * head * 1.6} l ${head},${-way * head * 1.6}`;
+  };
+  const level = (from: number, y: number, way: 1 | -1) =>
+    `M ${from},${y} h ${way * force} m ${-way * head * 1.6},${-head} l ${way * head * 1.6},${head} l ${-way * head * 1.6},${head}`;
+
+  return (
+    <Figure
+      id="elevator-forces"
+      title="Forces as the nose comes up"
+      body="The arrows start at the positions entered, seen from the side. They show directions, not sizes. Thrust and drag are drawn ahead of and behind the aircraft, at the heights they act at. The fuselage, the fin and the wheels are only there to show where the forces are, and the centerline is drawn at the height of the center of gravity."
+    >
+      <div className="max-w-[860px]">
+        <Drawing
+          label="Aircraft from the side with weight, thrust, drag, wing lift and tail load acting about the main wheels"
+          box={[left, -top, right - left, top + row + room * 1.4]}
+          labels={[
+            {
+              text: "Weight",
+              x: cgXM - head * 1.5,
+              y: ground - (cgZM - rootRadius) * 0.45,
+              anchor: "end",
+            },
+            { text: "Wing lift", x: wingAcXM, y: roof - room * 0.6 },
+            {
+              text: "Thrust",
+              x: front - room * 0.6 - force / 2,
+              y: -inputs.thrustZM + room * 0.7,
+            },
+            {
+              text: "Drag",
+              x: back + room * 0.6 + force / 2,
+              y: -inputs.dragZM + room * 0.7,
+            },
+            {
+              text: `Tail load ${q(Math.abs(result.tailLoadN), "N", 0)}`,
+              x: tailAcXM,
+              y: tailTip + tailWay * room * 0.6,
+            },
+            {
+              text: `Center of gravity to tail ${q(tailAcXM - cgXM, "m", 2)}`,
+              x: (cgXM + tailAcXM) / 2,
+              y: row + room * 0.7,
+            },
+          ]}
+        >
+          <path
+            {...LINE}
+            className="text-ink-muted"
+            d={`M ${mainGearXM},${ground - wheel} L ${mainGearXM - wheel * 0.4},${-cgZM + rootRadius * 0.9} M ${front + nose * 0.3},${ground - wheel} V ${-cgZM + rootRadius * 0.9}`}
+            strokeWidth="2"
+          />
+          <g transform={`translate(${wingAcXM} ${-cgZM})`}>
+            <AircraftSide
+              arm={arm}
+              end={end}
+              fin={fin}
+              nose={nose}
+              rootRadius={rootRadius}
+              tailplaneChord={result.tailChordM}
+              tipRadius={tipRadius}
+              wingChord={inputs.meanChordM}
+              wingThicknessRatio={wingThicknessRatio}
+            />
+          </g>
+          <circle
+            className="fill-ink"
+            cx={mainGearXM}
+            cy={ground - wheel}
+            r={wheel}
+          />
+          <circle
+            className="fill-ink-muted"
+            cx={front + nose * 0.3}
+            cy={ground - wheel * 0.8}
+            r={wheel * 0.8}
+          />
+          <path
+            {...LINE}
+            className="text-ink-faint"
+            d={`M ${left},${ground} H ${right} M ${cgXM},${row} H ${tailAcXM} M ${cgXM},${row - head} v ${head * 2} M ${tailAcXM},${row - head} v ${head * 2}`}
+          />
+          <circle className="fill-ink" cx={cgXM} cy={-cgZM} r={head * 0.9} />
+          <path
+            {...LINE}
+            className="text-ink"
+            d={[
+              upright(cgXM, -cgZM, ground - head),
+              upright(wingAcXM, -cgZM + heights.wing, roof),
+              level(back + room * 0.6, -inputs.dragZM, 1),
+              level(front - room * 0.6, -inputs.thrustZM, -1),
+              upright(tailAcXM, tailY, tailTip),
+            ].join(" ")}
+            strokeWidth="2"
+          />
+        </Drawing>
+      </div>
+    </Figure>
+  );
 }
 
 export default function Elevator() {
   const sheet = useElevatorSheet();
   const { inputs } = sheet;
-  const [activeField, setActiveField] = useState<EntryField | null>(null);
 
   const result = useMemo(() => elevator(inputs), [inputs]);
   const warnings = useMemo(
     () => elevatorWarnings(inputs, result),
-    [inputs, result],
-  );
-  const guideEntries = useMemo(
-    () => [
-      {
-        field: "chordFraction",
-        symbol: "Cₑ",
-        name: "elevator chord",
-        value: `${nf(inputs.chordFraction, 2)} Ch · ${q(result.elevatorChordM, "m", 2)}`,
-      },
-      {
-        field: "spanFraction",
-        symbol: "bₑ",
-        name: "elevator span",
-        value: `${nf(inputs.spanFraction, 2)} bh · ${q(result.elevatorSpanM, "m", 2)}`,
-      },
-      {
-        field: "maxDeflectionDeg",
-        symbol: "δₑmax",
-        name: "max deflection",
-        value: q(Math.abs(inputs.maxDeflectionDeg), "°", 0),
-      },
-      {
-        field: "cgXM",
-        symbol: "CG",
-        name: "cg station",
-        value: q(inputs.cgXM, "m", 2),
-      },
-      {
-        field: "mainGearXM",
-        symbol: "gear",
-        name: "main gear station",
-        value: q(inputs.mainGearXM, "m", 2),
-      },
-      {
-        field: "wingAcXM",
-        symbol: "acw",
-        name: "wing ac station",
-        value: q(inputs.wingAcXM, "m", 2),
-      },
-      {
-        field: "tailAcXM",
-        symbol: "ach",
-        name: `tail ac station · arm ${q(inputs.tailAcXM - inputs.cgXM, "m", 2)}`,
-        value: q(inputs.tailAcXM, "m", 2),
-      },
-      {
-        field: "cgZM",
-        symbol: "zCG",
-        name: "cg height",
-        value: q(inputs.cgZM, "m", 2),
-      },
-      {
-        field: "mainGearZM",
-        symbol: "z gear",
-        name: "gear height",
-        value: q(inputs.mainGearZM, "m", 2),
-      },
-      {
-        field: "thrustZM",
-        symbol: "zT",
-        name: "thrust line height",
-        value: q(inputs.thrustZM, "m", 2),
-      },
-      {
-        field: "dragZM",
-        symbol: "zD",
-        name: "drag line height",
-        value: q(inputs.dragZM, "m", 2),
-      },
-      {
-        field: "thrustN",
-        symbol: "T",
-        name: "take-off thrust",
-        value: q(inputs.thrustN, "N", 0),
-      },
-      {
-        field: "cgArmM",
-        symbol: "xCG",
-        name: "cg from the leading edge",
-        value: q(inputs.cgArmM, "m", 2),
-      },
-      {
-        field: "acArmM",
-        symbol: "xAC",
-        name: "ac from the leading edge",
-        value: q(inputs.acArmM, "m", 2),
-      },
-      {
-        field: "forwardTailArmM",
-        symbol: "lh fwd",
-        name: "forward tail arm",
-        value: q(inputs.forwardTailArmM, "m", 2),
-      },
-      {
-        field: "forwardCgToAcM",
-        symbol: "fwd CG→AC",
-        name: "forward cg to ac",
-        value: q(inputs.forwardCgToAcM, "m", 2),
-      },
-    ],
-    [inputs, result],
+    [inputs, result]
   );
 
-  const tailView = useMemo(
-    () => tailPlanform(inputs, result),
-    [inputs, result],
-  );
-  const tailDims = useMemo(
-    () => tailDimensions(tailView, activeField),
-    [tailView, activeField],
-  );
-  const stationDims = useMemo(
-    () => stationDimensions(inputs, activeField),
-    [inputs, activeField],
-  );
-
-  const focusField = (field: string) => {
-    const entryField = field as EntryField;
-    setActiveField(entryField);
-    let section: "geometry" | "surface" | "rotation" = "geometry";
-    if (SURFACE_FIELDS.some((spec) => spec.field === entryField)) {
-      section = "surface";
-    } else if (ROTATION_FIELDS.some((spec) => spec.field === entryField)) {
-      section = "rotation";
-    }
-    sheet.toggleSection(section, true);
-    requestAnimationFrame(() => {
-      document.getElementById(`el-${entryField}`)?.focus();
-    });
-  };
-
-  const onAnnotation = (event: unknown) => {
-    const field = annotationField(event);
-    if (field) focusField(field);
-  };
-
-  const geometryGuide = (
-    <GeometryFrame
-      activeField={activeField}
-      entries={guideEntries}
-      onSelect={focusField}
-      scaleNote="to scale · metres on both axes"
-      title="TAILPLANE, ELEVATOR AND THE STATIONS"
-    >
-      <Plot
-        config={{ displayModeBar: false, responsive: true }}
-        data={[
-          {
-            x: tailView.tail.x,
-            y: tailView.tail.y,
-            mode: "lines",
-            fill: "toself",
-            fillcolor: tokens.colors.rule.grid,
-            line: { color: tokens.colors.ink.muted, width: 1 },
-            name: "TAILPLANE",
-          },
-          {
-            x: tailView.elevator.x,
-            y: tailView.elevator.y,
-            mode: "lines",
-            fill: "toself",
-            fillcolor: tokens.colors.accent.DEFAULT,
-            opacity: 0.35,
-            line: { color: tokens.colors.accent.DEFAULT, width: 1 },
-            name: "ELEVATOR",
-          },
-        ]}
-        layout={geometryLayout({
-          annotations: tailDims.annotations,
-          height: 340,
-          reversed: true,
-          shapes: tailDims.shapes,
-          x: "SPANWISE STATION  [M]",
-          y: "CHORD  [M]",
-        })}
-        onClickAnnotation={onAnnotation}
-        style={{ width: "100%" }}
-        useResizeHandler
-      />
-      <Plot
-        config={{ displayModeBar: false, responsive: true }}
-        data={[
-          {
-            x: stationDims.points.x,
-            y: stationDims.points.y,
-            mode: "markers",
-            marker: { color: tokens.colors.ink.DEFAULT, size: 8 },
-            name: "STATIONS",
-          },
-        ]}
-        layout={geometryLayout({
-          annotations: stationDims.annotations,
-          height: 300,
-          shapes: stationDims.shapes,
-          x: "STATION FROM THE NOSE  [M]",
-          y: "HEIGHT  [M]",
-        })}
-        onClickAnnotation={onAnnotation}
-        style={{ width: "100%" }}
-        useResizeHandler
-      />
-    </GeometryFrame>
-  );
-
-  /*
-   * The elevator does not type τ in: it back-solves the effectiveness the
-   * rotation demands. So the chord fraction is where this figure belongs, and
-   * the reading that matters is the chord ratio that would deliver that τ —
-   * which is the disagreement the sheet already warns about.
-   */
-  const effectivenessGuide = (
-    <ControlEffectivenessGuide
-      chordRatio={inputs.chordFraction}
-      onApplyChordRatio={(ratio) => sheet.setEntry("chordFraction", ratio)}
-      requiredTau={result.requiredEffectiveness}
-      tau={result.requiredEffectiveness}
-    />
-  );
-
-  const withGeometryGuide = (spec: EntrySpec): EntrySpec =>
-    spec.field === "chordFraction"
-      ? { ...spec, guide: effectivenessGuide }
-      : { ...spec, guide: geometryGuide };
-
-  const carried: CarriedSpec[] = [
+  const carried: CarriedValue[] = [
     {
-      label: "Tail AC, x",
+      label: "Tail aerodynamic center position",
       unit: "m",
       value: inputs.tailAcXM,
       digits: 3,
       cell: "B24",
       origin: "CONTROL 01",
-      body: "Where the tail load acts, measured from the wheels: the wing AC plus the tail arm Control 01 settled. It is the lever the elevator works on, so it matters more than any other length here.",
+      body: "Where the tail load acts, measured from the wheels: the wing position plus the arm chosen on Tail arm. The elevator works on this lever.",
     },
     {
       label: "Design weight",
@@ -721,7 +474,7 @@ export default function Elevator() {
       digits: 1,
       cell: "Aileron!B5",
       origin: "SHEET 01",
-      body: "Maximum take-off mass. It sets both the weight taking a lever about the wheels and the inertia the nose has to be swung through.",
+      body: "Maximum takeoff mass. It sets both the weight taking a lever about the wheels and the inertia the nose has to be swung through.",
     },
     {
       label: "Wing area",
@@ -739,7 +492,7 @@ export default function Elevator() {
       digits: 4,
       cell: "Aileron!B15",
       origin: "SHEET 02",
-      body: "The length every pitching moment is non-dimensionalised on.",
+      body: "The length every pitching moment is made dimensionless on.",
     },
     {
       label: "Rotation speed",
@@ -751,7 +504,7 @@ export default function Elevator() {
       body: "The nose comes up at the stall speed. It is the slowest the tail ever has to work, which is what makes rotation the sizing case.",
     },
     {
-      label: "CLα wing",
+      label: "Wing lift slope",
       unit: "1/rad",
       value: inputs.wingLiftSlopePerRad,
       digits: 4,
@@ -760,7 +513,7 @@ export default function Elevator() {
       body: "Lift per radian of wing incidence. It appears in the trim solution and in the downwash the tail sees.",
     },
     {
-      label: "CL at zero incidence",
+      label: "Lift coefficient at zero incidence",
       value: inputs.liftAtZeroIncidence,
       digits: 4,
       cell: "B7",
@@ -768,7 +521,7 @@ export default function Elevator() {
       body: "The lift a cambered wing makes with its chord level. The tail trims against it at every speed.",
     },
     {
-      label: "Cm wing and body",
+      label: "Wing and body moment coefficient",
       value: inputs.wingMomentCoefficient,
       digits: 5,
       cell: "E3",
@@ -785,15 +538,15 @@ export default function Elevator() {
       body: "How the wing is rigged relative to the fuselage. It sets the downwash the tail flies in.",
     },
     {
-      label: "CD0, gear and flap",
+      label: "Drag coefficient, gear and flap down",
       value: inputs.takeoffDragCoefficient,
       digits: 5,
       cell: "B5",
       origin: "SHEET 02",
-      body: "Parasite drag on the ground roll, wheels down and take-off flap out.",
+      body: "Parasite drag on the ground roll, wheels down and takeoff flap out.",
     },
     {
-      label: "CL, ground roll",
+      label: "Lift coefficient, ground roll",
       value: inputs.takeoffLiftCoefficient,
       digits: 4,
       cell: "E7",
@@ -806,7 +559,7 @@ export default function Elevator() {
       digits: 5,
       cell: "B11",
       origin: "SHEET 02",
-      body: "The drag coefficient less the rolling friction times the lift coefficient — a grouping from the ground-run equation, used on this sheet as though it were a friction coefficient.",
+      body: "The drag coefficient less the rolling friction times the lift coefficient. It comes from the ground-run equation and is used here as if it were a friction coefficient.",
     },
     {
       label: "Rolling friction",
@@ -814,10 +567,10 @@ export default function Elevator() {
       digits: 3,
       cell: "Sref!B30",
       origin: "SHEET 02",
-      body: "What the tyres actually resist with, for comparison with the line above.",
+      body: "What the tires actually resist with, for comparison with the line above.",
     },
     {
-      label: "Clα tail section",
+      label: "Tail section lift slope",
       unit: "1/°",
       value: inputs.tailSectionLiftSlopePerDeg,
       digits: 4,
@@ -871,100 +624,7 @@ export default function Elevator() {
     },
   ];
 
-  const entryRow = (spec: EntrySpec) => {
-    const guideSpec = withGeometryGuide(spec);
-    return (
-      <label
-        className="flex items-baseline gap-2 py-[5px] pl-[18px] pr-[18px]"
-        htmlFor={`el-${spec.field}`}
-        key={spec.field}
-        title={spec.label}
-      >
-        <span className="min-w-0 flex-1 truncate text-note text-ink-body">
-          {spec.label}
-          {spec.unit ? (
-            <span className="ml-[5px] font-mono text-label text-ink-faint">
-              [{spec.unit}]
-            </span>
-          ) : null}
-        </span>
-        <Hint inputId={`el-${spec.field}`} spec={guideSpec} />
-        <input
-          className="w-[104px] shrink-0 border-b border-dashed border-rule bg-transparent pb-[2px] text-right font-mono text-value text-ink outline-none focus:border-solid focus:border-accent"
-          id={`el-${spec.field}`}
-          inputMode="decimal"
-          onChange={(event) =>
-            sheet.setEntry(spec.field, Number(event.target.value))
-          }
-          onFocus={() => setActiveField(spec.field)}
-          value={inputs[spec.field]}
-        />
-      </label>
-    );
-  };
-
-  const tailRow = (spec: TailSpec) => (
-    <label
-      className="flex items-baseline gap-2 py-[5px] pl-[18px] pr-[18px]"
-      htmlFor={`el-${spec.field}`}
-      key={spec.field}
-      title={spec.label}
-    >
-      <span className="min-w-0 flex-1 truncate text-note text-ink-body">
-        {spec.label}
-        {spec.unit ? (
-          <span className="ml-[5px] font-mono text-label text-ink-faint">
-            [{spec.unit}]
-          </span>
-        ) : null}
-      </span>
-      <Hint inputId={`el-${spec.field}`} spec={spec} />
-      <input
-        className="w-[104px] shrink-0 border-b border-dashed border-rule bg-transparent pb-[2px] text-right font-mono text-value text-ink outline-none focus:border-solid focus:border-accent"
-        id={`el-${spec.field}`}
-        inputMode="decimal"
-        onChange={(event) =>
-          sheet.setTail(spec.field, Number(event.target.value))
-        }
-        value={inputs[spec.field]}
-      />
-    </label>
-  );
-
-  const carriedRow = (spec: CarriedSpec) => (
-    <div
-      className="flex items-baseline gap-2 py-[5px] pl-[16px] pr-[18px] shadow-carried"
-      key={spec.label}
-    >
-      <span className="min-w-0 flex-1 truncate text-note text-ink-body">
-        {spec.label}
-        {spec.unit ? (
-          <span className="ml-[5px] font-mono text-label text-ink-faint">
-            [{spec.unit}]
-          </span>
-        ) : null}
-      </span>
-      <Hint inputId={`el-carried-${spec.cell}`} spec={spec} />
-      <span className="w-[104px] shrink-0 text-right font-mono text-value text-ink-muted">
-        {nf(spec.value, spec.digits ?? 4)}
-      </span>
-    </div>
-  );
-
-  const worstTrim = [...result.trimSeaLevel, ...result.trimCruise].reduce(
-    (most, point) =>
-      Math.max(most, Math.abs(point.aftDeg), Math.abs(point.forwardDeg)),
-    0,
-  );
-
-  const summary: Array<[string, string]> = [
-    ["ELEVATOR AREA", q(result.elevatorAreaM2, "m²", 3)],
-    ["TAIL LOAD TO ROTATE", q(result.tailLoadN, "N", 0)],
-    ["WORST TRIM", q(worstTrim, "°", 1)],
-    ["AVAILABLE", q(Math.abs(inputs.maxDeflectionDeg), "°", 0)],
-  ];
-
-  const rotation: Array<[string, string, string, string]> = [
+  const moments: Reading[] = [
     [
       "Pitching inertia",
       q(result.pitchInertiaKgM2, "kg·m²", 0),
@@ -987,13 +647,13 @@ export default function Elevator() {
       "Ground friction",
       q(result.frictionN, "N", 0),
       "B14",
-      "What the tyres hold back with, on the weight still on the wheels.",
+      "What the tires hold back with, on the weight still on the wheels.",
     ],
     [
       "Acceleration",
       q(result.accelerationMps2, "m/s²", 3),
       "B15",
-      "What is left of the thrust. It makes an inertial pitching moment through the height of the centre of gravity.",
+      "What is left of the thrust. It makes an inertial pitching moment through the height of the center of gravity.",
     ],
     [
       "Wing and body moment",
@@ -1029,25 +689,19 @@ export default function Elevator() {
       "Inertial moment",
       q(result.moments.accelerationNm, "N·m", 0),
       "E20",
-      "The aeroplane accelerating forward with its mass above the wheels.",
+      "The aircraft accelerating forward with its mass above the wheels.",
     ],
     [
-      "Tail load required",
-      q(result.tailLoadN, "N", 0),
-      "E22",
-      "Everything left over, plus the moment to pitch at the rate asked for. Negative means the tail pushes down.",
-    ],
-    [
-      "As a tail CL",
+      "Tail lift coefficient",
       nf(result.tailLiftCoefficient, 4),
       "E23",
-      "That load as a lift coefficient on the tailplane. It is what the elevator has to produce.",
+      "The tail load as a lift coefficient. The elevator has to produce it.",
     ],
   ];
 
-  const surface: Array<[string, string, string, string]> = [
+  const surface: Reading[] = [
     [
-      "CLα tail",
+      "Tail lift slope",
       q(result.tailLiftSlopePerRad, "1/rad", 4),
       "H3",
       "The tailplane's own lift-curve slope, lifted from its section by its aspect ratio.",
@@ -1062,7 +716,7 @@ export default function Elevator() {
       "Downwash slope",
       nf(result.downwashSlope, 4),
       "H24",
-      "How much of every degree the wing pitches through the tail loses to downwash. Nearly two-fifths here.",
+      "How much of every degree the wing pitches through the tail loses to downwash.",
     ],
     [
       "Tail angle of attack",
@@ -1074,7 +728,7 @@ export default function Elevator() {
       "Effectiveness required",
       nf(result.requiredEffectiveness, 4),
       "B27",
-      "How much of a whole-tail incidence change the elevator must be worth to make the load rotation demands. The chord fraction should be read off a chart against this.",
+      "How much of a whole-tail incidence change the elevator must be worth to make the load rotation demands. Read the elevator chord from a chart at this value.",
     ],
     [
       "Zero-lift shift",
@@ -1089,22 +743,22 @@ export default function Elevator() {
       "Tail area times arm, over wing area times chord. The single number that says how much tail there is.",
     ],
     [
-      "Cmα",
+      "Pitch stability",
       q(result.momentSlopePerRad, "1/rad", 4),
       "G29",
-      "How the pitching moment changes with incidence. Negative means the aeroplane is statically stable — it pitches back down when disturbed up.",
+      "How the pitching moment changes with incidence. Negative means the aircraft is statically stable — it pitches back down when disturbed up.",
     ],
     [
-      "CmδE",
+      "Elevator control power",
       q(result.momentPerElevatorRad, "1/rad", 4),
       "B32",
-      "Pitching moment per radian of elevator. This is the control power.",
+      "Pitching moment per radian of elevator. ",
     ],
     [
-      "CLδE",
+      "Lift from the elevator",
       q(result.liftPerElevatorRad, "1/rad", 4),
       "B33",
-      "Lift per radian of elevator, on the whole aeroplane.",
+      "Lift per radian of elevator, on the whole aircraft.",
     ],
     [
       "Elevator span",
@@ -1118,15 +772,9 @@ export default function Elevator() {
       "E41",
       "A fraction of the tail chord.",
     ],
-    [
-      "Elevator area",
-      q(result.elevatorAreaM2, "m²", 4),
-      "B43",
-      "The surface itself.",
-    ],
   ];
 
-  const tailCheck: Array<[string, string, string, string]> = [
+  const tailCheck: Reading[] = [
     [
       "Angle of attack at rotation",
       q(result.rotationAngleOfAttackDeg, "°", 1),
@@ -1147,309 +795,196 @@ export default function Elevator() {
     ],
   ];
 
-  const curve = (points: TrimPoint[], key: "aftDeg" | "forwardDeg") =>
-    points.map((point) => point[key]);
+  const available = Math.abs(inputs.maxDeflectionDeg);
+  const worstTrim = [...result.trimSeaLevel, ...result.trimCruise].reduce(
+    (most, point) =>
+      Math.max(most, Math.abs(point.aftDeg), Math.abs(point.forwardDeg)),
+    0
+  );
   const speeds = result.trimSeaLevel.map((point) => point.speedKtas);
 
-  const trimFigure = (points: TrimPoint[]) => (
-    <Plot
-      config={{ displayModeBar: false, responsive: true }}
-      data={[
+  const effectivenessGuide = (
+    <ControlEffectivenessGuide
+      chordRatio={inputs.chordFraction}
+      onApplyChordRatio={(ratio) => sheet.setEntry("chordFraction", ratio)}
+      requiredTau={result.requiredEffectiveness}
+      tau={result.requiredEffectiveness}
+    />
+  );
+  const entryRow = ({ field, ...spec }: Entry<EntryField>) => (
+    <NumberEntry
+      key={field}
+      id={`el-${field}`}
+      spec={
+        field === "chordFraction"
+          ? { ...spec, guide: effectivenessGuide }
+          : spec
+      }
+      value={inputs[field]}
+      onChange={(next) => sheet.setEntry(field, next)}
+    />
+  );
+  const tailRow = ({ field, ...spec }: Entry<TailField>) => (
+    <NumberEntry
+      key={field}
+      id={`el-${field}`}
+      spec={spec}
+      value={inputs[field]}
+      onChange={(next) => sheet.setTail(field, next)}
+    />
+  );
+  const sections: [key: SectionKey, title: string, rows: ReactNode][] = [
+    ["surface", "Elevator", SURFACE_FIELDS.map(entryRow)],
+    ["tail", "Tailplane", TAIL_FIELDS.map(tailRow)],
+    ["rotation", "Rotation", ROTATION_FIELDS.map(entryRow)],
+    ["geometry", "Positions", GEOMETRY_FIELDS.map(entryRow)],
+    [
+      "carried",
+      "From other sheets",
+      <CarriedList
+        key="carried"
+        prefix="el"
+        specs={carried.map((spec) => ({
+          ...spec,
+          value: nf(spec.value, spec.digits ?? 4),
+          resolved: true,
+        }))}
+      />,
+    ],
+  ];
+
+  const trimChart = (where: string, points: TrimPoint[]) => (
+    <SheetChart
+      label={`Elevator deflection to trim against airspeed ${where}, for the aft and forward loadings, with the deflection available`}
+      x="Airspeed, kt"
+      y="Elevator, °"
+      lines={[
         {
+          name: "Forward loading",
           x: speeds,
-          y: curve(points, "aftDeg"),
-          mode: "lines+markers",
-          line: { color: tokens.colors.ink.DEFAULT, width: 2 },
-          marker: { size: 5 },
-          name: "AFT CG",
+          y: points.map((point) => point.forwardDeg),
+          main: true,
         },
         {
+          name: "Aft loading",
           x: speeds,
-          y: curve(points, "forwardDeg"),
-          mode: "lines+markers",
-          line: { color: tokens.colors.accent.DEFAULT, width: 2 },
-          marker: { size: 5 },
-          name: "FORWARD CG",
+          y: points.map((point) => point.aftDeg),
         },
         {
+          name: "Available",
           x: [speeds[0], speeds[speeds.length - 1]],
           y: [inputs.maxDeflectionDeg, inputs.maxDeflectionDeg],
-          mode: "lines",
-          line: {
-            color: tokens.colors.series.compare,
-            width: 1,
-            dash: "dash",
-          },
-          name: "AVAILABLE",
+          limit: true,
         },
       ]}
-      layout={figureLayout("AIRSPEED  [KTAS]", "ELEVATOR  [°]", 58)}
-      style={{ width: "100%" }}
-      useResizeHandler
     />
   );
 
   return (
-    <main className="min-h-0 flex-1 overflow-auto bg-paper font-sans text-ink">
-      <h1 className="sr-only">Elevator sizing</h1>
-
-      <div className="grid border-b border-rule-mid bg-rule-cell sm:grid-cols-4 sm:gap-px">
-        {summary.map(([label, value], index) => (
-          <div
-            className={`flex flex-col gap-[7px] bg-paper px-[18px] py-[11px] ${
-              index === 0 ? "shadow-edited" : ""
-            }`}
-            key={label}
-          >
-            <span className="font-mono text-label tracking-tab text-ink-label">
-              {label}
-            </span>
-            <span
-              className={`font-mono text-readout font-medium leading-none ${
-                index === 2 && worstTrim > Math.abs(inputs.maxDeflectionDeg)
-                  ? "text-accent-dark"
-                  : "text-ink"
-              }`}
+    <SheetFrame
+      title={
+        worstTrim > available
+          ? `Trim needs ${q(worstTrim, "°", 1)} of elevator and only ${q(available, "°")} is available`
+          : `The elevator trims every speed within ${q(worstTrim, "°", 1)}`
+      }
+      note={
+        worstTrim > available
+          ? "This is at the slowest speed. The tail needs more area, a longer arm or more elevator chord."
+          : `It can move ${q(available, "°")}.`
+      }
+      results={[
+        {
+          label: "Elevator area",
+          value: q(result.elevatorAreaM2, "m²", 2),
+          hint: { body: "Elevator span times its chord.", cell: "B43" },
+        },
+        {
+          label: "Tail load to rotate",
+          value: q(result.tailLoadN, "N"),
+          hint: {
+            body: "What the tail has to supply to balance every other moment about the wheels and pitch at the rate asked for. Negative means it pushes down.",
+            cell: "E22",
+          },
+        },
+        {
+          label: "Largest trim",
+          value: q(worstTrim, "°", 1),
+          over: worstTrim > available,
+        },
+      ]}
+      entries={
+        <>
+          {sections.map(([key, title, rows]) => (
+            <InputSection
+              key={key}
+              open={sheet.openSections[key]}
+              title={title}
+              onToggle={(open) => sheet.toggleSection(key, open)}
             >
-              {value}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid min-h-0 xl:grid-cols-[296px_minmax(560px,1fr)]">
-        <form
-          className="bg-panel pb-5 xl:border-r xl:border-rule-mid"
-          onSubmit={(event) => event.preventDefault()}
+              {rows}
+            </InputSection>
+          ))}
+          <ResetButton onClick={sheet.reset}>Reset entries</ResetButton>
+        </>
+      }
+    >
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Figure
+          id="elevator-trim-sea"
+          title="Trim at sea level"
+          body="At low speed the wing needs a high angle and the tail a large download, so the elevator moves furthest. The forward loading needs more than the aft one, and that sets the forward limit."
         >
-          <div className="px-[18px] pb-[11px] pt-[15px] font-mono text-label font-medium tracking-label text-ink-label">
-            ELEVATOR DEFINITION
-          </div>
-          <InputSection
-            open={sheet.openSections.surface}
-            title="ENTRY · THE SURFACE"
-            onToggle={(open) => sheet.toggleSection("surface", open)}
-          >
-            {SURFACE_FIELDS.map(entryRow)}
-          </InputSection>
-          <InputSection
-            open={sheet.openSections.tail}
-            title="ENTRY · THE TAILPLANE"
-            onToggle={(open) => sheet.toggleSection("tail", open)}
-          >
-            {TAIL_FIELDS.map(tailRow)}
-          </InputSection>
-          <InputSection
-            open={sheet.openSections.rotation}
-            title="ENTRY · ROTATION"
-            onToggle={(open) => sheet.toggleSection("rotation", open)}
-          >
-            {ROTATION_FIELDS.map(entryRow)}
-          </InputSection>
-          <InputSection
-            open={sheet.openSections.geometry}
-            title="ENTRY · WHERE THINGS SIT"
-            onToggle={(open) => sheet.toggleSection("geometry", open)}
-          >
-            {GEOMETRY_FIELDS.map(entryRow)}
-          </InputSection>
-          <InputSection
-            open={sheet.openSections.carried}
-            title="CARRIED · UPSTREAM"
-            onToggle={(open) => sheet.toggleSection("carried", open)}
-          >
-            {carried.map(carriedRow)}
-          </InputSection>
-          <button
-            className="mt-4 w-full border border-rule bg-panel px-4 py-3 font-mono text-meta tracking-tab text-ink-faint hover:text-ink"
-            onClick={sheet.reset}
-            type="button"
-          >
-            RESET ELEVATOR
-          </button>
-        </form>
-
-        <div aria-live="polite" className="min-w-0 px-[22px] pb-8 pt-[18px]">
-          <div className="mb-[14px]">
-            <div className="font-mono text-label tracking-label text-ink-faint">
-              CONTROL 02 / ELEVATOR
-            </div>
-            <h2 className="text-sheet">Rotating the nose, and holding it</h2>
-          </div>
-
-          <div className="mb-4">{geometryGuide}</div>
-
-          <div className="grid gap-4 xl:grid-cols-2">
-            <Figure
-              caption="Slow, the wing needs a high angle and the tail a large download to hold it, so the elevator is nearly hard over. As speed builds the same moment comes from far less deflection and the curves flatten towards zero. The forward loading asks for more, which is what sets the forward limit."
-              title="TRIM · AT SEA LEVEL"
-            >
-              {trimFigure(result.trimSeaLevel)}
-            </Figure>
-
-            <Figure
-              caption="The same aeroplane in thinner air. Every speed here is a true airspeed, so the dynamic pressure at a given reading is lower and the elevator has to work harder for the same moment — the whole family shifts down by several degrees."
-              title="TRIM · AT CRUISE ALTITUDE"
-            >
-              {trimFigure(result.trimCruise)}
-            </Figure>
-          </div>
-
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <section className="border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                ROTATION · MOMENTS ABOUT THE WHEELS
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {rotation.map(([label, value, cell, body]) => (
-                  <ValueRow
-                    hint={{ cell, body }}
-                    id={`el-rot-${cell}`}
-                    key={label}
-                    label={label}
-                    value={value}
-                  />
-                ))}
-              </dl>
-            </section>
-
-            <section className="border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                THE SURFACE
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {surface.map(([label, value, cell, body]) => (
-                  <ValueRow
-                    hint={{ cell, body }}
-                    id={`el-sur-${cell}`}
-                    key={label}
-                    label={label}
-                    value={value}
-                  />
-                ))}
-              </dl>
-              <h3 className="border-y border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                DOES THE TAIL STILL FLY?
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {tailCheck.map(([label, value, cell, body]) => (
-                  <ValueRow
-                    hint={{ cell, body }}
-                    id={`el-chk-${cell}`}
-                    key={label}
-                    label={label}
-                    value={value}
-                  />
-                ))}
-              </dl>
-              <p
-                className={`border-t border-rule-hair px-4 py-3 font-mono text-meta leading-[1.6] ${
-                  result.tailFlies ? "text-ink-muted" : "text-accent-dark"
-                }`}
-              >
-                {result.tailFlies
-                  ? "The tail is well short of its own stall when the nose comes up, which is what has to be true for the aeroplane to rotate at all."
-                  : "The tail reaches its stalling angle as the nose comes up. It would let go at the moment it is most needed."}
-              </p>
-            </section>
-          </div>
-
-          <details className="mt-4 border border-rule-mid bg-field">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label marker:content-none hover:text-ink">
-              <span>TRIM · EVERY SPEED</span>
-              <span className="font-normal text-ink-faint">
-                {result.trimSeaLevel.length} speeds
-              </span>
-            </summary>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-right font-mono text-meta">
-                <thead>
-                  <tr className="text-label tracking-label text-ink-label">
-                    {[
-                      ["V", "kt"],
-                      ["q", "Pa"],
-                      ["CL", ""],
-                      ["δE aft", "°"],
-                      ["δE fwd", "°"],
-                      ["δE aft, cruise", "°"],
-                      ["δE fwd, cruise", "°"],
-                    ].map(([label, unit]) => (
-                      <th className="px-3 py-2 font-medium" key={label}>
-                        {label}
-                        {unit ? (
-                          <span className="ml-1 text-ink-faint">[{unit}]</span>
-                        ) : null}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="text-ink-body">
-                  {result.trimSeaLevel.map((point, index) => (
-                    <tr key={point.speedKtas}>
-                      {[
-                        nf(point.speedKtas, 0),
-                        nf(point.dynamicPressurePa, 0),
-                        nf(point.cl, 3),
-                        nf(point.aftDeg, 2),
-                        nf(point.forwardDeg, 2),
-                        nf(result.trimCruise[index].aftDeg, 2),
-                        nf(result.trimCruise[index].forwardDeg, 2),
-                      ].map((cell, column) => (
-                        <td
-                          className="whitespace-nowrap border-t border-rule-hair px-3 py-[5px]"
-                          // eslint-disable-next-line react/no-array-index-key
-                          key={column}
-                        >
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-
-          <section className="mt-4 border border-rule-mid bg-field">
-            <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-              NOTES
-            </h3>
-            <ul className="px-4 py-2">
-              {warnings.map((warning) => (
-                <li
-                  className="flex gap-3 border-b border-rule-hair py-[9px] last:border-b-0"
-                  key={warning.key}
-                >
-                  <span
-                    className={`shrink-0 font-mono text-tag leading-none tracking-band ${
-                      warning.severity === "defect"
-                        ? "text-accent"
-                        : "text-ink-faint"
-                    }`}
-                  >
-                    {warning.severity === "defect" ? "DEFECT" : "CHECK"}
-                  </span>
-                  <span className="font-mono text-meta leading-[1.6] text-ink-muted">
-                    {warning.message}
-                    {warning.cell ? (
-                      <span className="ml-2 inline-flex align-middle">
-                        <Hint
-                          inputId={`el-warn-${warning.key}`}
-                          spec={{
-                            label: "Where this comes from",
-                            body: warning.message,
-                            cell: warning.cell,
-                          }}
-                        />
-                      </span>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
+          {trimChart("at sea level", result.trimSeaLevel)}
+        </Figure>
+        <Figure
+          id="elevator-trim-cruise"
+          title="Trim at cruise altitude"
+          body="The speeds are true airspeeds. The air is thinner here, so the same speed needs more elevator."
+        >
+          {trimChart("at cruise altitude", result.trimCruise)}
+        </Figure>
       </div>
-    </main>
+
+      <TailplaneDrawing inputs={inputs} result={result} />
+      <RotationDrawing inputs={inputs} result={result} />
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel title="Moments about the wheels" className="self-start">
+          <Readings prefix="el-rot" rows={moments} />
+        </Panel>
+        <Panel title="Elevator and tail" className="self-start">
+          <Readings prefix="el-sur" rows={surface} />
+        </Panel>
+      </div>
+
+      <Panel title="Tail stall at rotation">
+        <p className={`m-0 mb-2 ${result.tailFlies ? "" : "text-accent-dark"}`}>
+          {result.tailFlies
+            ? "The tail is well short of its stall when the nose comes up."
+            : "The tail reaches its stall angle as the nose comes up, so the aircraft may not rotate."}
+        </p>
+        <Readings prefix="el-chk" rows={tailCheck} />
+      </Panel>
+
+      <Notes idPrefix="el" warnings={warnings} />
+
+      <Folded title="Trim at every speed">
+        <DataTable
+          columns={TRIM_COLUMNS}
+          rows={result.trimSeaLevel.map((point, index) => ({
+            id: String(point.speedKtas),
+            cells: {
+              speed: nf(point.speedKtas, 0),
+              pressure: nf(point.dynamicPressurePa, 0),
+              cl: nf(point.cl, 3),
+              aft: nf(point.aftDeg, 2),
+              forward: nf(point.forwardDeg, 2),
+              aftCruise: nf(result.trimCruise[index].aftDeg, 2),
+              forwardCruise: nf(result.trimCruise[index].forwardDeg, 2),
+            },
+          }))}
+        />
+      </Folded>
+    </SheetFrame>
   );
 }
