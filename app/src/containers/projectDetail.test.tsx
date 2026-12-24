@@ -36,7 +36,7 @@ function renderMtow(aircraftType: string) {
 
 test("an unmanned project opens on the mass-fraction sizing sheet", async () => {
   renderMtow("UAV_Small");
-  expect(await screen.findByText(/UAS MTOW/)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Confirm Structure fraction" })).toBeInTheDocument();
 });
 
 test("a crewed project opens on the fuel-fraction sizing sheet", async () => {
