@@ -116,6 +116,27 @@ export default function Landing() {
         </div>
       </section>
 
+      <section
+        className={`${WIDTH} grid items-center gap-x-12 gap-y-8 pt-[72px] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]`}
+      >
+        <div>
+          <h2 className={`${HEADING} pb-5`}>See the whole aircraft in 3D</h2>
+          <p className={`${LEAD} max-w-[460px]`}>
+            Each part appears as you set its dimensions and position. Rotate
+            the aircraft or switch to a cutaway to see how the seats, engine,
+            fuel tanks and landing gear fit together.
+          </p>
+        </div>
+        <img
+          src="/images/ga-aluminium.webp"
+          alt="Single-engine light aircraft with an aluminium skin, seen from above and in front"
+          width="1600"
+          height="1000"
+          loading="lazy"
+          className="render-ground block aspect-[1.6] w-full object-contain lg:order-first"
+        />
+      </section>
+
       <section className={`${WIDTH} pb-[88px] pt-[72px]`}>
         <h2 className={`${HEADING} pb-8`}>Open an example</h2>
         <Examples />
@@ -169,7 +190,7 @@ export default function Landing() {
             A light aircraft, worked out sheet by sheet
           </h2>
           <p className={`${LEAD} flex-[0_1_440px]`}>
-            Nineteen linked sheets take a light twin from its first weight
+            Twenty linked sheets take a light twin from its first weight
             estimate to its rudder. Each sheet hands its result to the next.
           </p>
         </div>
@@ -181,7 +202,8 @@ export default function Landing() {
             <div className="flex-[1_1_260px] xl:absolute xl:bottom-[72px] xl:left-8 xl:w-[300px]">
               <Topic title="Sizing">
                 Takeoff weight, wing area, mission, stall limits, component
-                weights, flight envelope, airfoil, drag, structure and cost
+                weights, flight envelope, airfoil, drag, structure, 3D layout and
+                cost
               </Topic>
             </div>
             <div className="grid flex-[1_1_260px] gap-5 xl:absolute xl:bottom-[72px] xl:right-8 xl:w-[300px]">
