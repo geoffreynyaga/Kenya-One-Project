@@ -67,6 +67,8 @@ export interface ChartPoint {
   over?: boolean;
   /** Names the point below and to its right, clear of a line on its left. */
   nameRight?: boolean;
+  /** Names the point on its right, clear of a falling curve. */
+  after?: boolean;
 }
 
 const lineColor = ({ main, limit }: ChartLine) => {
@@ -285,8 +287,9 @@ export function SheetChart({
                 text: point.name,
                 x: point.x,
                 y: point.y,
-                xanchor: point.nameRight ? "left" : "right",
-                xshift: point.nameRight ? 10 : -10,
+                xanchor: point.nameRight || point.after ? "left" : "right",
+                xshift: point.nameRight || point.after ? 10 : -10,
+                bgcolor: point.after ? colors.studio.canvas : undefined,
                 yshift: point.main && !point.nameRight ? 12 : -12,
                 showarrow: false,
                 font: { color: point.over ? colors.accent.dark : colors.ink.DEFAULT },

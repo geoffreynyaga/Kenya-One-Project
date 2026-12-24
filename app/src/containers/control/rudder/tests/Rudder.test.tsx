@@ -12,6 +12,9 @@ vi.mock("react-plotly.js/factory", () => ({
 
 beforeEach(() => window.localStorage.clear());
 
+const resultFor = (label: string) =>
+  screen.getByText(label).closest("div")!.querySelector("dd")!.textContent!;
+
 describe("Rudder", () => {
   /*
    * The fin arm was typed in here as 4.299 m while the elevator sheet held
@@ -44,54 +47,51 @@ describe("Rudder", () => {
     );
   });
 
-  it("shows the geometry guide and both figures without opening anything", () => {
+  it("shows the drawings and both curves without opening anything", () => {
     const { container } = render(<Rudder />);
 
     const figures = container.querySelectorAll("figure");
-    expect(figures).toHaveLength(3);
+    expect(figures).toHaveLength(4);
     figures.forEach((figure) => expect(figure.closest("details")).toBeNull());
   });
 
   it("needs more rudder in a stronger crosswind", () => {
     const { container } = render(<Rudder />);
 
-    const before =
-      screen.getByText("CROSSWIND").nextElementSibling?.textContent;
-    fireEvent.click(screen.getByText("ENTRY · THE TWO CASES"));
+    const needed = () => parseFloat(resultFor("Rudder for the crosswind"));
+    const before = needed();
     fireEvent.change(container.querySelector("#ru-crosswindKnots")!, {
       target: { value: "35" },
     });
-    const after = screen.getByText("CROSSWIND").nextElementSibling?.textContent;
 
-    expect(after).not.toBe(before);
-    expect(parseFloat(after!)).toBeGreaterThan(parseFloat(before!));
+    expect(needed()).toBeGreaterThan(before);
   });
 
-  it("marks the engine-out case red once it runs past the travel", () => {
+  it("says so once an engine failure needs more rudder than there is", () => {
     const { container } = render(<Rudder />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: /of the 30° of rudder/ })
+    ).toBeInTheDocument();
 
-    const band = () =>
-      screen.getByText("ENGINE OUT").nextElementSibling as HTMLElement;
-    expect(band().className).not.toContain("accent-dark");
-
-    fireEvent.click(screen.getByText("ENTRY · THE SURFACE"));
     fireEvent.change(container.querySelector("#ru-maxDeflectionDeg")!, {
       target: { value: "20" },
     });
-    expect(band().className).toContain("accent-dark");
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: /An engine failure needs .* only 20° is available/,
+      })
+    ).toBeInTheDocument();
   });
 
   it("resizes the fin when the fin area is edited", () => {
     const { container } = render(<Rudder />);
 
     const finSpan = () =>
-      parseFloat(
-        screen.getByText("Fin span").closest("div")!.lastElementChild!
-          .textContent!,
-      );
+      parseFloat(screen.getByText(/^Fin .* high/).textContent!.slice(4));
     const before = finSpan();
 
-    fireEvent.click(screen.getByText("ENTRY · THE FIN"));
+    fireEvent.click(screen.getByText("Fin"));
     fireEvent.change(container.querySelector("#ru-verticalTailAreaM2")!, {
       target: { value: "6" },
     });
