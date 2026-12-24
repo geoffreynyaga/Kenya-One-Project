@@ -10,7 +10,7 @@ import {
   resolvedPlanformAtom,
 } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
-import { checks, type SceneData, type Point } from "./model";
+import { checks, rad, type SceneData, type Point } from "./model";
 import { uprightSeating } from "./fuselage";
 import type { Layout, Section, Finish } from "./types";
 
@@ -496,16 +496,19 @@ export function assemble(
     ];
     if (n > 32) s.notes.push("The viewer supports up to 32 tanks.");
     else if (resolved(n, x, y, z, step, ...size)) {
-      scene.tanks = Array.from({ length: n }, (_, i) => ({
-        size,
-        at: [
-          x,
-          y,
+      const sweep = scene.wing ? Math.tan(rad(scene.wing.sweep)) : 0;
+      const dihedral = scene.wing ? Math.tan(rad(scene.wing.dihedral)) : 0;
+      scene.tanks = Array.from({ length: n }, (_, i) => {
+        const tz =
           i === n - 1 && n % 2
             ? 0
-            : (i % 2 ? 1 : -1) * (z + Math.floor(i / 2) * step),
-        ],
-      }));
+            : (i % 2 ? 1 : -1) * (z + Math.floor(i / 2) * step);
+        const r = Math.abs(tz);
+        return {
+          size,
+          at: [x + r * sweep, y + r * dihedral, tz],
+        };
+      });
       s.ready = true;
       fact("Tanks", String(n));
       const litres = size[0] * size[1] * size[2] * n * 1000;
@@ -528,7 +531,7 @@ export function assemble(
       }
     }
     s.notes.push(
-      "Tanks are mirrored in pairs. An odd tank sits on the centreline. Box volume makes no allowance for walls or unusable fuel."
+      "Tanks are mirrored in pairs and follow wing sweep and dihedral from the root station and height. An odd tank sits on the centreline. Box volume makes no allowance for walls or unusable fuel."
     );
   }
   {

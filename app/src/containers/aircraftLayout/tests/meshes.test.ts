@@ -1,6 +1,13 @@
 import * as T from "three";
 import { buildAircraft, disposeTree } from "../meshes";
-import { checks, type SceneData, surfacePoint } from "../model";
+import {
+  checks,
+  rad,
+  type SceneData,
+  surfacePoint,
+  tankCorner,
+  tankSlopes,
+} from "../model";
 const wing = {
   x: 2,
   y: 0,
@@ -74,4 +81,163 @@ test("checks disc clearance and reports occupant limits only for defined envelop
     checks({ ...aircraft, cabin: { width: 0.3, height: 0.5, floor: 0 } })
   ).toContainEqual(expect.stringContaining("Pilot"));
   expect(checks({ finish: null })).toEqual([]);
+});
+
+test("swept wing tanks shear along wing sweep and dihedral on both sides", () => {
+  const sweptWing = {
+    x: 4.5,
+    y: -0.4,
+    reach: 7.6,
+    root: 2.6,
+    taper: 0.4,
+    ratio: 0.12,
+    sweep: 18,
+    incidence: 0,
+    twist: 0,
+    dihedral: 3,
+    ribs: 9,
+  };
+  const sweepTan = Math.tan(rad(18));
+  const dihedralTan = Math.tan(rad(3));
+  const portTank = {
+    at: [5.65 + 2 * sweepTan, -0.4 + 2 * dihedralTan, -2] as [
+      number,
+      number,
+      number,
+    ],
+    size: [0.7, 0.12, 1.2] as [number, number, number],
+  };
+  const starboardTank = {
+    at: [5.65 + 2 * sweepTan, -0.4 + 2 * dihedralTan, 2] as [
+      number,
+      number,
+      number,
+    ],
+    size: [0.7, 0.12, 1.2] as [number, number, number],
+  };
+  const centreTank = {
+    at: [5.65, -0.4, 0] as [number, number, number],
+    size: [0.7, 0.12, 0.6] as [number, number, number],
+  };
+
+  expect(tankSlopes(0, sweptWing)).toEqual([0, 0]);
+  expect(tankSlopes(2, sweptWing)[0]).toBeCloseTo(sweepTan);
+  expect(tankSlopes(-2, sweptWing)[0]).toBeCloseTo(-sweepTan);
+
+  // Port outboard face (k = -1, z = -2.6) sweeps aft (+x) and rises (+y) relative to inboard (k = +1, z = -1.4).
+  const portIn = tankCorner(portTank, sweptWing, -1, 0, 1);
+  const portOut = tankCorner(portTank, sweptWing, -1, 0, -1);
+  expect(portOut[0] - portIn[0]).toBeCloseTo(1.2 * sweepTan);
+  expect(portOut[1] - portIn[1]).toBeCloseTo(1.2 * dihedralTan);
+
+  // Starboard outboard face (k = +1, z = +2.6) sweeps aft (+x) and rises (+y) relative to inboard (k = -1, z = +1.4).
+  const stbdIn = tankCorner(starboardTank, sweptWing, -1, 0, -1);
+  const stbdOut = tankCorner(starboardTank, sweptWing, -1, 0, 1);
+  expect(stbdOut[0] - stbdIn[0]).toBeCloseTo(1.2 * sweepTan);
+  expect(stbdOut[1] - stbdIn[1]).toBeCloseTo(1.2 * dihedralTan);
+
+  // Mesh vertices on the outboard face sweep aft (+x) and rise (+y) relative to the inboard face.
+  const sweptModel = buildAircraft(
+    { finish: "aluminium", wing: sweptWing, tanks: [starboardTank] },
+    "transparent",
+    false,
+    null
+  );
+  const bodyMesh = sweptModel.getObjectByName("tanks")!.children[0] as T.Mesh;
+  bodyMesh.updateMatrixWorld(true);
+  const pos = bodyMesh.geometry.getAttribute("position");
+  const pt = new T.Vector3();
+  const inboard: T.Vector3[] = [];
+  const outboard: T.Vector3[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    pt.fromBufferAttribute(pos, i).applyMatrix4(bodyMesh.matrixWorld);
+    if (Math.abs(pt.z - 1.4) < 1e-4) inboard.push(pt.clone());
+    if (Math.abs(pt.z - 2.6) < 1e-4) outboard.push(pt.clone());
+  }
+  expect(inboard.length).toBeGreaterThan(0);
+  expect(outboard.length).toBeGreaterThan(0);
+  const mean = (pts: T.Vector3[], axis: "x" | "y") =>
+    pts.reduce((sum, p) => sum + p[axis], 0) / pts.length;
+  expect(mean(outboard, "x") - mean(inboard, "x")).toBeCloseTo(
+    1.2 * sweepTan,
+    5
+  );
+  expect(mean(outboard, "y") - mean(inboard, "y")).toBeCloseTo(
+    1.2 * dihedralTan,
+    5
+  );
+  const bodySize = new T.Box3().setFromObject(bodyMesh).getSize(new T.Vector3());
+  expect(bodySize.z).toBeCloseTo(1.2, 5);
+  disposeTree(sweptModel);
+
+  // Centre tank stays unsheared even with a swept wing.
+  const centreModel = buildAircraft(
+    { finish: "aluminium", wing: sweptWing, tanks: [centreTank] },
+    "transparent",
+    false,
+    null
+  );
+  const centreBody = centreModel.getObjectByName("tanks")!
+    .children[0] as T.Mesh;
+  const centreSize = new T.Box3()
+    .setFromObject(centreBody)
+    .getSize(new T.Vector3());
+  expect(centreSize.x).toBeCloseTo(0.7, 2);
+  expect(centreSize.z).toBeCloseTo(0.6, 2);
+  disposeTree(centreModel);
+});
+
+test("swept wing tank clearance accepts tanks inside the swept wingbox and flags protrusions", () => {
+  const sweptWing = {
+    x: 4.5,
+    y: -0.4,
+    reach: 7.6,
+    root: 2.6,
+    taper: 0.4,
+    ratio: 0.12,
+    sweep: 18,
+    incidence: 0,
+    twist: 0,
+    dihedral: 3,
+    ribs: 9,
+  };
+  const sweepTan = Math.tan(rad(18));
+  const dihedralTan = Math.tan(rad(3));
+  const fitTanks = [-2, 2].map((z) => ({
+    at: [5.65 + Math.abs(z) * sweepTan, -0.4 + Math.abs(z) * dihedralTan, z] as [
+      number,
+      number,
+      number,
+    ],
+    size: [0.7, 0.12, 1.2] as [number, number, number],
+  }));
+  expect(
+    checks({ finish: "aluminium", wing: sweptWing, tanks: fitTanks })
+  ).toEqual([]);
+
+  // Tank left at the unswept root station juts ahead of the swept leading edge.
+  const unsweptPos = [
+    {
+      at: [5.65, -0.4 + 2 * dihedralTan, 2] as [number, number, number],
+      size: [0.7, 0.12, 1.2] as [number, number, number],
+    },
+  ];
+  expect(
+    checks({ finish: "aluminium", wing: sweptWing, tanks: unsweptPos })
+  ).toEqual([expect.stringContaining("symmetric wing thickness envelope")]);
+
+  // Tank crossing the centreline is flagged.
+  const acrossRoot = [
+    {
+      at: [5.65 + 0.3 * sweepTan, -0.4 + 0.3 * dihedralTan, 0.3] as [
+        number,
+        number,
+        number,
+      ],
+      size: [0.7, 0.12, 1.2] as [number, number, number],
+    },
+  ];
+  expect(
+    checks({ finish: "aluminium", wing: sweptWing, tanks: acrossRoot })
+  ).toEqual([expect.stringContaining("symmetric wing thickness envelope")]);
 });

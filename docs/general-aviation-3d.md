@@ -11,7 +11,7 @@ The aircraft layout will be a project sheet alongside Component weights and Stru
 | Tail | Use confirmed horizontal and vertical areas, aspect ratios, taper and sweep. | Locate the tail with respect to the wing or a chosen root station. |
 | Occupants | Use pilot and passenger counts from sizing. Model articulated seated figures with user specified size. | Place seats in rows. Allow individual offsets and show occupants through a cutaway. |
 | Propulsion | Match the selected engine to documented dimensions, or ask for the missing envelope. Use the confirmed propeller diameter. Keep historical combinations identifiable by model and source. | Place a centreline engine or a mirrored pair. Show the swept disc for clearance checks. |
-| Fuel | Use tank count from Component weights and user chosen dimensions. Compare usable design demand with the geometric envelope only where both are resolved. | Place mirrored wing tanks or a centre tank. |
+| Fuel | Use tank count from Component weights and user chosen dimensions. Compare usable design demand with the geometric envelope only where both are resolved. | Place mirrored wing tanks that follow wing sweep and dihedral from the root station and height, or place an odd tank on the centreline. |
 | Landing gear | Drag owns tyre width and diameter. Component weights owns strut lengths. | Place a nose leg and two main legs with chosen track and longitudinal stations. |
 
 1. Share confirmed choices through the domain layer. Keep legacy fallback entries and seeded moment arms out of the assembly. Validate text and physical constraints with Zod. Leave missing parts out and link to the source of each missing input.
@@ -27,3 +27,9 @@ Check the local Raymer and Gudmundsson chapters on layout, propulsion, landing g
 ## Cabin section
 
 Add an orthographic front section for each seated row. Show measured internal width and floor to roof height separately from the external loft. Gudmundsson, General Aviation Aircraft Design (2013), chapter 12, p. 533, Figures 12-14 and 12-15, shows upright occupants, recommends 20 inches per seat and illustrates 40 inches by 44 inches for two abreast. Show this as advice only. Never infer the clear dimensions from the outer skin.
+
+## Wing fuel tanks
+
+Wing tanks (`z !== 0`) are positioned from the user-entered root station and height along the wing's quarter-chord sweep (`|z| × tan(sweep)`) and dihedral (`|z| × tan(dihedral)`), while an odd centre tank (`z = 0`) stays on the fuselage centreline. When multiple wing tank pairs are configured, each pair shifts aft and vertically along the wing with its spanwise offset.
+
+Each wing tank envelope is sheared in `X` and `Y` along the span to match the wing's quarter-chord sweep and dihedral. Its inboard and outboard end faces remain streamwise (parallel to the wing ribs), and the shear preserves the nominal box volume (`length × depth × width`). Clearance checks evaluate all eight corners of each sheared wing tank against the local tapered, twisted symmetric NACA thickness envelope at the tank's inboard and outboard spanwise stations, in addition to checking spanwise overlap between tanks and fuselage containment for a centre tank.

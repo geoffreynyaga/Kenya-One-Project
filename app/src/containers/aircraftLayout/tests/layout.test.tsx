@@ -144,3 +144,40 @@ test("placement choices and finish survive a reload in the same project only", (
     cabin: { width: 1.2, height: 1.35, floor: -0.67 },
   });
 });
+
+test("wing tank pairs follow wing sweep and dihedral while an odd centre tank stays at the root", () => {
+  const { store, result, fill } = setup("swept-jet");
+  act(() => {
+    store.set(a.mtowLbAtom, 12000);
+    store.set(a.aspectRatioAtom, 8);
+    store.set(a.wingLoadingOverrideAtom, 40);
+    store.set(a.taperRatioAtom, 0.4);
+    store.set(a.wingIncidenceDegAtom, 0);
+    store.set(a.thicknessToChordAtom, 0.12);
+    store.set(a.sweepQuarterChordDegAtom, 18);
+    store.set(a.wingDihedralDegAtom, 3);
+    store.set(a.wingTwistDegAtom, 0);
+    store.set(layoutInputsAtom, { leDistanceM: 4.5, nTanks: 3 });
+  });
+  fill("wing", { y: "-0.4" });
+  fill("tanks", {
+    x: "5.65",
+    y: "-0.4",
+    z: "2",
+    length: "0.7",
+    height: "0.12",
+    width: "1.2",
+  });
+  const tanks = result.current.scene.tanks!;
+  expect(tanks).toHaveLength(3);
+  const dx = 2 * Math.tan((18 * Math.PI) / 180);
+  const dy = 2 * Math.tan((3 * Math.PI) / 180);
+  expect(tanks[0].at[0]).toBeCloseTo(5.65 + dx);
+  expect(tanks[0].at[1]).toBeCloseTo(-0.4 + dy);
+  expect(tanks[0].at[2]).toBe(-2);
+  expect(tanks[1].at[0]).toBeCloseTo(5.65 + dx);
+  expect(tanks[1].at[1]).toBeCloseTo(-0.4 + dy);
+  expect(tanks[1].at[2]).toBe(2);
+  expect(tanks[2].at).toEqual([5.65, -0.4, 0]);
+  expect(result.current.warnings).toEqual([]);
+});
