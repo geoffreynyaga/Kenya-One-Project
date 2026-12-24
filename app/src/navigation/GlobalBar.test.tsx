@@ -17,6 +17,10 @@ test("the home page, its source, llms.txt and the sitemap link to the published 
   expect(existsSync(`public${path}`)).toBe(true);
   for (const file of ["index.html", "public/llms.txt", "public/sitemap.xml"])
     expect(readFileSync(file, "utf8")).toContain(path);
+  expect(screen.getByRole("link", { name: "Gallery" })).toHaveAttribute(
+    "href",
+    "/gallery"
+  );
   expect(
     screen.queryByRole("link", { name: "Drones" })
   ).not.toBeInTheDocument();

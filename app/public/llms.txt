@@ -6,6 +6,7 @@
 
 - [General aviation & aircraft design projects](https://ostrich.geoffreynyaga.com/): MTOW sizing, wing area and powerplant constraint diagrams, stall limits, detailed component weights, V-n diagrams, NACA airfoils, drag buildup, wing structure, cost analysis, takeoff/climb/cruise/range/landing performance, and control surface sizing.
 - [Drone design studies](https://ostrich.geoffreynyaga.com/drones): Mission-driven sizing for hand-launched, catapult, runway, and VTOL fixed-wing drones, including equipment selection, energy balance, reference airframes, and revisions.
+- [3D design gallery](https://ostrich.geoffreynyaga.com/gallery): Showcase of 3D aircraft and drone designs created in Ostrich, with solid and see-through renders and JSON downloads for each design.
 
 ## Agent guide
 

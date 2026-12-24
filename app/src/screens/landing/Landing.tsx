@@ -138,7 +138,12 @@ export default function Landing() {
       </section>
 
       <section className={`${WIDTH} pb-[88px] pt-[72px]`}>
-        <h2 className={`${HEADING} pb-8`}>Open an example</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-4 pb-8">
+          <h2 className={HEADING}>Open an example</h2>
+          <Link to="/gallery" className={PAGE_BUTTON.quiet}>
+            Browse design gallery
+          </Link>
+        </div>
         <Examples />
       </section>
 
@@ -301,6 +306,9 @@ export default function Landing() {
           <nav aria-label="Footer" className="flex flex-wrap gap-x-7 gap-y-1">
             <Link to="/projects" className={footerLink}>
               Projects
+            </Link>
+            <Link to="/gallery" className={footerLink}>
+              Gallery
             </Link>
             <a href="/agents/drone-study.md" className={footerLink}>
               Agent guide
