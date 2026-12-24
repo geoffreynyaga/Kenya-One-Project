@@ -2,10 +2,18 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 import Aileron from "../Aileron";
 
+interface Trace {
+  name: string;
+  x: number[];
+  line?: { width: number };
+}
+
+const plot = vi.hoisted(() => vi.fn((_props: { data: Trace[] }) => null));
+
 vi.mock("plotly.js-basic-dist", () => ({ default: {} }));
 vi.mock("react-plotly.js/factory", () => ({
   __esModule: true,
-  default: () => () => null,
+  default: () => plot,
 }));
 
 beforeEach(() => window.localStorage.clear());
@@ -41,6 +49,24 @@ describe("Aileron", () => {
     });
 
     expect(screen.getByText("Time to 45°")).toBeInTheDocument();
+  });
+
+  it("draws the corrected roll as the main line, past the time allowed", () => {
+    render(<Aileron />);
+
+    expect(screen.getByText("Time to bank 30°")).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", {
+        name: "The aircraft banks 30° in 1.91 s, against 1.8 s allowed",
+      })
+    ).toBeInTheDocument();
+
+    const traces = plot.mock.lastCall![0].data;
+    const named = (name: string) => traces.find((trace) => trace.name === name);
+    expect(named("Corrected")!.line!.width).toBeGreaterThan(
+      named("Units error, 0.61 s")!.line!.width
+    );
+    expect(named("1.91 s")!.x[0]).toBeGreaterThan(1.8);
   });
 
   it("keeps every cell reference inside a tooltip", () => {
