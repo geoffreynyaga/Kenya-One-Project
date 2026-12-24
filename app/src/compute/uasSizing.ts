@@ -368,19 +368,19 @@ export function takeoffWeight(
 ): number {
   if (scalingFractionSum >= 1) {
     fail(
-      "The scaling mass fractions sum to one or more, so no take-off weight " +
+      "The scaling mass fractions sum to one or more, so no takeoff weight " +
         "closes. Reduce the energy, structure, subsystem or propulsion fraction."
     );
   }
   return fixedWeightLb / (1 - scalingFractionSum);
 }
 
-/** Eq. 3.19: pounds of take-off weight per pound of fixed weight added. */
+/** Eq. 3.19: pounds of takeoff weight per pound of fixed weight added. */
 export function weightEscalationFactor(scalingFractionSum: number): number {
   return 1 / (1 - scalingFractionSum);
 }
 
-/** Fig. 3.6: take-off weight as energy fraction grows toward the asymptote. */
+/** Fig. 3.6: takeoff weight as energy fraction grows toward the asymptote. */
 export function energyFractionSweep(
   fixedWeightLb: number,
   otherFractionSum: number
@@ -513,7 +513,7 @@ export function calculateUasSizing(request: UasSizingRequest): UasSizingResult {
   if (wef > WEF_LIMIT) {
     warnings.push(
       `Weight escalation factor is ${wef.toFixed(1)}: every pound of fixed weight ` +
-        `adds ${wef.toFixed(1)} lb of take-off weight. Above 8–10 a programme ` +
+        `adds ${wef.toFixed(1)} lb of takeoff weight. Above 8 to 10 a program ` +
         "rarely copes with the sensitivity."
     );
   }
@@ -541,7 +541,7 @@ export function calculateUasSizing(request: UasSizingRequest): UasSizingResult {
         installedThrustToWeight < propulsion.aircraft_thrust_to_weight
       ) {
         warnings.push(
-          `The fixed engine gives T/W ${installedThrustToWeight.toFixed(3)} ` +
+          `The chosen engine gives a thrust to weight of ${installedThrustToWeight.toFixed(3)} ` +
             `against the ${propulsion.aircraft_thrust_to_weight.toFixed(3)} required. ` +
             "A larger engine or engine count is needed."
         );
@@ -565,7 +565,7 @@ export function calculateUasSizing(request: UasSizingRequest): UasSizingResult {
         installedPowerToWeight < propulsion.aircraft_power_to_weight
       ) {
         warnings.push(
-          `The fixed engine gives ${installedPowerToWeight.toFixed(3)} hp/lb ` +
+          `The chosen engine gives ${installedPowerToWeight.toFixed(3)} hp/lb ` +
             `against the ${propulsion.aircraft_power_to_weight.toFixed(3)} hp/lb ` +
             "required. A larger engine or engine count is needed."
         );
@@ -591,7 +591,7 @@ export function calculateUasSizing(request: UasSizingRequest): UasSizingResult {
     emptyFraction > OBSERVED_EMPTY_FRACTION_MAX
   ) {
     warnings.push(
-      `Empty weight is ${Math.round(emptyFraction * 100)}% of take-off weight, outside ` +
+      `Empty weight is ${Math.round(emptyFraction * 100)}% of takeoff weight, outside ` +
         `the ${Math.round(OBSERVED_EMPTY_FRACTION_MIN * 100)}%-` +
         `${Math.round(OBSERVED_EMPTY_FRACTION_MAX * 100)}% band observed across fixed-wing ` +
         "unmanned aircraft. Check the structure, subsystem and propulsion " +

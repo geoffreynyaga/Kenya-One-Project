@@ -257,7 +257,7 @@ describe("closure, fixed engines, warnings, and Raymer check", () => {
       50 / sufficient.weights.takeoff_lb,
       10
     );
-    expect(sufficient.warnings.some((w) => w.includes("fixed engine"))).toBe(
+    expect(sufficient.warnings.some((w) => w.includes("chosen engine"))).toBe(
       false
     );
 
@@ -270,7 +270,7 @@ describe("closure, fixed engines, warnings, and Raymer check", () => {
         fixed_power_hp: 5,
       },
     });
-    expect(underpowered.warnings.some((w) => w.includes("fixed engine"))).toBe(
+    expect(underpowered.warnings.some((w) => w.includes("chosen engine"))).toBe(
       true
     );
   });

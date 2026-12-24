@@ -1,18 +1,9 @@
 /**
  * The unmanned sizing sheet's entries and what they add up to.
  *
- * Three things live here that the sheet itself does not decide:
- *
- * 1. **Status.** A technology entry opens holding a sourced seed and is
- *    visibly PROVISIONAL until a human confirms or replaces it. The sheet
- *    refuses to solve while one is outstanding, because a result computed
- *    from an unlooked-at number reads exactly like a result.
- * 2. **Persistence.** Entries, statuses and the solved request all survive a
- *    reload and a trip to another sheet. Leaving for 02 SREF and coming back
- *    used to empty the figure and ask for SOLVE again.
- * 3. **Staleness.** Never stored — derived by comparing the request the
- *    entries currently describe against the one that was solved. A stored
- *    flag goes stale against the values it was set from.
+ * A technology entry opens on a sourced estimate and stays one until a human
+ * confirms or replaces it. There is no request while one is outstanding,
+ * because a result computed from an unread number reads like any other.
  */
 
 import { useAtomValue } from "jotai";
@@ -45,7 +36,6 @@ import {
 const FORM_KEY = "kenya-one:uas:form:v2";
 const SECTIONS_KEY = "kenya-one:uas:sections:v1";
 const STATUS_KEY = "kenya-one:uas:confirmed:v2";
-const SOLVED_KEY = "kenya-one:uas:solved:v2";
 
 const SECTION_DEFAULTS = {
   fixed: true,
@@ -87,9 +77,8 @@ export interface UasSheet {
   };
   liftToDragEstimate: number | null;
   adoptLiftToDragEstimate: () => void;
-  submitted: UasSizingRequest | null;
-  isStale: boolean;
-  solve: () => boolean;
+  /** What to calculate, once every entry is settled and they fit together. */
+  request: UasSizingRequest | null;
   openSections: Record<SectionKey, boolean>;
   toggleSection: (key: SectionKey, open: boolean) => void;
   reset: () => void;
@@ -112,10 +101,6 @@ export function useUasSheet(): UasSheet {
     STATUS_KEY,
     []
   );
-  const [submitted, setSubmitted] = usePersistentValue<UasSizingRequest | null>(
-    SOLVED_KEY,
-    null
-  );
 
   const fields = useMemo(() => activeFields(values), [values]);
 
@@ -135,13 +120,6 @@ export function useUasSheet(): UasSheet {
     () => validateUasForm(values, aircraftType),
     [values, aircraftType]
   );
-
-  // Derived, never stored: SOLVE is worth pressing when there is nothing
-  // solved yet, or when the entries no longer describe what was solved.
-  const isStale =
-    submitted === null ||
-    !validation.ok ||
-    JSON.stringify(validation.request) !== JSON.stringify(submitted);
 
   const setField = (field: NumericField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -176,14 +154,6 @@ export function useUasSheet(): UasSheet {
     );
   }, [values]);
 
-  const solve = () => {
-    // A provisional entry is not an input yet. Solving over one would put a
-    // seed's answer on the page wearing a solved aircraft's clothes.
-    if (!validation.ok || provisional.length > 0) return false;
-    setSubmitted(validation.request);
-    return true;
-  };
-
   return {
     values,
     aircraftType,
@@ -211,9 +181,8 @@ export function useUasSheet(): UasSheet {
       if (liftToDragEstimate === null) return;
       setField("liftToDrag", liftToDragEstimate.toFixed(2));
     },
-    submitted,
-    isStale,
-    solve,
+    request:
+      validation.ok && provisional.length === 0 ? validation.request : null,
     openSections,
     toggleSection: (key, open) =>
       setOpenSections((current) =>
@@ -223,7 +192,6 @@ export function useUasSheet(): UasSheet {
       resetValues();
       resetSections();
       setConfirmed([]);
-      setSubmitted(null);
     },
   };
 }

@@ -1,23 +1,10 @@
 /*
- * Sheet 01 for an unmanned aircraft — take-off weight by linear mass
- * fractions (Gundlach 2012, ch. 3), with Raymer's statistical empty-weight
- * closure alongside it as the comparison variant.
- *
- * Entry rail on the left, one figure in the body, variants rail on the right.
- * The service solves; the sheet only asks and shows.
+ * Takeoff weight for an unmanned aircraft by linear mass fractions (Gundlach
+ * 2012, ch. 3), checked against Raymer's statistical empty weight.
  */
-
-import { ReactNode, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ColumnDef,
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
-import { useAtom, useSetAtom } from "jotai";
-import Plotly from "plotly.js-basic-dist";
-import createPlotlyComponent from "react-plotly.js/factory";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import type { ReactNode } from "react";
 
 import { getCalculationClient } from "../../api/client";
 import {
@@ -25,11 +12,21 @@ import {
   UasSizingError,
   UasSizingResult,
 } from "../../api/uasSizing";
-import { FigureExplainer } from "../../components/sheet/FigureExplainer";
-import { Hint, HintSpec } from "../../components/sheet/Hint";
+import { SheetChart } from "../../components/chart/SheetChart";
+import { Blocked } from "../../components/sheet/Blocked";
+import { Choice } from "../../components/sheet/Choice";
+import { DataTable } from "../../components/sheet/DataTable";
+import {
+  CarriedRow,
+  EntryRow,
+  ResetButton,
+} from "../../components/sheet/EntryRow";
+import type { HintSpec } from "../../components/sheet/Hint";
 import { InputSection } from "../../components/sheet/InputSection";
+import { Figure, Notes, Panel } from "../../components/sheet/Panel";
+import { QUIET_BUTTON } from "../../components/sheet/quietButton";
+import { Attention, SheetFrame } from "../../components/sheet/SheetFrame";
 import { ValueRow } from "../../components/sheet/ValueRow";
-import tokens from "../../design-tokens";
 import {
   committedStagesAtom,
   cruiseFractionAtom,
@@ -41,7 +38,6 @@ import {
   pilotCountAtom,
 } from "../../domain/atoms";
 import { KG_PER_LB } from "../../domain/constants";
-import { aircraftTypeLabel } from "../../domain/projects";
 import {
   ENERGY_MODES,
   FIELDS,
@@ -51,17 +47,9 @@ import {
   PROPULSION_TYPES,
   seedOf,
 } from "./uasFields";
-import {
-  EntryStatus,
-  SectionKey,
-  SelectField,
-  useUasSheet,
-} from "./useUasSheet";
+import { SectionKey, SelectField, useUasSheet } from "./useUasSheet";
 
-const Plot = createPlotlyComponent(Plotly);
-const MONO = tokens.fontFamily.mono.join(", ");
 const KM_PER_NM = 1.852;
-
 
 const nf = (value: number | null | undefined, digits = 2) => {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
@@ -70,6 +58,8 @@ const nf = (value: number | null | undefined, digits = 2) => {
     minimumFractionDigits: digits,
   }).format(value);
 };
+
+const pounds = (value: number) => `${nf(value, 0)} lb`;
 
 const FIELD_GROUPS: Record<SectionKey, NumericField[]> = {
   fixed: ["payloadLb", "avionicsLb", "otherLb"],
@@ -109,241 +99,49 @@ const FIELD_GROUPS: Record<SectionKey, NumericField[]> = {
   aero: ["wettedAspectRatio", "frictionOverSpan"],
 };
 
-interface DisplayRow {
-  id: string;
-  group: string;
-  fraction: string;
-  lb: string;
-  kg: string;
-  emphasis?: boolean;
-}
+const WEIGHT_COLUMNS = [
+  { id: "group", header: "Part" },
+  { id: "fraction", header: "Of takeoff weight" },
+  { id: "lb", header: "lb" },
+  { id: "kg", header: "kg" },
+];
 
-function WeightTable({ rows }: { rows: DisplayRow[] }) {
-  const columns = useMemo<ColumnDef<DisplayRow>[]>(
-    () => [
-      { id: "group", header: "GROUP", cell: ({ row }) => row.original.group },
-      { id: "fraction", header: "FRACTION", cell: ({ row }) => row.original.fraction },
-      { id: "lb", header: "lb", cell: ({ row }) => row.original.lb },
-      { id: "kg", header: "kg", cell: ({ row }) => row.original.kg },
-    ],
-    []
-  );
-  const table = useReactTable({ data: rows, columns, getCoreRowModel: getCoreRowModel() });
+const EMPTY_FRACTION_HINT = {
+  body: "Everything that is neither payload nor stored energy: structure, subsystems, propulsion, avionics and other fixed weight over takeoff weight. Later sheets use this fraction.",
+  typical: "Fig. 3.2: 0.3 to 0.85 for fixed-wing unmanned aircraft.",
+  tex: String.raw`MF_{Empty} = \frac{W_{TO} - W_{PL} - W_{Energy}}{W_{TO}}`,
+  cite: "Gundlach Eq. 3.1",
+};
 
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse font-mono text-note">
-        <thead>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id} className="bg-ink text-white">
-              {headerGroup.headers.map((header, index) => (
-                <th
-                  key={header.id}
-                  className={`px-3 py-[7px] text-label font-medium tracking-band ${
-                    index === 0 ? "text-left" : "text-right"
-                  }`}
-                >
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        <tbody>
-          {table.getRowModel().rows.map((row) => (
-            <tr
-              key={row.id}
-              className={
-                row.original.emphasis
-                  ? "bg-accent-wash font-medium text-ink shadow-carried"
-                  : "border-b border-rule-hair text-ink-body"
-              }
-            >
-              {row.getVisibleCells().map((cell, index) => (
-                <td
-                  key={cell.id}
-                  className={`px-3 py-[6px] ${index === 0 ? "text-left font-sans" : "text-right"}`}
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Segmented<T extends string>({
-  id,
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  options: Array<{ value: T; label: string }>;
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="px-[18px] py-[6px]">
-      <div className="mb-[5px] font-mono text-tag tracking-band text-ink-faint">
-        {label}
-      </div>
-      <div
-        aria-label={label}
-        className="grid border border-rule"
-        role="radiogroup"
-        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-      >
-        {options.map((option) => {
-          const selected = option.value === value;
-          return (
-            <button
-              aria-checked={selected}
-              className={`truncate border-r border-rule px-1 py-[6px] font-mono text-[9.5px] tracking-band last:border-r-0 ${
-                selected ? "bg-ink text-white" : "bg-transparent text-ink-label hover:text-ink"
-              }`}
-              data-testid={`${id}-${option.value}`}
-              key={option.value}
-              role="radio"
-              type="button"
-              onClick={() => onChange(option.value)}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function EntryRow({
-  field,
-  value,
-  status,
-  error,
-  onChange,
-  onConfirm,
-}: {
-  field: NumericField;
-  value: string;
-  status: EntryStatus;
-  error?: string;
-  onChange: (value: string) => void;
-  onConfirm: () => void;
-}) {
+/** What the `?` beside an entry says, and where its estimate came from. */
+function entryHint(field: NumericField, estimate: boolean) {
   const spec = FIELDS[field];
   const seed = seedOf(field);
-  const id = `uas-${field}`;
-  const blank = status === "unresolved";
-  const provisional = status === "provisional";
-  const invalid = Boolean(error) || blank || provisional;
-  const hint: HintSpec = {
-    label: spec.label,
-    body: spec.body,
+  const source =
+    seed?.basis === "book"
+      ? `The estimate is from ${seed.source}`
+      : `No published source gives this estimate. ${seed?.source}`;
+  return {
+    ...spec,
     typical:
-      provisional && seed
-        ? [
-            seed.basis === "book"
-              ? `Provisional, from ${seed.source}`
-              : `Provisional. No published source states this one, so it is ${seed.source}`,
-            spec.typical,
-            "Confirm it or type your own.",
-          ]
-            .filter(Boolean)
-            .join(" ")
+      estimate && seed
+        ? [source, spec.typical].filter(Boolean).join(" ")
         : spec.typical,
-    tex: spec.tex,
-    cite: spec.cite,
   };
-
-  return (
-    <div className="px-[18px] py-[5px]">
-      <label className="flex items-baseline gap-2" htmlFor={id}>
-        <span
-          className={`min-w-0 flex-1 truncate text-note ${
-            blank ? "text-accent-dark" : "text-ink-body"
-          }`}
-        >
-          {spec.label}
-          {spec.unit ? (
-            <span className="ml-[5px] font-mono text-label text-ink-faint">
-              [{spec.unit}]
-            </span>
-          ) : null}
-          {spec.optional ? (
-            <span className="ml-[5px] font-mono text-tag tracking-band text-ink-faint">
-              OPTIONAL
-            </span>
-          ) : null}
-          {provisional ? (
-            <span className="ml-[5px] border border-dashed border-accent px-[3px] font-mono text-tag tracking-band text-accent">
-              PROVISIONAL
-            </span>
-          ) : null}
-        </span>
-        <Hint inputId={id} spec={hint} />
-        <input
-          aria-invalid={invalid}
-          className={`w-[96px] shrink-0 border-0 border-b border-dashed bg-transparent px-[1px] pb-[2px] text-right font-mono text-value outline-none focus:border-accent ${
-            invalid
-              ? "border-accent text-accent-dark placeholder:text-accent-dark/70"
-              : "border-ink-faint text-ink hover:border-accent"
-          }`}
-          id={id}
-          inputMode="decimal"
-          placeholder={blank ? "REQUIRED" : ""}
-          step={spec.step}
-          type="number"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      </label>
-      {error ? (
-        <p className="mt-[3px] text-right font-mono text-tag text-accent-dark" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {provisional ? (
-        <div className="mt-[3px] flex items-baseline justify-between gap-2">
-          <span className="min-w-0 flex-1 truncate font-mono text-tag text-ink-faint">
-            {seed?.basis === "practice" ? "NO CITED SOURCE · " : ""}
-            {seed?.source}
-          </span>
-          <button
-            className="shrink-0 font-mono text-tag font-medium tracking-band text-accent hover:text-accent-dark"
-            data-testid={`confirm-${field}`}
-            type="button"
-            onClick={onConfirm}
-          >
-            CONFIRM
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
-const AXIS = {
-  color: tokens.colors.ink.muted,
-  gridcolor: tokens.colors.rule.grid,
-  linecolor: tokens.colors.ink.DEFAULT,
-  linewidth: 1,
-  mirror: true,
-  ticks: "outside" as const,
-  tickcolor: tokens.colors.ink.DEFAULT,
-  ticklen: 5,
-  zeroline: false,
-};
+/** Which way the design sits against the statistics, and by how much. */
+function describeCheck(check: UasEmptyWeightCheck): string {
+  const points = (check.design_fraction - check.statistical_fraction) * 100;
+  if (Math.abs(points) < 2.5) return "In line with similar aircraft.";
+  return `${Math.abs(points).toFixed(0)} points ${
+    points < 0 ? "lighter" : "heavier"
+  } than similar aircraft.`;
+}
 
 export default function UasSizing() {
   const sheet = useUasSheet();
-  const { values, fields, submitted } = sheet;
+  const { values, fields, request } = sheet;
 
   const [carried, setCarried] = useAtom(mtowLbAtom);
   const setEmptyWeightFraction = useSetAtom(emptyWeightFractionAtom);
@@ -353,86 +151,32 @@ export default function UasSizing() {
   const setPassengerCount = useSetAtom(passengerCountAtom);
   const setPilotCount = useSetAtom(pilotCountAtom);
   const setCommitted = useSetAtom(committedStagesAtom);
+  const committed = useAtomValue(committedStagesAtom).mtow;
 
   const query = useQuery({
-    queryKey: ["uas-sizing", submitted],
-    queryFn: () => getCalculationClient().uasSizing(submitted!),
-    enabled: submitted !== null,
+    queryKey: ["uas-sizing", request],
+    queryFn: () => getCalculationClient().uasSizing(request!),
+    enabled: request !== null,
     staleTime: 5 * 60 * 1000,
     retry: 1,
     refetchOnWindowFocus: false,
   });
-
-  const result: UasSizingResult | undefined = query.data;
-  const solved = result !== undefined && !sheet.isStale;
-
-  let serviceNotice: string | null = null;
-  if (query.error) {
-    serviceNotice =
-      query.error instanceof UasSizingError
-        ? query.error.message
-        : "Unable to reach the sizing service. Check the backend connection and try again.";
-  }
-
-  let solveLabel = "SOLVE";
-  if (query.isFetching) solveLabel = "SOLVING";
-  else if (!sheet.isStale && result) solveLabel = "SOLVED";
+  const result: UasSizingResult | undefined = request ? query.data : undefined;
+  const hints = result && request ? derivedTex(request, result) : null;
 
   const isJet = values.propulsionType === "jet";
   const fuelled = values.propulsionType !== "battery";
-
-  const rows: DisplayRow[] = result
-    ? [
-        row("Payload", result.weights.payload_lb, result.weights.takeoff_lb),
-        row("Avionics", result.weights.avionics_lb, result.weights.takeoff_lb),
-        row("Other fixed", result.weights.other_lb, result.weights.takeoff_lb),
-        row("Structure", result.weights.structure_lb, result.weights.takeoff_lb),
-        row("Subsystems", result.weights.subsystems_lb, result.weights.takeoff_lb),
-        row("Propulsion", result.weights.propulsion_lb, result.weights.takeoff_lb),
-        row(
-          fuelled ? "Fuel" : "Battery",
-          result.weights.energy_lb,
-          result.weights.takeoff_lb
-        ),
-        row("Empty (no payload, no energy)", result.weights.empty_lb, result.weights.takeoff_lb),
-        { ...row("Take-off", result.weights.takeoff_lb, result.weights.takeoff_lb), emphasis: true },
-      ]
-    : [];
-
-  const asymptote = result
-    ? 1 - (result.scaling_fraction_sum - result.energy_mass_fraction)
-    : null;
-
-  const check = result?.empty_weight_check ?? null;
-
-  /*
-   * The sweep runs to 97% of the asymptote, where the weight is unbounded by
-   * construction, so plotting all of it would flatten everything left of the
-   * design point onto the axis.
-   */
-  const plotted = result
-    ? result.sweep.filter(
-        (point) => point.takeoff_lb <= 3 * result.weights.takeoff_lb
-      )
-    : [];
-  const axisCeiling = result
-    ? 1.1 *
-      Math.max(
-        result.weights.takeoff_lb,
-        ...plotted.map((point) => point.takeoff_lb)
-      )
-    : 0;
-  const diverged = solved && result && Math.abs(result.weights.takeoff_lb - carried) > 1;
+  const energyName = fuelled ? "Fuel" : "Battery";
 
   const carryForward = () => {
-    if (!result || !submitted) return;
+    if (!result || !request) return;
     setCarried(result.weights.takeoff_lb);
     setEmptyWeightFraction(result.empty_weight_fraction);
     // Fuel is what the later sheets tank and burn; a battery is neither, and
     // an electric aircraft lands at the weight it took off at.
     setFuelFraction(fuelled ? result.energy_mass_fraction : 0);
     setCruiseFraction(fuelled ? 1 - result.energy_mass_fraction : 1);
-    const { mission } = submitted.energy;
+    const { mission } = request.energy;
     if (mission) {
       let distanceNm: number | null | undefined = null;
       if (mission.objective === "range") {
@@ -448,18 +192,29 @@ export default function UasSizing() {
     setCommitted((current) => ({ ...current, mtow: true }));
   };
 
-  const derivedHints = result && submitted ? derivedTex(submitted, result) : null;
-
-  const section = (
-    key: SectionKey,
-    title: string,
-    children: ReactNode
-  ) => {
-    const group = FIELD_GROUPS[key].filter((f) => fields.includes(f));
-    const counts = sheet.countsIn(group);
-    const outstanding = group.filter(
-      (f) => sheet.statusOf(f) === "provisional"
+  const status = (field: NumericField) => sheet.statusOf(field);
+  const entryRow = (field: NumericField) => {
+    const estimate = status(field) === "provisional";
+    return (
+      <EntryRow
+        key={field}
+        id={`uas-${field}`}
+        spec={entryHint(field, estimate)}
+        value={values[field]}
+        error={
+          sheet.errors[field] ??
+          (status(field) === "unresolved" ? "Enter a number." : null)
+        }
+        estimate={estimate}
+        placeholder={FIELDS[field].optional ? "Not known" : undefined}
+        onChange={(value) => sheet.setField(field, value)}
+        onConfirm={() => sheet.confirm([field])}
+      />
     );
+  };
+  const section = (key: SectionKey, title: string, choices?: ReactNode) => {
+    const group = FIELD_GROUPS[key].filter((field) => fields.includes(field));
+    const counts = sheet.countsIn(group);
     return (
       <InputSection
         open={sheet.openSections[key]}
@@ -468,70 +223,87 @@ export default function UasSizing() {
         unresolved={counts.unresolved}
         onToggle={(open) => sheet.toggleSection(key, open)}
       >
-        {children}
-        {outstanding.length > 1 ? (
-          <div className="px-[18px] pb-[2px] pt-[4px] text-right">
-            <button
-              className="font-mono text-tag font-medium tracking-band text-accent hover:text-accent-dark"
-              data-testid={`confirm-all-${key}`}
-              type="button"
-              onClick={() => sheet.confirm(outstanding)}
-            >
-              CONFIRM ALL {outstanding.length} →
-            </button>
-          </div>
-        ) : null}
-        {group.map((field) => (
-          <EntryRow
-            error={sheet.errors[field]}
-            field={field}
-            key={field}
-            status={sheet.statusOf(field)}
-            value={values[field]}
-            onChange={(value) => sheet.setField(field, value)}
-            onConfirm={() => sheet.confirm([field])}
-          />
-        ))}
+        {choices}
+        {group.map(entryRow)}
       </InputSection>
     );
   };
+  const select = (field: SelectField) => (value: string) =>
+    sheet.setSelect(field, value);
 
-  const select = (field: SelectField) => (value: string) => sheet.setSelect(field, value);
+  let problem = sheet.notice;
+  if (query.error && request)
+    problem =
+      query.error instanceof UasSizingError
+        ? query.error.message
+        : "The weight could not be calculated. Change an entry to try again.";
+
+  const differs = result && Math.abs(result.weights.takeoff_lb - carried) > 1;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-paper bg-draft bg-grid-32 font-sans text-value text-ink">
-      <div className="grid min-h-0 flex-1 grid-cols-[296px_1fr_300px]">
-        {/* Entry rail */}
-        <aside className="flex min-h-0 flex-col overflow-y-auto border-r border-rule-mid bg-panel pb-6">
-          <div className="flex items-baseline justify-between px-[18px] pb-[10px] pt-4">
-            <span className="font-mono text-label font-medium tracking-label text-ink-label">
-              ENTRIES
-            </span>
-            <button
-              className="font-mono text-label tracking-band text-ink-faint hover:text-accent"
-              type="button"
-              onClick={sheet.reset}
-            >
-              RESET SHEET
-            </button>
-          </div>
-
-          {section("fixed", "FIXED WEIGHTS", null)}
-          {section("fractions", "SCALING FRACTIONS", null)}
+    <SheetFrame
+      title={
+        result
+          ? `Takeoff weight comes to ${pounds(result.weights.takeoff_lb)}`
+          : "Takeoff weight"
+      }
+      note={
+        result
+          ? `Every extra pound carried adds ${nf(
+              result.weight_escalation_factor,
+              1
+            )} lb to it.`
+          : undefined
+      }
+      attention={
+        result && (differs || !committed) ? (
+          <Attention
+            title={
+              differs
+                ? `Later sheets still use ${pounds(carried)}`
+                : "Later sheets wait for this weight"
+            }
+            action={`Use ${pounds(result.weights.takeoff_lb)}`}
+            onAction={carryForward}
+          />
+        ) : null
+      }
+      estimates={sheet.provisional.map((field) => ({
+        label: FIELDS[field].label,
+        confirm: () => sheet.confirm([field]),
+      }))}
+      results={[
+        {
+          label: "Takeoff weight",
+          value: result ? `${nf(result.weights.takeoff_lb, 1)} lb` : null,
+          hint: hints?.takeoff,
+        },
+        {
+          label: isJet ? "Thrust needed" : "Power needed",
+          value: result
+            ? isJet
+              ? `${nf(result.required_thrust_lbf, 1)} lbf`
+              : `${nf(result.required_power_hp, 1)} hp`
+            : null,
+          hint: hints?.power,
+        },
+      ]}
+      entries={
+        <>
+          {section("fixed", "Fixed weights")}
+          {section("fractions", "Structure and subsystems")}
           {section(
             "propulsion",
-            "PROPULSION",
+            "Propulsion",
             <>
-              <Segmented
-                id="uas-type"
-                label="TYPE"
+              <Choice
+                label="Type"
                 options={PROPULSION_TYPES}
                 value={values.propulsionType}
                 onChange={select("propulsionType")}
               />
-              <Segmented
-                id="uas-propulsion-mode"
-                label="SIZED"
+              <Choice
+                label="Weight from"
                 options={PROPULSION_MODES}
                 value={values.propulsionMode}
                 onChange={select("propulsionMode")}
@@ -540,19 +312,17 @@ export default function UasSizing() {
           )}
           {section(
             "energy",
-            fuelled ? "FUEL · MISSION" : "BATTERY · MISSION",
+            `${energyName} and mission`,
             <>
-              <Segmented
-                id="uas-energy-mode"
-                label="ENERGY FRACTION"
+              <Choice
+                label={`${energyName} from`}
                 options={ENERGY_MODES}
                 value={values.energyMode}
                 onChange={select("energyMode")}
               />
               {values.energyMode === "mission" ? (
-                <Segmented
-                  id="uas-objective"
-                  label="SEGMENT"
+                <Choice
+                  label="Sized for"
                   options={OBJECTIVES}
                   value={values.objective}
                   onChange={select("objective")}
@@ -562,532 +332,293 @@ export default function UasSizing() {
           )}
           <InputSection
             open={sheet.openSections.aero}
-            title="L/D ESTIMATE · OPTIONAL"
+            title="Estimate lift to drag"
             onToggle={(open) => sheet.toggleSection("aero", open)}
           >
-            {FIELD_GROUPS.aero.map((field) => (
-              <EntryRow
-                error={sheet.errors[field]}
-                field={field}
-                key={field}
-                status={sheet.statusOf(field)}
-                value={values[field]}
-                onChange={(value) => sheet.setField(field, value)}
-                onConfirm={() => sheet.confirm([field])}
-              />
-            ))}
-            <div className="px-[18px] py-[6px]">
-              <ValueRow
-                hint={{
-                  body: "The best lift-to-drag a wetted aspect ratio supports on the chosen Fig. 3.8 curve. Applies only if the aircraft flies at that point.",
-                  tex: String.raw`L/D_{Max} = \sqrt{\frac{\pi \cdot AR_{Wet}}{4 \cdot (C_f/e)}}`,
-                  texValues:
-                    sheet.liftToDragEstimate !== null
-                      ? String.raw`${nf(sheet.liftToDragEstimate, 1)} = \sqrt{\frac{\pi \cdot ${values.wettedAspectRatio}}{4 \cdot ${values.frictionOverSpan}}}`
-                      : undefined,
-                  cite: "Gundlach Eq. 3.58",
-                }}
-                id="uas-ldmax"
-                label="L/D max"
-                value={nf(sheet.liftToDragEstimate, 1)}
-              />
+            {FIELD_GROUPS.aero.map(entryRow)}
+            <CarriedRow
+              id="uas-ldmax"
+              spec={{
+                label: "Best lift to drag",
+                body: "The best lift to drag a wetted aspect ratio supports on the chosen Fig. 3.8 curve. It applies only if the aircraft flies at that point.",
+                tex: String.raw`L/D_{Max} = \sqrt{\frac{\pi \cdot AR_{Wet}}{4 \cdot (C_f/e)}}`,
+                texValues:
+                  sheet.liftToDragEstimate !== null
+                    ? String.raw`${nf(sheet.liftToDragEstimate, 1)} = \sqrt{\frac{\pi \cdot ${values.wettedAspectRatio}}{4 \cdot ${values.frictionOverSpan}}}`
+                    : undefined,
+                cite: "Gundlach Eq. 3.58",
+              }}
+              value={
+                sheet.liftToDragEstimate === null
+                  ? "Not known"
+                  : nf(sheet.liftToDragEstimate, 1)
+              }
+            />
+            <div className="px-5 py-1.5">
               <button
-                className="mt-1 font-mono text-label tracking-band text-accent hover:text-accent-dark disabled:text-ink-faint"
+                className={QUIET_BUTTON}
                 disabled={sheet.liftToDragEstimate === null}
                 type="button"
                 onClick={sheet.adoptLiftToDragEstimate}
               >
-                USE AS L/D →
+                Use as lift to drag
               </button>
             </div>
           </InputSection>
-        </aside>
-
-        {/* Body */}
-        <main className="flex min-h-0 min-w-0 flex-col overflow-y-auto">
-          <div className="grid flex-none grid-cols-[repeat(4,1fr)_128px] gap-px border-b border-rule-mid bg-rule-cell">
-            <Readout
-              hint={derivedHints?.takeoff}
-              id="uas-readout-wto"
-              label="TAKE-OFF WEIGHT"
-              unit="lb"
-              value={solved ? nf(result.weights.takeoff_lb, 1) : "—"}
-              accent
-            />
-            <Readout
-              hint={derivedHints?.wef}
-              id="uas-readout-wef"
-              label="WEIGHT ESCALATION"
-              unit="lb / lb fixed"
-              value={solved ? nf(result.weight_escalation_factor, 2) : "—"}
-            />
-            <Readout
-              hint={derivedHints?.sum}
-              id="uas-readout-sum"
-              label="Σ SCALING FRACTIONS"
-              value={solved ? nf(result.scaling_fraction_sum, 3) : "—"}
-            />
-            <Readout
-              hint={derivedHints?.power}
-              id="uas-readout-power"
-              label={isJet ? "THRUST REQUIRED" : "POWER REQUIRED"}
-              unit={isJet ? "lbf" : "hp"}
-              value={
-                solved
-                  ? nf(isJet ? result.required_thrust_lbf : result.required_power_hp, 1)
-                  : "—"
-              }
-            />
-            <button
-              className={`flex items-center justify-center font-mono text-note font-medium tracking-band transition-colors ${
-                sheet.isStale
-                  ? "bg-accent text-white hover:bg-accent-dark"
-                  : "bg-panel text-ink-faint"
-              } disabled:bg-panel disabled:text-ink-faint`}
-              disabled={query.isFetching || !sheet.isStale}
-              type="button"
-              onClick={sheet.solve}
-            >
-              {solveLabel}
-            </button>
-          </div>
-
-          {Object.keys(sheet.errors).length > 0 ||
-          sheet.unresolved.length > 0 ||
-          sheet.provisional.length > 0 ? (
-            <div
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-accent bg-accent-wash px-[14px] py-2 font-mono text-note text-accent-dark"
-              role="alert"
-            >
-              <span className="font-medium tracking-band">CHECK INPUT</span>
-              {sheet.unresolved.length > 0 ? (
-                <span>
-                  {sheet.unresolved.length} required{" "}
-                  {sheet.unresolved.length === 1 ? "entry is" : "entries are"} blank:{" "}
-                  {sheet.unresolved.map((f) => FIELDS[f].label).join(", ")}.
-                </span>
-              ) : null}
-              {sheet.provisional.length > 0 ? (
-                <span>
-                  {sheet.provisional.length} provisional{" "}
-                  {sheet.provisional.length === 1 ? "entry needs" : "entries need"}{" "}
-                  confirming or replacing:{" "}
-                  {sheet.provisional.map((f) => FIELDS[f].label).join(", ")}.
-                </span>
-              ) : null}
-              {Object.values(sheet.errors).map((message) => (
-                <span key={message}>{message}</span>
-              ))}
-            </div>
-          ) : null}
-
-          {sheet.notice || serviceNotice ? (
-            <div
-              className="flex items-center gap-3 border-b border-accent bg-accent-wash px-[14px] py-2 font-mono text-note text-accent-dark"
-              role="alert"
-            >
-              <span className="font-medium tracking-band">SOLVE ERROR</span>
-              <span>{sheet.notice ?? serviceNotice}</span>
-            </div>
-          ) : null}
-
-          {solved && result.warnings.length > 0
-            ? result.warnings.map((warning) => (
-                <div
-                  className="flex items-center gap-3 border-b border-rule-mid bg-panel px-[14px] py-2 font-mono text-note text-ink"
-                  key={warning}
-                  role="status"
-                >
-                  <span className="font-medium tracking-band">NOTE</span>
-                  <span>{warning}</span>
-                </div>
-              ))
-            : null}
-
-          <div className="flex min-w-0 flex-col gap-4 px-6 pb-6 pt-5">
-            <div>
-              <div className="mb-[7px] font-mono text-label font-medium tracking-label text-ink-faint">
-                SHEET 01 / UAS MTOW · {aircraftTypeLabel(sheet.aircraftType).toUpperCase()}
-              </div>
-              <div className="text-sheet">Weight sizing — fixed weights and mass fractions</div>
-            </div>
-
-            {solved ? (
-              <figure className="m-0 border border-rule bg-field">
-                <figcaption>
-                  <FigureExplainer
-                    body="Take-off weight against the energy mass fraction with every other fraction held. The curve is a hyperbola, and the dashed line is where the scaling fractions sum to one and no weight closes at all. The accent point is this design."
-                    cite="Gundlach Eq. 3.18, Fig. 3.6"
-                    id="uas-figure"
-                    label="FIG. 1.1 · Wto AGAINST ENERGY FRACTION"
-                  />
-                </figcaption>
-                <div className="p-3">
-                  <Plot
-                    useResizeHandler
-                    className="h-[340px] w-full"
-                    config={{ displayModeBar: false, responsive: true }}
-                    data={[
-                      {
-                        x: plotted.map((p) => p.energy_mass_fraction),
-                        y: plotted.map((p) => p.takeoff_lb),
-                        type: "scatter",
-                        mode: "lines",
-                        line: { color: tokens.colors.accent.DEFAULT, width: 2 },
-                        name: "Mass fractions",
-                      },
-                      {
-                        x: [result.energy_mass_fraction],
-                        y: [result.weights.takeoff_lb],
-                        type: "scatter",
-                        mode: "markers",
-                        marker: { color: tokens.colors.accent.DEFAULT, size: 10 },
-                        name: "Design point",
-                        showlegend: false,
-                      },
-                    ]}
-                    layout={{
-                      autosize: true,
-                      margin: { l: 68, r: 24, t: 18, b: 60 },
-                      paper_bgcolor: tokens.colors.field,
-                      plot_bgcolor: tokens.colors.field,
-                      font: { family: MONO, size: 10, color: tokens.colors.ink.muted },
-                      xaxis: {
-                        ...AXIS,
-                        range: [0, asymptote ?? 1],
-                        title: {
-                          text: fuelled ? "FUEL MASS FRACTION" : "BATTERY MASS FRACTION",
-                          font: { color: tokens.colors.ink.DEFAULT, size: 10 },
-                        },
-                      },
-                      yaxis: {
-                        ...AXIS,
-                        range: [0, axisCeiling],
-                        title: {
-                          text: "Wto  [lb]",
-                          font: { color: tokens.colors.ink.DEFAULT, size: 10 },
-                        },
-                      },
-                      legend: { orientation: "h", y: -0.22, x: 0, font: { family: MONO, size: 10 } },
-                      shapes: [
-                        ...(asymptote !== null
-                          ? [
-                              {
-                                type: "line" as const,
-                                x0: asymptote,
-                                x1: asymptote,
-                                y0: 0,
-                                y1: 1,
-                                yref: "paper" as const,
-                                line: { color: tokens.colors.ink.DEFAULT, width: 1, dash: "dash" as const },
-                              },
-                            ]
-                          : []),
-                        {
-                          type: "line" as const,
-                          x0: 0,
-                          x1: result.energy_mass_fraction,
-                          y0: result.weights.takeoff_lb,
-                          y1: result.weights.takeoff_lb,
-                          line: { color: tokens.colors.ink.faint, width: 1, dash: "dot" as const },
-                        },
-                        {
-                          type: "line" as const,
-                          x0: result.energy_mass_fraction,
-                          x1: result.energy_mass_fraction,
-                          y0: 0,
-                          y1: result.weights.takeoff_lb,
-                          line: { color: tokens.colors.ink.faint, width: 1, dash: "dot" as const },
-                        },
-                      ],
-                      annotations: [
-                        {
-                          x: result.energy_mass_fraction,
-                          y: result.weights.takeoff_lb,
-                          text: `${nf(result.weights.takeoff_lb, 0)} lb`,
-                          showarrow: false,
-                          xanchor: "right",
-                          yanchor: "bottom",
-                          xshift: -10,
-                          yshift: 8,
-                          font: { family: MONO, size: 11, color: tokens.colors.accent.DEFAULT },
-                        },
-                      ],
-                    }}
-                  />
-                </div>
-              </figure>
-            ) : (
-              <div className="border border-rule bg-field px-6 py-8">
-                <p className="font-mono text-label font-medium tracking-label text-ink-faint">
-                  AWAITING SOLVE
-                </p>
-                <p className="mt-3 max-w-[520px] text-body text-ink-muted">
-                  Fill the fixed weights, the two scaling fractions, the propulsion
-                  and the mission on the left, then press SOLVE. The take-off
-                  weight closes in one expression: the fixed weights over one minus
-                  the fractions that scale with the aircraft.
-                </p>
-              </div>
-            )}
-
-            {solved ? (
-              <div className="grid grid-cols-[1fr_300px] gap-4">
-                <div className="border border-rule bg-field">
-                  <div className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                    WEIGHT GROUPS AT THE SOLVED TAKE-OFF WEIGHT
-                  </div>
-                  <WeightTable rows={rows} />
-                </div>
-                <dl className="m-0 border border-rule bg-field px-4 py-2">
-                  <ValueRow
-                    hint={derivedHints?.propulsion}
-                    id="uas-mf-prop"
-                    label="Propulsion fraction"
-                    value={nf(result.propulsion_mass_fraction, 4)}
-                  />
-                  <ValueRow
-                    hint={derivedHints?.energy}
-                    id="uas-mf-energy"
-                    label={fuelled ? "Fuel fraction" : "Battery fraction"}
-                    value={nf(result.energy_mass_fraction, 4)}
-                  />
-                  <ValueRow
-                    hint={{
-                      body: "Everything that is neither payload nor stored energy: structure, subsystems, propulsion, avionics and other fixed weight over take-off weight. This is what carries to the weights sheet.",
-                      typical: "Fig. 3.2: 0.3–0.85 for fixed-wing unmanned aircraft.",
-                      tex: String.raw`MF_{Empty} = \frac{W_{TO} - W_{PL} - W_{Energy}}{W_{TO}}`,
-                      cite: "Gundlach Eq. 3.1",
-                    }}
-                    id="uas-mf-empty"
-                    label="Empty fraction"
-                    value={nf(result.empty_weight_fraction, 4)}
-                  />
-                  {result.installed_power_to_weight !== null ? (
-                    <ValueRow
-                      hint={{
-                        body: "Rated power of the chosen engine over the solved take-off weight, against the power-to-weight the design asked for.",
-                        cite: "Gundlach Fig. 3.6",
-                      }}
-                      id="uas-installed-pw"
-                      label="Installed P/W"
-                      value={`${nf(result.installed_power_to_weight, 4)} hp/lb`}
-                    />
-                  ) : null}
-                  {result.installed_thrust_to_weight !== null ? (
-                    <ValueRow
-                      hint={{
-                        body: "Static thrust of the chosen engines over the solved take-off weight, against the thrust-to-weight the design asked for.",
-                        cite: "Gundlach Fig. 3.6",
-                      }}
-                      id="uas-installed-tw"
-                      label="Installed T/W"
-                      value={nf(result.installed_thrust_to_weight, 4)}
-                    />
-                  ) : null}
-                  {result.battery_mass_kg !== null ? (
-                    <>
-                      <ValueRow
-                        hint={{
-                          body: "The battery pack the fraction amounts to, as a mass.",
-                          tex: String.raw`M_{Batt} = MF_{Batt} \cdot W_{TO} / g`,
-                          cite: "Gundlach Eq. 3.48",
-                        }}
-                        id="uas-battery-mass"
-                        label="Battery mass"
-                        value={`${nf(result.battery_mass_kg, 3)} kg`}
-                      />
-                      <ValueRow
-                        hint={{
-                          body: "Energy the mission can actually draw from that pack, after heating losses and the permitted depth of discharge.",
-                          tex: String.raw`Energy_{Batt} = E_{Spec} \cdot M_{Batt} \cdot \eta_{Batt} \cdot f_{Usable}`,
-                          cite: "Gundlach Eq. 3.38",
-                        }}
-                        id="uas-usable-energy"
-                        label="Usable energy"
-                        value={`${nf(result.usable_energy_wh, 0)} Wh`}
-                      />
-                    </>
-                  ) : null}
-                </dl>
-              </div>
-            ) : null}
-          </div>
-        </main>
-
-        {/* Variants rail */}
-        <aside className="flex min-h-0 flex-col border-l border-rule-mid bg-panel">
-          <div className="flex items-baseline justify-between px-[18px] pb-[10px] pt-4">
-            <span className="font-mono text-label font-medium tracking-label text-ink-label">
-              VARIANTS
-            </span>
-            <span className="font-mono text-label text-accent">1 METHOD</span>
-          </div>
-
-          <div className="block w-full border-t border-rule-soft bg-accent-wash px-[18px] py-[11px] text-left shadow-carried">
-            <div className="mb-[7px] flex items-baseline justify-between">
-              <span className="text-body">Gundlach · mass fractions</span>
-              <span className="font-mono text-value font-medium text-accent">
-                {solved ? nf(result.weights.takeoff_lb, 0) : "—"}
-                {solved ? <span className="text-ink-faint"> lb</span> : null}
-              </span>
-            </div>
-            <div className="font-mono text-micro text-ink-faint">PRIMARY · EQ. 3.18</div>
-          </div>
-
-          {/*
-            * Raymer's statistical empty-weight fraction, read at the weight
-            * this sheet solved. Not a second take-off weight: his Eq. 3.4
-            * closure divides crew plus payload by what the fractions leave,
-            * and an unmanned aircraft has no crew, so a drone whose sensor is
-            * its avionics empties that numerator and the solve runs off to
-            * the singularity. A fraction against a fraction has no numerator
-            * and nothing to extrapolate.
-            */}
-          <div className="border-t border-rule-mid px-[18px] py-[13px]">
-            <div className="mb-[9px] flex items-baseline justify-between">
-              <span className="font-mono text-label font-medium tracking-label text-ink-label">
-                EMPTY WEIGHT CHECK
-              </span>
-              <Hint
-                inputId="uas-empty-check"
-                spec={{
-                  label: "Empty weight check",
-                  body: "Raymer fitted empty weight against take-off weight across each aircraft class, unmanned ones included. Read at the weight this sheet solved, his curve says what a drone of this class usually keeps for itself. A design well under it is claiming a lighter airframe, propulsion and equipment than the fleet it is being compared with.",
-                  typical:
-                    "Gundlach Fig. 3.2 records 0.30-0.85 across fixed-wing unmanned aircraft.",
-                  tex: String.raw`W_e/W_0 = A \cdot W_0^{\,C}`,
-                  texValues:
-                    check && result
-                      ? String.raw`${nf(check.statistical_fraction, 3)} = ${check.a} \cdot ${nf(
-                          result.weights.takeoff_lb,
-                          0
-                        )}^{\,${check.c}}`
-                      : undefined,
-                  cite: "Raymer Table 3.1",
-                }}
-              />
-            </div>
-            <dl className="m-0">
-              <ValueRow
-                id="uas-check-design"
-                label="This design"
-                value={solved && check ? nf(check.design_fraction, 3) : "—"}
-              />
-              <ValueRow
-                id="uas-check-statistical"
-                label={
-                  check
-                    ? `Raymer ${aircraftTypeLabel(check.category)}`
-                    : "Raymer Table 3.1"
-                }
-                value={solved && check ? nf(check.statistical_fraction, 3) : "—"}
-              />
-            </dl>
-            {solved ? (
-              <p className="mt-[9px] font-mono text-micro leading-[1.5] text-ink-faint">
-                {check
-                  ? describeCheck(check)
-                  : "RAYMER TABULATES NO ROW FOR THIS CATEGORY"}
-              </p>
-            ) : null}
-          </div>
-
-          {solved ? (
-            <div className="flex flex-col gap-[9px] border-t border-rule-mid px-[18px] py-[14px]">
-              {diverged ? (
-                <p className="text-note leading-5 text-accent-dark">
-                  Sheet 02 is sizing against {nf(carried, 0)} lb, not the{" "}
-                  {nf(result.weights.takeoff_lb, 0)} lb solved here.
-                </p>
-              ) : null}
-              <button
-                className="border border-accent bg-accent px-3 py-[8px] font-mono text-[10.5px] font-medium tracking-band text-white transition-colors hover:bg-accent-dark"
-                type="button"
-                onClick={carryForward}
-              >
-                CARRY {nf(result.weights.takeoff_lb, 0)} LB FORWARD
-              </button>
-            </div>
-          ) : null}
-
-          <div className="mt-auto flex flex-col gap-[9px] border-t border-rule-mid px-[18px] py-[14px]">
-            <div className="flex justify-between font-mono text-note text-ink-label">
-              <span>CARRIED FWD</span>
-              <span className="text-accent">GUNDLACH</span>
-            </div>
-            <div className="flex justify-between font-mono text-note text-ink-label">
-              <span>LATER SHEETS USE</span>
-              <span className={diverged ? "text-accent-dark" : "text-ink"}>
-                {nf(carried, 0)} lb
-              </span>
-            </div>
-            {solved && !diverged ? (
-              <p className="font-mono text-micro text-ink-faint">
-                SHEET 02 IS SIZING AGAINST THIS WEIGHT
-              </p>
-            ) : null}
-          </div>
-        </aside>
-      </div>
-    </div>
+          <ResetButton onClick={sheet.reset}>Reset entries</ResetButton>
+        </>
+      }
+    >
+      {result ? (
+        <UasResults
+          result={result}
+          energyName={energyName}
+          hints={hints!}
+        />
+      ) : request && query.isFetching ? (
+        <p className="m-0">Calculating…</p>
+      ) : (
+        <Blocked
+          waiting={[
+            ...sheet.unresolved,
+            ...sheet.provisional,
+            ...(Object.keys(sheet.errors) as NumericField[]),
+          ].map((field) => ({ path: null, need: FIELDS[field].label }))}
+          problems={problem ? [problem] : []}
+        />
+      )}
+    </SheetFrame>
   );
 }
 
-function row(group: string, pounds: number, takeoff: number): DisplayRow {
-  return {
-    id: group,
-    group,
-    fraction: nf(takeoff > 0 ? pounds / takeoff : NaN, 4),
-    lb: nf(pounds, 2),
-    kg: nf(pounds * KG_PER_LB, 3),
-  };
-}
-
-/** Which way the design sits against the statistics, and by how much. */
-function describeCheck(check: UasEmptyWeightCheck): string {
-  const points = (check.design_fraction - check.statistical_fraction) * 100;
-  if (Math.abs(points) < 2.5) return "IN LINE WITH THE CLASS";
-  const direction = points < 0 ? "LIGHTER" : "HEAVIER";
-  return `${Math.abs(points).toFixed(0)} POINTS ${direction} THAN THE CLASS`;
-}
-
-function Readout({
-  id,
-  label,
-  unit,
-  value,
-  hint,
-  accent = false,
+function UasResults({
+  result,
+  energyName,
+  hints,
 }: {
-  id: string;
-  label: string;
-  unit?: string;
-  value: string;
-  hint?: Omit<HintSpec, "label">;
-  accent?: boolean;
+  result: UasSizingResult;
+  energyName: string;
+  hints: DerivedHints;
 }) {
+  const { weights, empty_weight_check: check } = result;
+  const limit = 1 - (result.scaling_fraction_sum - result.energy_mass_fraction);
+  // Near the limit the weight has no bound, so the rest would lie flat.
+  const plotted = result.sweep.filter(
+    (point) => point.takeoff_lb <= 3 * weights.takeoff_lb
+  );
+  const highest = Math.max(
+    weights.takeoff_lb,
+    ...plotted.map((point) => point.takeoff_lb)
+  );
+  const parts: [name: string, lb: number, total?: boolean][] = [
+    ["Payload", weights.payload_lb],
+    ["Avionics", weights.avionics_lb],
+    ["Other fixed weight", weights.other_lb],
+    ["Structure", weights.structure_lb],
+    ["Subsystems", weights.subsystems_lb],
+    ["Propulsion", weights.propulsion_lb],
+    [energyName, weights.energy_lb],
+    ["Takeoff weight", weights.takeoff_lb, true],
+    [`Empty, without payload or ${energyName.toLowerCase()}`, weights.empty_lb],
+  ];
+
   return (
-    <div className="flex flex-col gap-[6px] bg-paper px-[14px] py-[10px]">
-      <div className="flex items-center gap-[6px] font-mono text-label tracking-band text-ink-label">
-        {label}
-        {hint ? <Hint inputId={id} spec={{ ...hint, label }} /> : null}
+    <>
+      <Figure
+        id="uas-figure"
+        title={`Takeoff weight by ${energyName.toLowerCase()} fraction`}
+        body="Every other fraction is held. At the dashed line the fractions sum to one, and no weight closes."
+        cite="Gundlach Eq. 3.18, Fig. 3.6"
+      >
+        <SheetChart
+          label={`Takeoff weight against the ${energyName.toLowerCase()} share of it, with this design marked and the share past which no weight closes`}
+          x={`${energyName} share of takeoff weight`}
+          y="Takeoff weight, lb"
+          lines={[
+            {
+              name: "",
+              x: plotted.map((point) => point.energy_mass_fraction),
+              y: plotted.map((point) => point.takeoff_lb),
+              main: true,
+            },
+            {
+              name: "No weight closes",
+              x: [limit, limit],
+              y: [0, highest],
+              limit: true,
+            },
+          ]}
+          points={[
+            {
+              name: "This design",
+              x: result.energy_mass_fraction,
+              y: weights.takeoff_lb,
+              main: true,
+            },
+          ]}
+        />
+      </Figure>
+
+      <Panel flush title="Weight of each part">
+        <DataTable
+          columns={WEIGHT_COLUMNS}
+          rows={parts.map(([group, lb, total]) => ({
+            id: group,
+            chosen: total,
+            cells: {
+              group,
+              fraction: `${nf((lb / weights.takeoff_lb) * 100, 1)}%`,
+              lb: nf(lb, 1),
+              kg: nf(lb * KG_PER_LB, 1),
+            },
+          }))}
+        />
+      </Panel>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel title="Fractions of takeoff weight" className="self-start">
+          <dl className="m-0">
+            <ValueRow
+              hint={hints.propulsion}
+              id="uas-mf-prop"
+              label="Propulsion"
+              value={nf(result.propulsion_mass_fraction, 4)}
+            />
+            <ValueRow
+              hint={hints.energy}
+              id="uas-mf-energy"
+              label={energyName}
+              value={nf(result.energy_mass_fraction, 4)}
+            />
+            <ValueRow
+              hint={EMPTY_FRACTION_HINT}
+              id="uas-mf-empty"
+              label="Empty"
+              value={nf(result.empty_weight_fraction, 4)}
+            />
+            <ValueRow
+              hint={hints.sum}
+              id="uas-readout-sum"
+              label="Everything that grows with the aircraft"
+              value={nf(result.scaling_fraction_sum, 3)}
+            />
+            <ValueRow
+              hint={hints.wef}
+              id="uas-readout-wef"
+              label="Weight added by each extra pound"
+              value={`${nf(result.weight_escalation_factor, 2)} lb`}
+            />
+            {result.installed_power_to_weight !== null ? (
+              <ValueRow
+                hint={{
+                  body: "Rated power of the chosen engine over the takeoff weight. Compare it with the power to weight you asked for.",
+                  cite: "Gundlach Fig. 3.6",
+                }}
+                id="uas-installed-pw"
+                label="Installed power to weight"
+                value={`${nf(result.installed_power_to_weight, 4)} hp/lb`}
+              />
+            ) : null}
+            {result.installed_thrust_to_weight !== null ? (
+              <ValueRow
+                hint={{
+                  body: "Static thrust of the chosen engines over the takeoff weight. Compare it with the thrust to weight you asked for.",
+                  cite: "Gundlach Fig. 3.6",
+                }}
+                id="uas-installed-tw"
+                label="Installed thrust to weight"
+                value={nf(result.installed_thrust_to_weight, 4)}
+              />
+            ) : null}
+            {result.battery_mass_kg !== null ? (
+              <>
+                <ValueRow
+                  hint={{
+                    body: "The battery pack the fraction amounts to, as a mass.",
+                    tex: String.raw`M_{Batt} = MF_{Batt} \cdot W_{TO} / g`,
+                    cite: "Gundlach Eq. 3.48",
+                  }}
+                  id="uas-battery-mass"
+                  label="Battery mass"
+                  value={`${nf(result.battery_mass_kg, 3)} kg`}
+                />
+                <ValueRow
+                  hint={{
+                    body: "Energy the mission can draw from that pack, after heating losses and the permitted depth of discharge.",
+                    tex: String.raw`Energy_{Batt} = E_{Spec} \cdot M_{Batt} \cdot \eta_{Batt} \cdot f_{Usable}`,
+                    cite: "Gundlach Eq. 3.38",
+                  }}
+                  id="uas-usable-energy"
+                  label="Usable energy"
+                  value={`${nf(result.usable_energy_wh, 0)} Wh`}
+                />
+              </>
+            ) : null}
+          </dl>
+        </Panel>
+
+        {/* Raymer's own takeoff weight needs a crew, which this has not got. */}
+        <Panel
+          title="Empty weight of similar aircraft"
+          className="self-start"
+          hint={{
+            body: "Raymer fitted empty weight against takeoff weight across each aircraft class, unmanned ones included. A design well under the curve claims a lighter airframe, propulsion and equipment than the aircraft it is compared with.",
+            typical:
+              "Gundlach Fig. 3.2 records 0.30 to 0.85 across fixed-wing unmanned aircraft.",
+            tex: String.raw`W_e/W_0 = A \cdot W_0^{\,C}`,
+            texValues: check
+              ? String.raw`${nf(check.statistical_fraction, 3)} = ${check.a} \cdot ${nf(
+                  weights.takeoff_lb,
+                  0
+                )}^{\,${check.c}}`
+              : undefined,
+            cite: "Raymer Table 3.1",
+          }}
+        >
+          {check ? (
+            <>
+              <dl className="m-0">
+                <ValueRow
+                  id="uas-check-design"
+                  label="This design"
+                  value={nf(check.design_fraction, 3)}
+                />
+                <ValueRow
+                  id="uas-check-statistical"
+                  label="Similar aircraft"
+                  value={nf(check.statistical_fraction, 3)}
+                />
+              </dl>
+              <p className="m-0 mt-2">{describeCheck(check)}</p>
+            </>
+          ) : (
+            <p className="m-0">There is no published figure for this class of aircraft.</p>
+          )}
+        </Panel>
       </div>
-      <div className={`font-mono text-readout ${accent ? "text-accent" : "text-ink"}`}>
-        {value}
-        {unit && value !== "—" ? (
-          <span className="ml-[6px] text-label text-ink-faint">{unit}</span>
-        ) : null}
-      </div>
-    </div>
+
+      <Notes
+        idPrefix="uas"
+        warnings={result.warnings.map((message) => ({
+          key: message,
+          severity: "check",
+          message,
+        }))}
+      />
+    </>
   );
 }
+
+type DerivedHints = Record<
+  "takeoff" | "wef" | "sum" | "power" | "propulsion" | "energy",
+  Omit<HintSpec, "label">
+>;
 
 /** The derived readouts' formulae, symbolic and with this solve's numbers in. */
 function derivedTex(
-  request: NonNullable<ReturnType<typeof useUasSheet>["submitted"]>,
+  request: NonNullable<ReturnType<typeof useUasSheet>["request"]>,
   result: UasSizingResult
-): Record<"takeoff" | "wef" | "sum" | "power" | "propulsion" | "energy", Omit<HintSpec, "label">> {
+): DerivedHints {
   const f = (v: number | null | undefined, d = 3) => nf(v, d);
   const { propulsion, energy } = request;
   const jet = propulsion.type === "jet";
@@ -1153,7 +684,7 @@ function derivedTex(
       cite: "Gundlach Eq. 3.18",
     },
     wef: {
-      body: "Pounds of take-off weight every extra pound of fixed weight costs. The book puts the limit a programme can live with at 8–10.",
+      body: "Pounds of takeoff weight every extra pound of fixed weight costs. The book puts the limit a program can live with at 8–10.",
       tex: String.raw`WEF = \frac{1}{1 - (MF_{Struct} + MF_{Subs} + MF_{Prop} + MF_{Energy})}`,
       texValues: String.raw`${f(result.weight_escalation_factor, 2)} = \frac{1}{1 - ${f(result.scaling_fraction_sum, 4)}}`,
       cite: "Gundlach Eq. 3.19",
@@ -1177,15 +708,15 @@ function derivedTex(
       cite: "Gundlach Example 3.1",
     },
     propulsion: {
-      body: "Propulsion group over take-off weight. Component weights add, each being the aircraft's power over that component's specific power; the printed Eq. 3.6 sums the ratios instead, which only agrees when one component carries everything.",
+      body: "Propulsion group over takeoff weight. Component weights add, each being the aircraft's power over that component's specific power; the printed Eq. 3.6 sums the ratios instead, which only agrees when one component carries everything.",
       tex: propulsionTex,
       texValues: propulsionValues,
       cite: "Gundlach Eq. 3.6, 3.7, 3.9",
     },
     energy: {
       body: energy.battery
-        ? "Battery over take-off weight, worked in SI as the book insists: specific energy is per kilogram of mass, so the weight fraction divides by g."
-        : "Fuel burned in the sizing segment over take-off weight, from the Breguet form solved for the fraction.",
+        ? "Battery over takeoff weight, worked in SI as the book insists: specific energy is per kilogram of mass, so the weight fraction divides by g."
+        : "Fuel burned in the sizing segment over takeoff weight, from the Breguet form solved for the fraction.",
       tex: energyTex,
       texValues: energyValues,
       cite: energy.battery ? "Gundlach Eq. 3.52, 3.54" : "Gundlach Eq. 3.25, 3.27, 3.33, 3.35",
