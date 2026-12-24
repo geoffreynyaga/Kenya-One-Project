@@ -4,7 +4,7 @@ import type { Part } from "../model/equipment";
 import { LEGEND, PROPELLER } from "./equipmentLegend";
 
 export const massLabel = (kg: number | null) => {
-  if (kg === null) return "—";
+  if (kg === null) return "Not known";
   return kg >= 1 ? `${toText(kg, 2)} kg` : `${toText(kg * 1000, 1)} g`;
 };
 
@@ -28,7 +28,7 @@ export function PartsList({
   const status = (part: Part) => {
     if (part.invalid) return "Invalid position";
     if (flagged.includes(part.id)) return "Check clearance";
-    return part.sizeMm || pointMass(part) ? null : "PROVISIONAL size";
+    return part.sizeMm || pointMass(part) ? null : "Estimated size";
   };
   return (
     <>
@@ -49,9 +49,17 @@ export function PartsList({
                   style={{ background: LEGEND[part.kind].color }}
                 />
                 <span className="truncate">{part.name}</span>
-                <span className="text-ink">{massLabel(part.kg)}</span>
+                <span className="text-ink">
+                  {part.kg === null ? null : massLabel(part.kg)}
+                </span>
                 {note ? (
-                  <span className="col-span-2 col-start-2 text-small font-normal text-accent-dark">
+                  <span
+                    className={`col-span-2 col-start-2 text-small font-normal ${
+                      part.invalid || flagged.includes(part.id)
+                        ? "text-accent-dark"
+                        : "text-attention-line"
+                    }`}
+                  >
                     {note}
                   </span>
                 ) : null}
@@ -83,7 +91,7 @@ export function PartsList({
               aria-hidden="true"
               className="h-2.5 w-2.5 border border-dashed border-ink"
             />
-            PROVISIONAL size
+            Estimated size
           </li>
         ) : null}
         {cg ? (

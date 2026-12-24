@@ -121,7 +121,7 @@ export function RangeFigure({
           value={returning ? "return" : "outbound"}
           onChange={(leg) => setBack(leg === "return")}
           options={[
-            { id: "outbound", label: `Outbound · ${toText(outboundKm)} km` },
+            { id: "outbound", label: `Outbound, ${toText(outboundKm)} km` },
             ...(returns
               ? [
                   {
@@ -130,7 +130,7 @@ export function RangeFigure({
                     label:
                       returnKm === null
                         ? "Return distance not entered"
-                        : `Return · ${toText(returnKm)} km`,
+                        : `Return, ${toText(returnKm)} km`,
                   },
                 ]
               : []),

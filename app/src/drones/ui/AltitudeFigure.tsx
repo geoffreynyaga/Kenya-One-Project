@@ -173,7 +173,7 @@ export function AltitudeFigure({
               strokeWidth="4"
               paintOrder="stroke"
             >
-              Maximum · {format(ceilingM)} above launch
+              Maximum, {format(ceilingM)} above launch
             </text>
           </DragPart>
         )}
@@ -192,7 +192,7 @@ export function AltitudeFigure({
                 from={flight}
                 to={sea}
                 value={asl}
-                label="Above sea level · ASL"
+                label="Above sea level, ASL"
                 left
               />
             )}
@@ -201,13 +201,13 @@ export function AltitudeFigure({
               from={flight}
               to={ground}
               value={format(height)}
-              label="Above ground · AGL"
+              label="Above ground, AGL"
             />
           </>
         )}
         {elevationM !== null && (
           <text x="27" y={sea + 30} fontWeight="600" fill="white">
-            Sea level · 0 {unit}
+            Sea level, 0 {unit}
           </text>
         )}
         <DragPart
@@ -232,7 +232,7 @@ export function AltitudeFigure({
           <text x="474" y={ground + 36} fill="white" fontWeight="600">
             {elevationM === null
               ? "Set launch elevation"
-              : "Launch · " + format(elevationM) + " ASL"}
+              : "Launch, " + format(elevationM) + " ASL"}
           </text>
         </DragPart>
         <DragPart
@@ -258,9 +258,9 @@ export function AltitudeFigure({
               <g stroke="#243b42" strokeWidth="2.2" strokeLinejoin="round">
                 <path
                   d="M-76 -26L-60 -25L-40 -7L27 -10Q66 -10 80 1Q74 12 24 12L-66 4Z"
-                  fill="#ef572f"
+                  fill="#fdfcfa"
                 />
-                <path d="M-27 2L43 0L-13 22L-51 17Z" fill="#bf381e" />
+                <path d="M-27 2L43 0L-13 22L-51 17Z" fill="#dcdad4" />
                 <path d="M22 -9L45 -8L62 -1H19Z" fill="#fff" />
                 <path d="M82 -16V18" strokeLinecap="round" strokeWidth="4" />
               </g>
@@ -270,7 +270,7 @@ export function AltitudeFigure({
               <Grip x={0} y={0} />
               <path
                 d="M0 -18V-55m-8 8l8 -8 8 8"
-                stroke="#b7361f"
+                stroke="#14171a"
                 fill="none"
                 strokeWidth="3"
               />
@@ -289,9 +289,9 @@ export function AltitudeFigure({
         </DragPart>
       </svg>
       <div className="studio-panel absolute inset-x-3 bottom-2 flex flex-wrap justify-center gap-x-5 gap-y-1 px-3 py-1.5 sm:hidden">
-        <span>Launch {elevationM === null ? "—" : format(elevationM)}</span>
-        <span>ASL {asl ?? "—"}</span>
-        <span>AGL {valid ? format(height) : "—"}</span>
+        <span>Launch {elevationM === null ? "not known" : format(elevationM)}</span>
+        <span>ASL {asl ?? "not known"}</span>
+        <span>AGL {valid ? format(height) : "not known"}</span>
       </div>
     </div>
   );

@@ -10,7 +10,7 @@ const LOCKABLE = ["design", "fuselage"];
 
 /**
  * Entry rows in collapsible groups, one group per part of the subject. A closed
- * group says how many rows it hides and how many of those need attention.
+ * group says how many of its rows need attention.
  */
 export function FieldGroups({
   groups,
@@ -27,14 +27,14 @@ export function FieldGroups({
     <>
       {groups.map(({ title, fields }) => {
         const open = !closed.includes(title);
-        const unresolved = fields.filter((field) =>
+        const waiting = fields.filter((field) =>
           problemWith(draft, field)
         ).length;
         return (
           <details
             key={title}
             open={open}
-            className="border-t border-rule-hair py-1 first:border-t-0"
+            className="border-t border-studio-fill py-2 first:border-t-0"
             onToggle={(event) => {
               const shown = event.currentTarget.open;
               setClosed((current) => {
@@ -43,18 +43,13 @@ export function FieldGroups({
               });
             }}
           >
-            <summary className="flex cursor-pointer list-none items-center justify-between px-[18px] py-2 font-semibold text-ink marker:content-none hover:underline">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-2 text-[16px] font-semibold text-ink marker:content-none hover:underline">
               {title}
-              {open ? null : (
-                <span className="text-small font-normal text-ink-muted">
-                  {unresolved ? (
-                    <span className="mr-2 text-accent-dark">
-                      {unresolved} to fix
-                    </span>
-                  ) : null}
-                  {fields.length}
+              {!open && waiting ? (
+                <span className="text-small font-normal text-attention-line">
+                  {waiting} to settle
                 </span>
-              )}
+              ) : null}
             </summary>
             {fields.map((field) => {
               if (field.kind === "sections") return null;

@@ -1,13 +1,13 @@
 import { toText } from "../model/fields";
 import type { MassItem } from "../model/sizing";
 
-/** Each part of the take-off mass as a bar against the largest one. */
+/** Each part of the takeoff mass as a bar against the largest one. */
 export function MassFigure({ items }: { items: MassItem[] }) {
   const total = items.reduce((sum, { kg }) => sum + kg, 0);
   const largest = Math.max(...items.map(({ kg }) => kg));
   return (
     <table className="w-full max-w-[860px] border-collapse">
-      <caption className="mb-4 text-left text-lead text-ink">
+      <caption className="mb-3 text-left text-lead font-semibold text-ink">
         Where the mass goes
       </caption>
       <tbody>

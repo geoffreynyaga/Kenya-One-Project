@@ -26,7 +26,7 @@ export function LaunchStep() {
       title="Launch and landing"
       rail={
         <>
-          <h2 className="m-0 px-[18px] py-2 text-copy font-semibold text-ink">
+          <h2 className="m-0 px-5 py-2 text-copy font-semibold text-ink">
             Launch and transport limits
           </h2>
           {LIMITS.map((limit) => (
@@ -42,7 +42,7 @@ export function LaunchStep() {
       />
       {field ? <ChoiceCards field={field} className={CARDS} /> : null}
       {!field && landing ? (
-        <p className="m-0">Landing · {optionLabel(LANDING, landing)}</p>
+        <p className="m-0">Landing: {optionLabel(LANDING, landing)}</p>
       ) : null}
     </StepFrame>
   );

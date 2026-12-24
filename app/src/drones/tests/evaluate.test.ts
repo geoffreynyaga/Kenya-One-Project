@@ -91,7 +91,7 @@ test("a box deeper than the wing does not fit inside it", () => {
   ).toBe("met");
 });
 
-test("a load picked up on the way sets the loaded mass, not take-off", () => {
+test("a load picked up on the way sets the loaded mass, not takeoff", () => {
   const result = solved({
     payloadMass: "1",
     payloadEvent: "collect",

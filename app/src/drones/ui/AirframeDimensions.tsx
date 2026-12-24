@@ -17,7 +17,7 @@ export function AirframeDimensions({ hasBody }: { hasBody: boolean }) {
   const mm = (field: NumberField, factor: number | null = 1) => {
     const metres = read(field);
     return metres === null || factor === null
-      ? "—"
+      ? "Not known"
       : toText(metres * factor * 1000, 2);
   };
   const depth = ratio === null ? null : ratio / 100;
@@ -48,7 +48,7 @@ export function AirframeDimensions({ hasBody }: { hasBody: boolean }) {
           />
         </dt>
         <dd>
-          Root {mm(ROOT_CHORD, depth)} mm · Tip {mm(TIP_CHORD, depth)} mm
+          Root {mm(ROOT_CHORD, depth)} mm, tip {mm(TIP_CHORD, depth)} mm
         </dd>
       </div>
     </dl>

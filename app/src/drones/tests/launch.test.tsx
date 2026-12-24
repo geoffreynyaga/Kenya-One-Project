@@ -33,7 +33,7 @@ test("launch and landing are stored separately", async () => {
   await user.click(screen.getByRole("radio", { name: /Net/ }));
   await user.click(screen.getByRole("radio", { name: /VTOL/ }));
   expect(screen.queryByText("Landing method")).toBeNull();
-  expect(screen.getByText(/Landing · Vertical/)).toBeVisible();
+  expect(screen.getByText(/Landing: Vertical/)).toBeVisible();
   await waitFor(() =>
     expect(rows.get(study.id)?.draft.choices).toEqual({
       launch: "vtol",
@@ -57,9 +57,9 @@ test("automatic landings ignore a previous catapult recovery", async () => {
   renderDrones("/launch", testStudy({ launch: "catapult", landing: "parachute" }));
   expect(await screen.findByRole("radio", { name: /Parachute/ })).toBeChecked();
   for (const [launch, landing] of [
-    [/Hand launch/, /Landing · Belly or skid/],
-    [/Wheeled takeoff/, /Landing · Wheels/],
-    [/VTOL/, /Landing · Vertical/],
+    [/Hand launch/, /Landing: Belly or skid/],
+    [/Wheeled takeoff/, /Landing: Wheels/],
+    [/VTOL/, /Landing: Vertical/],
   ]) {
     await user.click(screen.getByRole("radio", { name: launch }));
     expect(screen.getByText(landing)).toBeVisible();

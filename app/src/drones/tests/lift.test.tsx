@@ -100,7 +100,7 @@ test("lift motors are chosen on Equipment", async () => {
   const { rows } = renderDrones("/equipment", study);
   await screen.findByText(/Choose the lift motors/);
   await user.selectOptions(screen.getByLabelText("Lift motors"), LIFT);
-  await screen.findByText(/times the take-off weight/);
+  await screen.findByText(/times the takeoff weight/);
   expect(screen.queryByText(/Choose the lift motors/)).toBeNull();
   await vi.waitFor(() =>
     expect(rows.get(study.id)?.draft.choices[LIFT_ID]).toBe(LIFT)

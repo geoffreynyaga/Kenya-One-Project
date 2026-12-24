@@ -97,7 +97,7 @@ test("a study file dropped on the page is imported and opened", async () => {
   const study = await branched();
   const file = dropped(JSON.stringify(exportStudy(study)));
   const { rows } = renderDrones();
-  await screen.findByText("No studies yet");
+  await screen.findByText("No drone studies yet. Create one, or import a study file.");
 
   fireEvent.dragOver(document.body, { dataTransfer: { types: ["text/plain"] } });
   expect(screen.queryByText(/Drop the study file/)).toBeNull();
@@ -125,7 +125,7 @@ test("a study opens on its design", async () => {
 
 test("a drop that is not one study export is refused", async () => {
   renderDrones();
-  await screen.findByText("No studies yet");
+  await screen.findByText("No drone studies yet. Create one, or import a study file.");
   fireEvent.drop(document.body, dropped("{}", "{}"));
   await screen.findByText("Import one study file at a time.");
   fireEvent.drop(document.body, dropped("{}"));

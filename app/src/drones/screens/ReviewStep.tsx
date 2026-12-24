@@ -25,7 +25,7 @@ const columns = [
   column.accessor("value", {
     cell: ({ row }) =>
       row.original.value ?? (
-        <span className="text-accent-dark">{row.original.problem}</span>
+        <span className="text-attention-line">{row.original.problem}</span>
       ),
   }),
 ];
@@ -52,7 +52,11 @@ export function ReviewStep() {
   return (
     <StepFrame
       step="review"
-      title="Mission review"
+      title={
+        open
+          ? `${open} of ${rows.length} requirements still open`
+          : "All requirements entered"
+      }
       alerts={
         open || conflicts.length ? (
           <>
@@ -77,12 +81,8 @@ export function ReviewStep() {
         { label: "Still open", value: `${open}` },
       ]}
     >
-      <table className="mx-auto w-full max-w-[720px] border-collapse">
-        <caption className="mb-3 text-left text-lead font-semibold text-ink">
-          {open
-            ? `${open} of ${rows.length} requirements still open`
-            : "All requirements entered"}
-        </caption>
+      <table className="w-full max-w-[720px] border-collapse">
+        <caption className="sr-only">Mission requirements</caption>
         <tbody>
           {byStep.map((group) => (
             <Fragment key={group.path}>
@@ -101,7 +101,7 @@ export function ReviewStep() {
                 </th>
               </tr>
               {group.rows.map((row) => (
-                <tr key={row.id} className="border-b border-rule-hair">
+                <tr key={row.id} className="border-b border-studio-fill">
                   {row.getVisibleCells().map((cell, index) => (
                     <td
                       key={cell.id}
@@ -112,8 +112,8 @@ export function ReviewStep() {
                       {index &&
                       row.original.value &&
                       problemWith(study.draft, row.original.field) ? (
-                        <span className="mr-3 text-small text-accent-dark">
-                          PROVISIONAL
+                        <span className="mr-3 text-small font-normal text-attention-line">
+                          Estimate
                         </span>
                       ) : null}
                       {flexRender(

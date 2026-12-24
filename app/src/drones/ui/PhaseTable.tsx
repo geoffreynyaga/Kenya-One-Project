@@ -72,7 +72,7 @@ export function PhaseTable({ phases }: { phases: PhaseEnergy[] }) {
         </thead>
         <tbody>
           {table.getRowModel().rows.map((row) => (
-            <tr key={row.id} className="border-b border-rule-soft">
+            <tr key={row.id} className="border-b border-studio-fill">
               {row.getVisibleCells().map((cell) => (
                 <td
                   key={cell.id}

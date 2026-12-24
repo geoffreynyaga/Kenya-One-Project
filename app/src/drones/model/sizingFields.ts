@@ -42,7 +42,7 @@ export const PROPULSION_TYPE: ChoiceField = {
   step: "sizing",
   label: "Propulsion type",
   fallback: "battery",
-  hint: "Energy source used for the Gundlach chapter 3 take-off mass closure. Multi-phase electric Energy checks apply to battery studies.",
+  hint: "Energy source used for the Gundlach chapter 3 takeoff mass closure. Multi-phase electric Energy checks apply to battery studies.",
   options: [
     {
       value: "battery",
@@ -68,7 +68,7 @@ export const PROPULSION_SIZING: ChoiceField = {
   step: "sizing",
   label: "Propulsion mass",
   fallback: "share",
-  hint: "Enter propulsion as a direct share of take-off mass, or derive it from aircraft and component power-to-weight ratios (Gundlach Eqs. 3.6–3.9).",
+  hint: "Enter propulsion as a direct share of takeoff mass, or derive it from aircraft and component power-to-weight ratios (Gundlach Eqs. 3.6–3.9).",
   options: [
     {
       value: "share",
@@ -171,7 +171,7 @@ export const AIRCRAFT_POWER_TO_WEIGHT = field(
   "Aircraft P/W",
   "W/kg",
   positive,
-  "Installed shaft power per kilogram of take-off mass. Multiplied by solved take-off mass to find required power.",
+  "Installed shaft power per kilogram of takeoff mass. Multiplied by solved takeoff mass to find required power.",
   {
     typical: "80 to 250 W/kg for fixed-wing propeller drones",
     cite: `${GUNDLACH}, Eqs. 3.6 and 3.7`,
@@ -182,7 +182,7 @@ export const AIRCRAFT_THRUST_TO_WEIGHT = field(
   "Aircraft T/W",
   "",
   positive,
-  "Installed static thrust divided by take-off weight.",
+  "Installed static thrust divided by takeoff weight.",
   {
     typical: "0.25 to 0.50 for small jet drones",
     cite: `${GUNDLACH}, Eq. 3.9`,

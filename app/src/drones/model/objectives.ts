@@ -26,8 +26,8 @@ const levelEnergy = ({ energy }: Evaluation) =>
 export const OBJECTIVES: Objective[] = [
   {
     id: "mass",
-    label: "Low take-off mass",
-    quantity: "Take-off mass",
+    label: "Low takeoff mass",
+    quantity: "Takeoff mass",
     unit: "kg",
     hint: "Mass as it leaves the ground, with payload and battery.",
     better: -1,

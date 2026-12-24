@@ -33,7 +33,7 @@ export function ObjectivesStep() {
           {OBJECTIVES.map((objective) => (
             <PriorityRow key={objective.id} objective={objective} />
           ))}
-          <div className="mt-2 border-t border-rule-hair pt-2">
+          <div className="mt-2 border-t border-studio-fill pt-2">
             {LIMITS.map((field) => (
               <EntryRow key={field.id} field={field} />
             ))}

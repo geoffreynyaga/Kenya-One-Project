@@ -67,7 +67,7 @@ test("the equipment step confirms component stations and shows the CG", async ()
   await user.click(await screen.findByRole("button", { name: /Confirm layout/ }));
   expect(await screen.findByText("Centre of gravity")).toBeVisible();
   await user.click(screen.getByRole("button", { name: /Radio receiver/ }));
-  expect(screen.getByLabelText("Aft [mm]")).toBeVisible();
+  expect(screen.getByLabelText("Aft mm")).toBeVisible();
 });
 
 const FITTED = {

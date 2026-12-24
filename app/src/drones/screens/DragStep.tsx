@@ -14,13 +14,14 @@ import {
 import { toText, writeChoices } from "../model/fields";
 import { FRICTION } from "../model/sizingFields";
 import { useStudy } from "../state/StudyProvider";
-import { Button, Notice } from "../ui/controls";
+import { Button } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
+import { Unavailable } from "../ui/Unavailable";
 
 const column = createColumnHelper<DragItem>();
 const formatRe = (re: number | null) => {
-  if (re === null) return "—";
+  if (re === null) return "";
   return re >= 1e6 ? `${(re / 1e6).toFixed(2)}M` : `${Math.round(re / 1000)}k`;
 };
 
@@ -43,12 +44,12 @@ export function DragStep() {
       column.accessor("cf", {
         header: "Cf × 10⁴",
         cell: (info) =>
-          info.getValue() === null ? "—" : toText(info.getValue()! * 1e4, 1),
+          info.getValue() === null ? "" : toText(info.getValue()! * 1e4, 1),
       }),
       column.accessor("formFactor", {
         header: "FF",
         cell: (info) =>
-          info.getValue() === null ? "—" : toText(info.getValue()!, 2),
+          info.getValue() === null ? "" : toText(info.getValue()!, 2),
       }),
       column.accessor("cd0", {
         header: "CD0 × 10⁴",
@@ -72,6 +73,12 @@ export function DragStep() {
     getCoreRowModel: getCoreRowModel(),
   });
 
+  const topItem = ok?.items.reduce((top, item) =>
+    item.cd0 > top.cd0 ? item : top
+  );
+  const topName = topItem?.label.replace(/^[A-Z](?=[a-z])/, (first) =>
+    first.toLowerCase()
+  );
   const largest = ok
     ? Math.max(...ok.items.map((item) => item.cd0), ok.excrescenceCd0, 1e-6)
     : 1;
@@ -79,19 +86,24 @@ export function DragStep() {
   return (
     <StepFrame
       step="drag"
-      title="Drag"
+      title={ok ? `Most drag comes from the ${topName}` : "Drag"}
+      note={
+        ok && topItem
+          ? `That is ${Math.round((topItem.cd0 / ok.totalCd0) * 100)}% of the drag without lift.`
+          : undefined
+      }
       summary={[
-        { label: "Zero-lift drag CD0", value: ok && toText(ok.totalCd0, 4) },
+        { label: "Zero-lift drag", value: ok && toText(ok.totalCd0, 4) },
         {
-          label: "Equivalent Cfe",
+          label: "Equivalent friction",
           value: ok && toText(ok.equivalentCfe, 5),
         },
         {
-          label: "Entered Cfe (Sizing)",
+          label: "Friction entered in Sizing",
           value: ok?.enteredCfe !== null && ok ? toText(ok.enteredCfe, 5) : null,
         },
         {
-          label: "Wing MAC Reynolds",
+          label: "Wing Reynolds number",
           value: ok && formatRe(ok.wingMacRe),
         },
       ]}
@@ -129,13 +141,13 @@ export function DragStep() {
         <div className="flex flex-col gap-7">
           <div>
             <h2 className="mb-3 mt-0 text-lead font-semibold text-ink">
-              Component parasite drag build-up
+              Drag without lift, by component
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full max-w-[920px] border-collapse text-copy">
                 <thead>
                   {table.getHeaderGroups().map((group) => (
-                    <tr key={group.id} className="border-b border-rule-hair text-left text-small text-ink-muted">
+                    <tr key={group.id} className="border-b border-studio-fill text-left text-small text-ink-muted">
                       {group.headers.map((header) => (
                         <th key={header.id} className="py-2 pr-4 font-medium">
                           {header.isPlaceholder
@@ -151,7 +163,7 @@ export function DragStep() {
                 </thead>
                 <tbody>
                   {table.getRowModel().rows.map((row) => (
-                    <tr key={row.id} className="border-b border-rule-hair">
+                    <tr key={row.id} className="border-b border-studio-fill">
                       {row.getVisibleCells().map((cell) => (
                         <td key={cell.id} className="py-2 pr-4 text-ink-body">
                           {flexRender(
@@ -162,13 +174,10 @@ export function DragStep() {
                       ))}
                     </tr>
                   ))}
-                  <tr className="border-b border-rule-hair">
-                    <td className="py-2 pr-4 font-medium text-ink">
+                  <tr className="border-b border-studio-fill">
+                    <td colSpan={4} className="py-2 pr-4 font-medium text-ink">
                       Leakage and excrescence
                     </td>
-                    <td className="py-2 pr-4">—</td>
-                    <td className="py-2 pr-4">—</td>
-                    <td className="py-2 pr-4">—</td>
                     <td className="py-2 pr-4 font-semibold text-ink">
                       {toText(ok.excrescenceCd0 * 1e4, 1)}
                     </td>
@@ -177,15 +186,14 @@ export function DragStep() {
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-2.5 pr-4 font-semibold text-ink">Total CD0</td>
-                    <td className="py-2.5 pr-4">—</td>
-                    <td className="py-2.5 pr-4">—</td>
-                    <td className="py-2.5 pr-4">—</td>
+                    <td colSpan={4} className="py-2.5 pr-4 font-semibold text-ink">
+                      Total CD0
+                    </td>
                     <td className="py-2.5 pr-4 font-semibold text-ink">
                       {toText(ok.totalCd0 * 1e4, 1)}
                     </td>
                     <td className="py-2.5 pr-4 text-ink-muted">
-                      CD0 = {toText(ok.totalCd0, 4)} · Swet/Sref ={" "}
+                      CD0 = {toText(ok.totalCd0, 4)}, Swet/Sref ={" "}
                       {toText(ok.wettedM2 / ok.wingAreaM2, 2)}
                     </td>
                   </tr>
@@ -225,7 +233,9 @@ export function DragStep() {
           </table>
         </div>
       ) : (
-        <Notice>{result.status === "blocked" ? result.message : ""}</Notice>
+        <Unavailable>
+          {result.status === "blocked" ? result.message : ""}
+        </Unavailable>
       )}
     </StepFrame>
   );

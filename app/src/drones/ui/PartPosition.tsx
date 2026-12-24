@@ -5,6 +5,7 @@ import { axisKeys, coordinate, keyFor, type Part } from "../model/equipment";
 import { isLocked, readText, toText } from "../model/fields";
 import { outlinesOf } from "../model/mesh";
 import { useStudy } from "../state/StudyProvider";
+import { VALUE_INPUT } from "./controls";
 import { Slider } from "./Slider";
 
 const AXES = ["Aft", "Right", "Up"];
@@ -48,10 +49,10 @@ export function PartPosition({
           <div key={key} className="py-1">
             <label className="flex items-baseline justify-between gap-3">
               <span>
-                {AXES[i]} <span className="text-ink-muted">[mm]</span>
+                {AXES[i]} <span className="text-ink-muted">mm</span>
               </span>
               <input
-                className="w-[84px] border-b border-dashed border-rule bg-transparent pb-0.5 text-right font-medium text-ink outline-none focus:border-ink aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
+                className={VALUE_INPUT}
                 disabled={locked}
                 value={value}
                 inputMode="decimal"

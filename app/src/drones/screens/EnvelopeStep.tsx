@@ -1,16 +1,111 @@
 import { useMemo } from "react";
 
-import { ENVELOPE_FIELDS, flightEnvelope } from "../model/envelope";
+import { LineChart, niceDomain } from "../../components/chart/LineChart";
+import {
+  ENVELOPE_FIELDS,
+  flightEnvelope,
+  type FlightEnvelope,
+} from "../model/envelope";
 import { toText, writeChoices } from "../model/fields";
 import { LOAD_FACTOR } from "../model/spar";
 import { useStudy } from "../state/StudyProvider";
-import { Button, Notice } from "../ui/controls";
+import { Button } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
+import { Unavailable } from "../ui/Unavailable";
 
-const WIDTH = 620;
-const HEIGHT = 290;
-const PAD = { top: 22, right: 24, bottom: 42, left: 54 };
+/** Loads the aircraft can meet, by manoeuvre in ink and by gust in dashes. */
+function EnvelopeChart({ envelope }: { envelope: FlightEnvelope }) {
+  const { manoeuvreCurve, vaKmh, vcKmh, vdKmh, governingLimitG } = envelope;
+  const manoeuvres = [
+    ...manoeuvreCurve.map(({ speedKmh, upperN }) => [speedKmh, upperN]),
+    ...[...manoeuvreCurve]
+      .reverse()
+      .map(({ speedKmh, lowerN }) => [speedKmh, lowerN]),
+  ];
+  const gusts = [
+    [0, 1],
+    [vcKmh, envelope.nGustVcPos],
+    [vdKmh, envelope.nGustVdPos],
+    [vdKmh, envelope.nGustVdNeg],
+    [vcKmh, envelope.nGustVcNeg],
+  ];
+  const loads = [...manoeuvres, ...gusts].map(([, load]) => load);
+  const y = niceDomain(Math.min(...loads), Math.max(...loads) * 1.1);
+  return (
+    <LineChart
+      label={`Load factor against airspeed. The limit load is ${toText(governingLimitG, 2)} g, with manoeuvring speed at ${Math.round(vaKmh)}, cruise at ${Math.round(vcKmh)} and dive at ${Math.round(vdKmh)} kilometres per hour.`}
+      x={niceDomain(0, vdKmh * 1.02)}
+      y={y}
+      xLabel="Equivalent airspeed, km/h"
+      yLabel="Load factor, g"
+      series={[]}
+      behind={(scale) => {
+        const outline = (at: number[][]) =>
+          at.map(([v, n]) => `${scale.x(v)},${scale.y(n)}`).join(" ");
+        const speeds: [string, number][] = [
+          ["Manoeuvring", vaKmh],
+          ["Cruise", vcKmh],
+          ["Dive", vdKmh],
+        ];
+        return (
+          <>
+            <polygon
+              points={outline(manoeuvres)}
+              fill="#fdfcfa"
+              stroke="#14171a"
+              strokeWidth={3}
+              strokeLinejoin="round"
+            />
+            <polygon
+              points={outline(gusts)}
+              fill="none"
+              stroke="#5a6068"
+              strokeWidth={2}
+              strokeDasharray="8 5"
+              strokeLinejoin="round"
+            />
+            <path d={`M${scale.x(0)} ${scale.y(0)}H${scale.x(vdKmh)}`} stroke="#8a8f96" />
+            {speeds.map(([name, at], i) => (
+              <g key={name}>
+                <path
+                  d={`M${scale.x(at)} ${scale.y(y[0])}V${scale.y(0)}`}
+                  stroke="#5a6068"
+                  strokeDasharray="3 5"
+                />
+                <text
+                  x={scale.x(at) - 6}
+                  y={scale.y(y[0]) - 8 - i * 22}
+                  textAnchor="end"
+                  stroke="#f1f0ec"
+                  strokeWidth={5}
+                  paintOrder="stroke"
+                >
+                  {name}
+                </text>
+              </g>
+            ))}
+            <text
+              x={scale.x(vdKmh) + 12}
+              y={scale.y(manoeuvreCurve[manoeuvreCurve.length - 1].upperN) + 5}
+              fill="#14171a"
+              fontWeight={600}
+            >
+              Manoeuvre
+            </text>
+            <text
+              x={scale.x(vdKmh) + 12}
+              y={scale.y(envelope.nGustVdPos) + 5}
+              fontWeight={600}
+            >
+              Gust
+            </text>
+          </>
+        );
+      }}
+    />
+  );
+}
 
 export function EnvelopeStep() {
   const { study, update } = useStudy();
@@ -18,85 +113,41 @@ export function EnvelopeStep() {
   const result = useMemo(() => flightEnvelope(draft), [draft]);
   const ok = result.status === "ok" ? result : null;
 
-  const plot = useMemo(() => {
-    if (!ok) return null;
-    const maxV = Math.max(ok.vdKmh * 1.08, 20);
-    const maxN = Math.max(ok.governingLimitG * 1.15, 4.5);
-    const minN = Math.min(ok.nLimitNeg * 1.25, ok.nGustVcNeg * 1.15, ok.nGustVdNeg * 1.15, -2);
-    const plotW = WIDTH - PAD.left - PAD.right;
-    const plotH = HEIGHT - PAD.top - PAD.bottom;
-    const xOf = (v: number) => PAD.left + (v / maxV) * plotW;
-    const yOf = (n: number) => PAD.top + ((maxN - n) / (maxN - minN)) * plotH;
-
-    const upper = ok.manoeuvreCurve
-      .map((p) => `${xOf(p.speedKmh).toFixed(1)},${yOf(p.upperN).toFixed(1)}`)
-      .join(" ");
-    const lower = ok.manoeuvreCurve
-      .map((p) => `${xOf(p.speedKmh).toFixed(1)},${yOf(p.lowerN).toFixed(1)}`)
-      .join(" ");
-    const last = ok.manoeuvreCurve[ok.manoeuvreCurve.length - 1];
-
-    const speedMarkers = (
-      [
-        ["VS", ok.vsKmh],
-        ["VA", ok.vaKmh],
-        ["VC", ok.vcKmh],
-        ["VD", ok.vdKmh],
-      ] as [string, number][]
-    )
-      .map(([label, v]) => ({ label, x: xOf(v) }))
-      .sort((a, b) => a.x - b.x)
-      .reduce<Array<{ label: string; x: number; y: number }>>(
-        (placed, marker) => {
-          const prev = placed[placed.length - 1];
-          const close = prev && marker.x - prev.x < 28;
-          const y =
-            close && prev.y === PAD.top + 11 ? PAD.top + 24 : PAD.top + 11;
-          placed.push({ ...marker, y });
-          return placed;
-        },
-        []
-      );
-
-    return {
-      maxV,
-      maxN,
-      minN,
-      plotW,
-      plotH,
-      xOf,
-      yOf,
-      upper,
-      lower,
-      last,
-      speedMarkers,
-    };
-  }, [ok]);
-
   return (
     <StepFrame
       step="envelope"
-      title="Envelope"
-      alerts={
-        ok && ok.warnings.length ? (
-          <div className="flex flex-col gap-2 p-3">
+      title={
+        ok
+          ? `${ok.gustGoverns ? "Gusts set" : "Manoeuvres set"} the limit load`
+          : "Envelope"
+      }
+      note={
+        ok
+          ? `The structure has to carry ${toText(ok.governingLimitG, 2)} g without damage and ${toText(ok.ultimateLoadFactor, 2)} g without breaking.`
+          : undefined
+      }
+      beforeRail={
+        ok?.warnings.length ? (
+          <div className="flex flex-col gap-2 px-5 py-[18px]">
             {ok.warnings.map((warning) => (
-              <Notice key={warning}>{warning}</Notice>
+              <p key={warning} className="m-0">
+                {warning}
+              </p>
             ))}
           </div>
         ) : undefined
       }
       summary={[
         {
-          label: "Governing limit load",
+          label: "Limit load",
           value: ok && `${toText(ok.governingLimitG, 2)} g`,
         },
         {
-          label: "Ultimate load (1.5×)",
+          label: "Ultimate load",
           value: ok && `${toText(ok.ultimateLoadFactor, 2)} g`,
         },
-        { label: "Manoeuvring VA", value: ok && `${Math.round(ok.vaKmh)} km/h` },
-        { label: "Dive speed VD", value: ok && `${Math.round(ok.vdKmh)} km/h` },
+        { label: "Manoeuvring speed", value: ok && `${Math.round(ok.vaKmh)} km/h` },
+        { label: "Dive speed", value: ok && `${Math.round(ok.vdKmh)} km/h` },
       ]}
       rail={ENVELOPE_FIELDS.map((field) => (
         <EntryRow key={field.id} field={field} />
@@ -128,161 +179,19 @@ export function EnvelopeStep() {
         ) : undefined
       }
     >
-      {ok && plot ? (
+      {ok ? (
         <div className="flex flex-col gap-7">
-          <figure className="m-0 max-w-[860px]">
-            <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-4">
-              <span className="text-lead font-semibold text-ink">
-                Manoeuvre and gust V–n envelope
-              </span>
-              <span className="text-small text-ink-muted">
-                Solid: manoeuvre · Dashed red: Pratt gust lines (Kg ={" "}
-                {ok.gustAlleviationKg.toFixed(2)})
-              </span>
-            </figcaption>
-            <svg
-              viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-              role="img"
-              aria-label="Manoeuvre and gust V-n flight envelope"
-              className="block w-full"
-            >
-              {[-2, 0, 1, 2, 4, 6]
-                .filter((t) => t >= plot.minN && t <= plot.maxN)
-                .map((tick) => {
-                  const y = plot.yOf(tick);
-                  return (
-                    <g key={tick}>
-                      <line
-                        x1={PAD.left}
-                        x2={WIDTH - PAD.right}
-                        y1={y}
-                        y2={y}
-                        stroke="currentColor"
-                        strokeOpacity={tick === 0 ? 0.3 : 0.1}
-                      />
-                      <text
-                        x={PAD.left - 8}
-                        y={y + 4}
-                        textAnchor="end"
-                        className="fill-ink-muted text-[11px]"
-                      >
-                        {tick}
-                      </text>
-                    </g>
-                  );
-                })}
-
-              {[0, 0.25, 0.5, 0.75, 1].map((share) => {
-                const v = share * plot.maxV;
-                return (
-                  <text
-                    key={share}
-                    x={plot.xOf(v)}
-                    y={HEIGHT - 18}
-                    textAnchor="middle"
-                    className="fill-ink-muted text-[11px]"
-                  >
-                    {Math.round(v)}
-                  </text>
-                );
-              })}
-
-              <line
-                x1={PAD.left}
-                x2={PAD.left}
-                y1={PAD.top}
-                y2={HEIGHT - PAD.bottom}
-                stroke="currentColor"
-                strokeOpacity={0.25}
-              />
-
-              {plot.speedMarkers.map(({ label, x, y }) => (
-                <g key={label}>
-                  <line
-                    x1={x}
-                    x2={x}
-                    y1={PAD.top}
-                    y2={HEIGHT - PAD.bottom}
-                    stroke="currentColor"
-                    strokeDasharray="2 4"
-                    strokeOpacity={0.25}
-                  />
-                  <text
-                    x={x + 3}
-                    y={y}
-                    className="fill-ink-muted text-[10px]"
-                  >
-                    {label}
-                  </text>
-                </g>
-              ))}
-
-              {/* Gust envelope polygon (0,1 -> VC,nGustVc+ -> VD,nGustVd+ -> VD,nGustVd- -> VC,nGustVc- -> 0,1) */}
-              <polyline
-                fill="none"
-                stroke="#e8452b"
-                strokeWidth={1.6}
-                strokeDasharray="5 3"
-                points={[
-                  `${plot.xOf(0)},${plot.yOf(1)}`,
-                  `${plot.xOf(ok.vcKmh)},${plot.yOf(ok.nGustVcPos)}`,
-                  `${plot.xOf(ok.vdKmh)},${plot.yOf(ok.nGustVdPos)}`,
-                  `${plot.xOf(ok.vdKmh)},${plot.yOf(ok.nGustVdNeg)}`,
-                  `${plot.xOf(ok.vcKmh)},${plot.yOf(ok.nGustVcNeg)}`,
-                  `${plot.xOf(0)},${plot.yOf(1)}`,
-                ].join(" ")}
-              />
-
-              <polyline
-                fill="none"
-                stroke="#14171a"
-                strokeWidth={2}
-                points={plot.upper}
-              />
-              <polyline
-                fill="none"
-                stroke="#14171a"
-                strokeWidth={2}
-                points={plot.lower}
-              />
-              <line
-                x1={plot.xOf(plot.last.speedKmh)}
-                x2={plot.xOf(plot.last.speedKmh)}
-                y1={plot.yOf(plot.last.upperN)}
-                y2={plot.yOf(plot.last.lowerN)}
-                stroke="#14171a"
-                strokeWidth={2}
-              />
-
-              <text
-                x={PAD.left + plot.plotW / 2}
-                y={HEIGHT - 2}
-                textAnchor="middle"
-                className="fill-ink-muted text-[11px]"
-              >
-                Equivalent airspeed (km/h)
-              </text>
-              <text
-                x={14}
-                y={PAD.top + plot.plotH / 2}
-                textAnchor="middle"
-                transform={`rotate(-90 14 ${PAD.top + plot.plotH / 2})`}
-                className="fill-ink-muted text-[11px]"
-              >
-                Load factor n (g)
-              </text>
-            </svg>
-          </figure>
+          <EnvelopeChart envelope={ok} />
 
           <dl className="m-0 grid max-w-[860px] grid-cols-2 gap-x-8 gap-y-2 text-copy sm:grid-cols-3">
             <div>
-              <dt className="text-small text-ink-muted">Stall speed VS</dt>
+              <dt className="text-small text-ink-muted">Stall speed</dt>
               <dd className="m-0 font-semibold text-ink">
                 {toText(ok.vsKmh, 1)} km/h
               </dd>
             </div>
             <div>
-              <dt className="text-small text-ink-muted">Inverted stall VS1</dt>
+              <dt className="text-small text-ink-muted">Inverted stall</dt>
               <dd className="m-0 font-semibold text-ink">
                 {toText(ok.vsNegKmh, 1)} km/h
               </dd>
@@ -300,13 +209,13 @@ export function EnvelopeStep() {
               </dd>
             </div>
             <div>
-              <dt className="text-small text-ink-muted">Lift slope CLα</dt>
+              <dt className="text-small text-ink-muted">Lift slope</dt>
               <dd className="m-0 font-semibold text-ink">
                 {toText(ok.liftSlopePerRad, 2)} /rad
               </dd>
             </div>
             <div>
-              <dt className="text-small text-ink-muted">Mass ratio μg</dt>
+              <dt className="text-small text-ink-muted">Gust mass ratio</dt>
               <dd className="m-0 font-semibold text-ink">
                 {toText(ok.massRatioMu, 1)}
               </dd>
@@ -314,7 +223,9 @@ export function EnvelopeStep() {
           </dl>
         </div>
       ) : (
-        <Notice>{result.status === "blocked" ? result.message : ""}</Notice>
+        <Unavailable>
+          {result.status === "blocked" ? result.message : ""}
+        </Unavailable>
       )}
     </StepFrame>
   );

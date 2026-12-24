@@ -107,7 +107,7 @@ export const stallSpeed = (
 ): number =>
   Math.sqrt((2 * massKg * GRAVITY_MPS2) / (density * wingAreaM2 * maxLift));
 
-/** Lift-off margin over the stalling speed, as for a conventional take-off. */
+/** Lift-off margin over the stalling speed, as for a conventional takeoff. */
 export const LAUNCH_MARGIN = 1.1;
 
 /** Whether the payload box goes inside, judged on necessary limits only. */
@@ -220,15 +220,15 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
           item(
             "lift-motors",
             "Lift motors",
-            "Choose them on Equipment. Until then the take-off mass leaves them out"
+            "Choose them on Equipment. Until then the takeoff mass leaves them out"
           ),
         ]
       : []),
-    ...(gaps.includes("Take-off run")
+    ...(gaps.includes("Takeoff run")
       ? [
           item(
-            "take-off-run",
-            "Take-off run",
+            "takeoff-run",
+            "Takeoff run",
             "Its energy and length are not worked out"
           ),
         ]
@@ -459,7 +459,7 @@ export function checkAssembly(
       label: "Longitudinal centre of gravity",
       finding,
       detail: ready
-        ? "Launch and landing CG in mm · " +
+        ? "Launch and landing CG in mm, " +
           x.map((p) => (p![0] * 1000).toFixed(1)).join(" / ") +
           ". Limits " +
           ready.join(" to ") +

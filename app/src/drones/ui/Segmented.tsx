@@ -17,11 +17,11 @@ export function Segmented({
 }) {
   const value = chosen ?? start?.value ?? null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-[18px] py-2">
-      <span id={`${field.id}-label`} className="text-copy text-ink-body">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-2.5">
+      <span id={`${field.id}-label`} className="text-copy font-medium text-ink">
         {field.label}
         {value ? null : (
-          <span className="ml-2 text-small text-accent-dark">
+          <span className="ml-2 text-small font-normal text-attention-line">
             Choose one.
           </span>
         )}
@@ -29,7 +29,7 @@ export function Segmented({
       <div
         role="group"
         aria-labelledby={`${field.id}-label`}
-        className="flex rounded-md bg-studio-fill p-0.5"
+        className="flex gap-0.5 rounded-md bg-studio-fill p-0.5"
       >
         {field.options.map((option) => (
           <button
@@ -37,7 +37,7 @@ export function Segmented({
             type="button"
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
-            className="rounded px-2.5 py-1 text-ink-body hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:bg-ink aria-pressed:text-white"
+            className="min-h-[32px] rounded px-2.5 py-1 text-ink-body hover:bg-studio-rule hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:bg-ink aria-pressed:text-white"
           >
             {optionLabel(field, option.value)}
           </button>

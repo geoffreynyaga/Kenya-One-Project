@@ -11,18 +11,17 @@ import { selectedHardware } from "../model/hardware";
 import { readText, toText } from "../model/fields";
 import type { Geometry } from "../model/designFields";
 import { useStudy } from "../state/StudyProvider";
+import { VALUE_INPUT } from "./controls";
 import { Slider } from "./Slider";
 
 type Write = (values: Record<string, string>) => void;
-const input =
-  "w-[84px] border-b border-dashed border-rule bg-transparent pb-0.5 text-right font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-muted focus:border-ink aria-[invalid=true]:border-accent";
 /** Where an unsettled size came from and how to settle it. */
 function ProvisionalSize({ part, write }: { part: Part; write: Write }) {
   const { estimate } = part;
   if (!estimate)
     return (
-      <span className="text-small text-accent-dark">
-        No size yet · excluded from fit checks and CAD
+      <span className="text-small text-ink-muted">
+        No size yet, so left out of fit checks and CAD
       </span>
     );
   const shown = estimate.sizeMm.map((side) => toText(side, 1)).join(" × ");
@@ -30,8 +29,8 @@ function ProvisionalSize({ part, write }: { part: Part; write: Write }) {
   if (!estimate.confirmable && part.group !== "Payload")
     origin = ", scaled to the estimated mass. Choose a power system to fix it";
   return (
-    <span className="text-small text-accent-dark">
-      <span>PROVISIONAL</span> · {shown} mm from{" "}
+    <span className="text-small text-ink-muted">
+      Estimate. {shown} mm from{" "}
       {estimate.source ? (
         <a
           className="underline"
@@ -88,7 +87,7 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
         <>
           <span>
             {part.sizeMm
-              ? part.sizeMm.join(" × ") + " mm · length × width × height"
+              ? part.sizeMm.join(" × ") + " mm, length × width × height"
               : "Dimensions unavailable"}
           </span>
           {payload && (
@@ -108,10 +107,10 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
             >
               <span>
                 <span className="capitalize">{dim}</span>{" "}
-                <span className="text-ink-muted">[mm]</span>
+                <span className="text-ink-muted">mm</span>
               </span>
               <input
-                className={input}
+                className={VALUE_INPUT}
                 value={value}
                 placeholder={
                   part.estimate ? toText(part.estimate.sizeMm[i], 2) : undefined
@@ -165,11 +164,11 @@ export function BalanceLimits({
         <label key={key} className="flex items-baseline justify-between gap-3">
           <span>
             {i === 0 ? "Forward" : "Aft"} CG limit{" "}
-            <span className="text-ink-muted">[mm]</span>
+            <span className="text-ink-muted">mm</span>
           </span>
           <input
             inputMode="decimal"
-            className={input}
+            className={VALUE_INPUT}
             aria-invalid={invalid}
             value={draft.choices[key] ?? ""}
             disabled={draft.locked.includes(key)}

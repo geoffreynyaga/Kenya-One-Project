@@ -81,7 +81,7 @@ export function PayloadStep() {
           {delivers(preview) ? <EntryRow field={DELIVERED_MASS} /> : null}
           {collects(preview) ? <EntryRow field={COLLECTED_MASS} /> : null}
           {drawn.carriesLoad ? (
-            <div className="mt-2 border-t border-rule-hair pt-2">
+            <div className="mt-2 border-t border-studio-fill pt-2">
               {Object.values(ENVELOPE).map((field) => (
                 <EntryRow key={field.id} field={field} />
               ))}

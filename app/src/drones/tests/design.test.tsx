@@ -116,7 +116,7 @@ test("a blended wing body always asks for its centre body edge", () => {
 test("a span change can be undone, and a lock stops it", async () => {
   const user = userEvent.setup();
   renderDrones("/design", testStudy(RECTANGLE));
-  const span = await screen.findByLabelText("Span [m]");
+  const span = await screen.findByLabelText("Span m");
   await user.clear(span);
   await user.type(span, "3");
   expect(screen.getByText("0.75 m²")).toBeVisible();
@@ -157,12 +157,12 @@ test("a change the current view cannot show switches to 3D", async () => {
   const user = userEvent.setup();
   renderDrones("/design", testStudy(RECTANGLE));
   await user.click(await screen.findByRole("button", { name: "Top" }));
-  await user.type(screen.getByLabelText("Span [m]"), "5");
+  await user.type(screen.getByLabelText("Span m"), "5");
   expect(screen.getByRole("button", { name: "Top" })).toHaveAttribute(
     "aria-pressed",
     "true"
   );
-  await user.type(screen.getByLabelText("Dihedral [°]"), "5");
+  await user.type(screen.getByLabelText("Dihedral °"), "5");
   expect(screen.getByRole("button", { name: "3D" })).toHaveAttribute(
     "aria-pressed",
     "true"
@@ -187,10 +187,10 @@ test("editing wing to tail moves the fin by the same distance in one undo", asyn
   const input = screen.getByLabelText("Edit Tailplane position");
   await user.clear(input);
   await user.type(input, "1.4{Enter}");
-  expect(screen.getByLabelText("Fin position [m]")).toHaveValue("1.5");
-  expect(screen.getByLabelText("Tailplane position [m]")).toHaveValue("1.4");
+  expect(screen.getByLabelText("Fin position m")).toHaveValue("1.5");
+  expect(screen.getByLabelText("Tailplane position m")).toHaveValue("1.4");
   await user.click(screen.getByRole("button", { name: "Undo" }));
-  expect(screen.getByLabelText("Fin position [m]")).toHaveValue("1.1");
+  expect(screen.getByLabelText("Fin position m")).toHaveValue("1.1");
   await user.click(screen.getByRole("button", { name: "Lock fin position" }));
   expect(
     screen.getByRole("button", { name: "Tailplane position dimension" })
@@ -207,7 +207,7 @@ test("invalid plan dimensions cannot be applied", async () => {
   await user.type(input, "-1");
   expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   await user.keyboard("{Escape}");
-  expect(screen.getByLabelText("Span [m]")).toHaveValue("2");
+  expect(screen.getByLabelText("Span m")).toHaveValue("2");
 });
 
 test("a clear gap starts at the wing root trailing edge", async () => {
@@ -230,8 +230,8 @@ test("a clear gap starts at the wing root trailing edge", async () => {
   expect(gap).toHaveValue("0.75");
   await user.clear(gap);
   await user.type(gap, "0.5{Enter}");
-  expect(screen.getByLabelText("Tailplane position [m]")).toHaveValue("0.75");
-  expect(screen.getByLabelText("Fin position [m]")).toHaveValue("0.85");
+  expect(screen.getByLabelText("Tailplane position m")).toHaveValue("0.75");
+  expect(screen.getByLabelText("Fin position m")).toHaveValue("0.85");
 });
 
 test("plan guides distinguish the gap from the root position and show hidden overlap", async () => {

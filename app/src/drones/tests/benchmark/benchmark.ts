@@ -33,7 +33,7 @@ export interface Flight {
   payloadKg: number;
   minutes: number;
   cruiseMps: number;
-  /** Take-off mass on this flight. */
+  /** Takeoff mass on this flight. */
   takeoffKg?: number;
   rangeKm?: number;
   /** Nominal energy of the packs it carries. */
@@ -50,7 +50,7 @@ interface Airframe {
   emptyKg?: number;
   /** The bare frame, without motors and electronics. */
   frameKg?: number;
-  /** Take-off mass of the version weighed, when it is another one. */
+  /** Takeoff mass of the version weighed, when it is another one. */
   takeoffKg?: number;
 }
 
@@ -192,7 +192,7 @@ function materialOf({ material = "" }: CommercialAircraft): string {
 }
 
 /**
- * Our empty and frame masses at the published take-off mass. No flight is
+ * Our empty and frame masses at the published takeoff mass. No flight is
  * involved, so this covers aircraft whose endurance nobody publishes.
  */
 export function weigh() {
@@ -273,7 +273,7 @@ export function compare(flight: Flight): Comparison {
     flight,
     sized: [
       ...row("Empty mass", "kg", emptyKg, (d) => d.emptyKg),
-      ...row("Take-off mass", "kg", flight.takeoffKg, (d) => d.takeoffKg),
+      ...row("Takeoff mass", "kg", flight.takeoffKg, (d) => d.takeoffKg),
       ...row("Battery", "Wh", flight.batteryWh, (d) => d.batteryWh),
       ...row("Span", "m", craft.spanM, (d) => d.spanM),
       ...row("Wing area", "m²", craft.wingAreaM2, (d) => d.areaM2),
@@ -337,7 +337,7 @@ function byMaterial(rows: Weighed[]) {
   const share = (kg: number, { takeoffKg }: Weighed) =>
     `${shown(kg)} (${Math.round((100 * kg) / takeoffKg)}%)`;
   return table(
-    ["Material", "Aircraft", "Take-off (kg)", "Real (kg)", "Ours (kg)", "Delta"],
+    ["Material", "Aircraft", "Takeoff (kg)", "Real (kg)", "Ours (kg)", "Delta"],
     MATERIALS.flatMap((material) =>
       rows
         .filter((row) => row.material === material)
@@ -433,7 +433,7 @@ export function report(comparisons: Comparison[]): string {
     "Each aircraft is designed from nothing but its layout, payload, flight time and cruise speed, with the app's own estimates for the rest. The result is set beside the published figures. A delta is ours less the real one, as a share of the real one. A real aircraft is not a correct answer, so a delta is a thing to watch and not an error.",
     `Each design is made twice: with the app's default battery, and with one of ${MODERN_PACK} Wh/kg, the pack Foxtech lists for its Baby Shark. "None" means that no mass closes from the app's estimates. Figures nobody publishes are left out. Hover energy is not calculated.`,
     "## Empty mass by material",
-    "Empty mass is the aircraft ready to fly, without battery and payload. Ours is worked out at the published take-off mass, so neither the flight nor the battery affects it. The app has one structure share for every material, so the deltas show what that leaves out. Percentages in brackets are shares of the take-off mass.",
+    "Empty mass is the aircraft ready to fly, without battery and payload. Ours is worked out at the published takeoff mass, so neither the flight nor the battery affects it. The app has one structure share for every material, so the deltas show what that leaves out. Percentages in brackets are shares of the takeoff mass.",
     materialSummary(empty),
     byMaterial(empty),
     "The bare frame, without motors and electronics, beside our structure:",

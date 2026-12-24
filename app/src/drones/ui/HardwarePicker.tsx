@@ -10,8 +10,8 @@ import { SELECT } from "./controls";
 
 function summary(wh: number | null, reasons: string[], compact = false) {
   if (wh === null) return compact ? "" : "Unavailable";
-  if (reasons.length) return compact ? " · Check limits" : reasons.join(", ");
-  return (compact ? " · " : "") + toText(wh, 1) + " Wh";
+  if (reasons.length) return compact ? ", check limits" : reasons.join(", ");
+  return (compact ? ", " : "") + toText(wh, 1) + " Wh";
 }
 
 export function HardwarePicker({
@@ -71,7 +71,7 @@ export function HardwarePicker({
         </label>
         {locked && <span>Locked</span>}
         {draft.provisional.includes("hardwareId") && (
-          <span className="text-accent-dark">PROVISIONAL</span>
+          <span className="text-attention-line">Estimate</span>
         )}
         {best && kit !== best.kit && !locked && (
           <button
@@ -85,7 +85,7 @@ export function HardwarePicker({
       </div>
       {unavailable && unavailable.status !== "ok" ? (
         <details className="mt-1">
-          <summary className="cursor-pointer text-accent-dark">
+          <summary className="cursor-pointer text-ink">
             Resolve inputs to compare power systems
           </summary>
           <CalculationGate result={unavailable} />
@@ -98,7 +98,7 @@ export function HardwarePicker({
                 "This system has the lowest estimated mission energy."
               ) : (
                 <>
-                  Lowest estimated mission energy · {best.kit.name} ·{" "}
+                  Lowest estimated mission energy: {best.kit.name},{" "}
                   {toText(best.wh, 1)} Wh
                   {draw !== undefined && (
                     <> (current design uses {toText(draw, 1)} Wh)</>
@@ -115,7 +115,7 @@ export function HardwarePicker({
       )}
       {active && active.reasons.length > 0 && (
         <p className="mb-0 mt-1 text-accent-dark">
-          Check the selected system · {active.reasons.join(", ")}
+          Check the selected system: {active.reasons.join(", ")}
         </p>
       )}
       {kit && (
@@ -172,7 +172,7 @@ export function HardwarePicker({
           <ul className="mb-1 pl-4">
             {options.map((option) => (
               <li key={option.kit.id}>
-                {option.kit.name} · {summary(option.wh, option.reasons)}
+                {option.kit.name}, {summary(option.wh, option.reasons)}
               </li>
             ))}
           </ul>

@@ -215,7 +215,7 @@ export const HARDWARE: Hardware[] = FAMILIES.flatMap(
         const volts = packVolts(cells);
         return {
           id: `${id}-${kv}-${prop.diameter}-${mAh}`,
-          name: `${motor.model} ${kv} KV · APC ${prop.diameter}×${prop.pitch}E · ${cells}S ${mAh} mAh`,
+          name: `${motor.model} ${kv} KV, APC ${prop.diameter}×${prop.pitch}E, ${cells}S ${mAh} mAh`,
           motor: {
             name: `${motor.brand} ${motor.model} ${kv} KV`,
             kg: motor.kg + (prop.oz * KG_PER_LB) / 16,

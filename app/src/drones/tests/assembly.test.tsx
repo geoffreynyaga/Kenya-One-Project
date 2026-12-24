@@ -198,7 +198,7 @@ test("3D reports confirmed physical depths and Front edits fuselage width", asyn
   study.draft.choices.tipChord = "0.2";
   const user = userEvent.setup();
   renderDrones("/design", study);
-  expect(await screen.findByText("Root 39.31 mm · Tip 24 mm")).toBeVisible();
+  expect(await screen.findByText("Root 39.31 mm, tip 24 mm")).toBeVisible();
   expect(screen.getByText("1934.48 × 150 × 200 mm")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Front" }));
   await user.click(

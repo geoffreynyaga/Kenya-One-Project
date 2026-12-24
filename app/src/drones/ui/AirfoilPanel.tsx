@@ -97,7 +97,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
               className={`rounded-md px-2 py-1 text-small transition-colors ${
                 active
                   ? "bg-ink font-medium text-white"
-                  : "bg-studio-fill text-ink hover:bg-rule-soft"
+                  : "bg-studio-fill text-ink hover:bg-studio-rule"
               }`}
             >
               {preset.designation}
@@ -145,7 +145,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
               strokeDasharray="3 3"
             />
             <path d={outlinePath} fill="#14171a" fillOpacity={0.08} stroke="#14171a" strokeWidth={1.5} />
-            <path d={camberPath} fill="none" stroke="#e8452b" strokeWidth={1} strokeDasharray="3 2" />
+            <path d={camberPath} fill="none" stroke="#5a6068" strokeWidth={1} strokeDasharray="3 2" />
           </svg>
 
           <dl className="m-0 mt-2 flex flex-col gap-1 text-small">
@@ -181,7 +181,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
             <button
               type="button"
               onClick={() => write({ [THICKNESS.id]: toText(sectionTcPct, 1) })}
-              className="mt-2.5 w-full rounded-md bg-studio-fill px-2.5 py-1.5 text-small font-medium text-ink hover:bg-rule-soft"
+              className="mt-2.5 w-full rounded-md bg-studio-fill px-2.5 py-1.5 text-small font-medium text-ink hover:bg-studio-rule"
             >
               Set wing thickness to {toText(sectionTcPct, 1)}%
             </button>
@@ -190,7 +190,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
       ) : null}
 
       {reynolds ? (
-        <div className="mt-3 border-t border-rule-hair pt-2.5">
+        <div className="mt-3 border-t border-studio-fill pt-2.5">
           <div className="mb-1 text-small font-medium text-ink">
             Cruise Reynolds numbers
           </div>
@@ -208,7 +208,7 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
             </div>
           </dl>
           {reynolds.lowReWarning ? (
-            <p className="mb-0 mt-1.5 text-small text-accent-dark">
+            <p className="mb-0 mt-1.5 text-small text-ink-muted">
               Tip Reynolds number is below 200k; thin laminar-bubble effects can
               reduce section CL max compared with full-scale tunnel data.
             </p>

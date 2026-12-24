@@ -130,7 +130,7 @@ test("changing the motor count requires a fresh layout confirmation", () => {
   const input = example();
   input.draft.choices.motorCount = "3";
   const assembly = cadAssembly(input);
-  expect(assembly.components[0].omitted).toBe("PROVISIONAL layout");
+  expect(assembly.components[0].omitted).toBe("Unconfirmed layout");
 });
 
 test("switching three drives to two removes the centre drive and moves the real battery envelope", () => {
@@ -203,7 +203,7 @@ test("each boom is a hollow tube from the front lift motor to the rear one", () 
 test.each([
   [{ boomOuter: "" }, "Boom size not confirmed"],
   [{ boomWall: "20" }, "The wall is thicker than half the diameter"],
-  [{ equipmentSetup: "" }, "PROVISIONAL layout"],
+  [{ equipmentSetup: "" }, "Unconfirmed layout"],
 ])("booms are left out of CAD with a reason: %o", (changes, reason) => {
   const { bodies, checks } = cadAssembly(vtol(changes));
   expect(bodies.some(({ name }) => /boom/.test(name))).toBe(false);

@@ -22,7 +22,7 @@ export function BatteryFigure({ result }: { result: EnergyResult }) {
             {wattHours(drawnWh)} used of {wattHours(usableWh)} usable
           </p>
           <div aria-hidden="true" className="relative pb-7">
-            <div className="flex h-9 overflow-hidden rounded-md bg-rule-soft">
+            <div className="flex h-9 overflow-hidden rounded-md bg-studio-fill">
               {phases.map(({ id, totalWh }) => (
                 <span
                   key={id}

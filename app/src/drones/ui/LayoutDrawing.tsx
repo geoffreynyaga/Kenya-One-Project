@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-const WING = "#b7361f";
+const WING = "#dcdad4";
 
 /** The right-hand half of each layout. The left half is its mirror image. */
 const HALVES: Record<string, ReactNode> = {
@@ -33,7 +33,7 @@ export function LayoutDrawing({ layout }: { layout: string }) {
       viewBox="-150 0 300 142"
       aria-hidden="true"
       data-layout={layout}
-      fill="#e8452b"
+      fill="#fdfcfa"
       stroke="#14171a"
       strokeWidth="1.8"
       strokeLinejoin="round"

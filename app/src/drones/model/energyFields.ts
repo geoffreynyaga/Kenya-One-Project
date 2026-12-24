@@ -66,8 +66,8 @@ export const HOVER_TIME_S: NumberField = {
   step: "energy",
   optional: true,
   schema: z.number().nonnegative("Enter 0 or more."),
-  hint: "Total vertical take-off and landing hover duration per battery charge. Leave blank to exclude hover from the energy budget.",
-  typical: "60 to 180 s for vertical take-off and landing",
+  hint: "Total vertical takeoff and landing hover duration per battery charge. Leave blank to exclude hover from the energy budget.",
+  typical: "60 to 180 s for vertical takeoff and landing",
   cite: "Gudmundsson, General Aviation Aircraft Design, Eqs. 14-54 and 14-61",
 };
 export const HOVER_FM: NumberField = {

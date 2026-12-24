@@ -524,7 +524,7 @@ function rulesOfThumb(): string {
     ["Figure", "Range", "From"],
     [
       [
-        "Take-off mass over wing area, kg/m^2",
+        "Takeoff mass over wing area, kg/m^2",
         span(vtol.map((a) => a.takeoffKg / a.wingAreaM2!), 0),
         `${vtol.length} with a published wing area`,
       ],
@@ -544,12 +544,12 @@ function rulesOfThumb(): string {
         `${stalls.length} with both speeds`,
       ],
       [
-        "Heaviest payload, % of take-off mass",
+        "Heaviest payload, % of takeoff mass",
         span(loads.map((a) => (100 * a.payloadKg!) / a.takeoffKg), 0),
         `${loads.length} with a payload that excludes the battery`,
       ],
       [
-        "Mass without battery or load, % of take-off mass",
+        "Mass without battery or load, % of takeoff mass",
         span(empties.map((a) => (100 * a.emptyKg!) / a.takeoffKg), 0),
         `${empties.length} with a published empty mass`,
       ],
@@ -568,7 +568,7 @@ const aircraft = () =>
       "Span m",
       "Length m",
       "Wing area m^2",
-      "Take-off kg",
+      "Takeoff kg",
       "Payload kg",
       "Cruise m/s",
       "Stall m/s",
@@ -637,8 +637,8 @@ Links here are relative to the site that served this file.
 ## Rules
 
 1. Every value in choices is text, including numbers: "15", not 15. Use the unit in the comment. Leave out thousands separators and units.
-2. Leave out what you do not know. The app marks a missing entry in red, or suggests a value with its source and marks it PROVISIONAL. Both are better than a guess.
-3. If you suggest a value yourself, put it in choices and put its id in provisional. The app shows it as PROVISIONAL and calculates nothing from it until the person confirms it. Tell the person where each one came from.
+2. Leave out what you do not know. The app marks a missing entry in yellow, or suggests a value with its source and labels it an estimate. Both are better than a guess.
+3. If you suggest a value yourself, put it in choices and put its id in provisional. The app shows it as an estimate and calculates nothing from it until the person confirms it. Tell the person where each one came from.
 4. Never put a calculated result in the file. Mass, wing area, energy and balance are worked out by the app and have no entry.
 5. Give every file a new id. If the browser already holds a study with that id, the import keeps the person's own entries and ignores yours.
 6. Spell ids and options exactly as shown. An unknown id is ignored without a message, and an unknown option counts as not chosen.
@@ -648,7 +648,7 @@ Links here are relative to the site that served this file.
 
 - Fuel. Only battery flight is calculated.
 - Energy used in hover and in the change to forward flight. A VTOL needs more battery than the result shows.
-- Materials. The material entry is a label. Structure is a share of take-off mass, so a foam or carbon airframe differs only in the structureShare you give it.
+- Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
 - More or fewer than four separate lift rotors, or the third motor of a tilting tricopter.
 - Stability of the whole aircraft. The static margin counts the wing and tail alone, and balance limits have to come from the person.
 
@@ -699,7 +699,7 @@ To draw a body, pick the aircraft closest in layout and size. Set bodyShape to s
 
 ## Published figures
 
-Figures from the maker or seller linked in each row, for judging whether a new design is reasonable. An estimated wing area is worked out from the take-off mass and stall speed where both are published, and otherwise from a usual aspect ratio. A dash means not published.
+Figures from the maker or seller linked in each row, for judging whether a new design is reasonable. An estimated wing area is worked out from the takeoff mass and stall speed where both are published, and otherwise from a usual aspect ratio. A dash means not published.
 
 ${aircraft()}
 
@@ -727,7 +727,7 @@ ${table(
 
 ## Lift motors
 
-For ${LIFT_ID}. Four are fitted. Together they have to lift more than the take-off mass.
+For ${LIFT_ID}. Four are fitted. Together they have to lift more than the takeoff mass.
 
 ${table(
   [LIFT_ID, "Motor and propeller", "Battery V", "Thrust of four, kg"],

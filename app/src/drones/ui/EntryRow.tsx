@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { niceStep } from "../../components/chart/niceStep";
 import { Hint } from "../../components/sheet/Hint";
 import {
   isLocked,
@@ -11,8 +12,8 @@ import {
   type NumberField,
 } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
+import { VALUE_INPUT } from "./controls";
 import { EstimateNote, useEstimate } from "./Estimate";
-import { niceStep } from "../../components/chart/niceStep";
 import { Slider } from "./Slider";
 
 /**
@@ -48,16 +49,17 @@ export function EntryRow({
   const unresolved =
     reading.status !== "ok" &&
     !(field.optional && reading.status === "missing");
+  const waiting = unresolved && reading.status !== "invalid";
   const step = reach ? niceStep(Math.abs(reach) / 100) : 1;
 
   return (
-    <div className="px-[18px] py-1.5">
+    <div className="px-5 py-2.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-copy text-ink-body">
+        <span className="flex items-center gap-2 text-copy font-medium text-ink">
           <label htmlFor={field.id}>
             {field.label}{" "}
-            <span className="text-small text-ink-muted">
-              {(unit ?? field.unit) ? `[${unit ?? field.unit}]` : null}
+            <span className="font-normal text-ink-muted">
+              {unit ?? field.unit}
             </span>
           </label>
           <Hint
@@ -81,7 +83,7 @@ export function EntryRow({
                 draft: toggleLock(current.draft, field.id),
               }))
             }
-            className="ml-auto text-small text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:text-accent-dark"
+            className="ml-auto text-small text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:text-ink"
           >
             {locked ? "Locked" : "Lock"}
           </button>
@@ -93,9 +95,11 @@ export function EntryRow({
           autoComplete="off"
           value={text}
           onChange={(event) => write(event.target.value)}
-          aria-invalid={unresolved}
+          placeholder="Not set"
+          data-waiting={waiting}
+          aria-invalid={reading.status === "invalid"}
           aria-describedby={unresolved ? `${field.id}-status` : undefined}
-          className="w-[84px] border-b border-dashed border-rule bg-transparent pb-0.5 text-right text-copy font-medium text-ink outline-none read-only:border-transparent focus:border-ink aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
+          className={VALUE_INPUT}
         />
       </div>
       {start || reading.status === "provisional" ? (
@@ -109,7 +113,9 @@ export function EntryRow({
       {unresolved && !start && reading.status !== "provisional" ? (
         <p
           id={`${field.id}-status`}
-          className="m-0 mt-1.5 flex justify-end gap-3 text-small text-accent-dark"
+          className={`m-0 mt-1.5 flex justify-end gap-3 text-small ${
+            waiting ? "text-ink-muted" : "text-accent-dark"
+          }`}
         >
           {reading.message}
           {restore ? (

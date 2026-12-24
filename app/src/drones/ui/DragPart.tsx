@@ -120,11 +120,9 @@ export function FigureNote({
 }) {
   if (!provisional && !children) return null;
   return (
-    <p className="m-0 mt-3 text-center text-copy leading-[1.5] text-ink-muted">
+    <p className="m-0 mt-3 text-copy leading-[1.5] text-ink-muted">
       {provisional ? (
-        <span className="mr-2 text-small text-accent-dark">
-          PROVISIONAL
-        </span>
+        <span className="mr-2">Drawn from estimates.</span>
       ) : null}
       {children}
     </p>

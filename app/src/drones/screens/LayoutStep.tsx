@@ -23,7 +23,7 @@ export function LayoutStep() {
   return (
     <StepFrame
       step="layout"
-      title="Aircraft layout"
+      title="Layout"
       alerts={
         conflicts.length
           ? conflicts.map(({ message, step }) => (

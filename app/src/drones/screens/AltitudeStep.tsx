@@ -124,11 +124,11 @@ export function AltitudeStep() {
             }
           />
           <EntryRow field={LAUNCH_ELEVATION} unit={unit} />
-          <div className="mt-2 border-t border-rule-hair pt-2">
+          <div className="mt-2 border-t border-studio-fill pt-2">
             <EntryRow field={CEILING} unit={unit} />
             {datum(CEILING_DATUM)}
           </div>
-          <div className="mt-2 border-t border-rule-hair pt-2">
+          <div className="mt-2 border-t border-studio-fill pt-2">
             {datum(CRUISE_DATUM)}
             {profile.phases.map(({ id }) => (
               <EntryRow key={id} field={CRUISE_ALTITUDES[id]} unit={unit} />

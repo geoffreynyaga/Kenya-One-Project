@@ -52,7 +52,7 @@ function StudioShell({
 }) {
   return (
     <div className="relative flex min-h-dvh flex-1 flex-col lg:h-dvh lg:min-h-0 lg:flex-none lg:overflow-hidden">
-      <div className="z-20 m-3 flex flex-col gap-2 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[208px] lg:[&:not(:hover)]:pointer-events-none lg:[&>*]:pointer-events-auto">
+      <div className="z-20 m-3 flex flex-col gap-2 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[212px] lg:[&:not(:hover)]:pointer-events-none lg:[&>*]:pointer-events-auto">
         {header}
         {nav}
       </div>
@@ -67,8 +67,11 @@ function StudyScreens() {
   const about = [LAYOUT, ROLE]
     .map((field) => ({ field, value: readChoice(draft, field) }))
     .filter(({ value }) => value)
-    .map(({ field, value }) => optionLabel(field, value))
-    .join(" · ");
+    .map(({ field, value }, i) => {
+      const label = optionLabel(field, value);
+      return i ? label.toLowerCase() : label;
+    })
+    .join(", ");
   return (
     <StudioShell
       header={
@@ -76,12 +79,12 @@ function StudyScreens() {
           <Link
             to={`/drones/${study.id}/name`}
             title="Rename this study"
-            className="studio-panel min-w-0 flex-1 px-3.5 py-[5px] no-underline hover:bg-studio-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+            className="studio-panel min-w-0 flex-1 px-3 py-[5px] leading-[1.3] no-underline hover:bg-studio-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
           >
             <span className="block truncate font-semibold text-ink">
               {study.name}
             </span>
-            <span className="block truncate text-small text-ink-muted">
+            <span className="block truncate text-small leading-[1.3] text-ink-muted">
               {about || "Drone study"}
             </span>
           </Link>

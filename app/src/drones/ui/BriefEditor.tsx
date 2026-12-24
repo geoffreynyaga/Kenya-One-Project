@@ -22,7 +22,7 @@ export function BriefEditor() {
   return (
     <div className="max-w-[860px]">
       <div className="mb-[14px] flex items-center gap-3">
-        <label htmlFor="brief" className="text-lead text-ink">
+        <label htmlFor="brief" className="text-lead font-semibold text-ink">
           Brief
         </label>
         <Hint
@@ -35,7 +35,7 @@ export function BriefEditor() {
         <span
           role="status"
           className={`text-small ${
-            changed ? "text-accent-dark" : "text-ink-muted"
+            changed ? "text-attention-line" : "text-ink-muted"
           }`}
         >
           {status}
@@ -47,7 +47,7 @@ export function BriefEditor() {
         placeholder="Carry 5 kg, fly 20 km each way on the same battery. Hand launch."
         value={text}
         onChange={(event) => setText(event.target.value)}
-        className="block w-full resize-y studio-panel px-3.5 py-3 text-copy text-ink outline-none focus:ring-2 focus:ring-ink"
+        className="studio-panel block w-full resize-y px-3.5 py-3 text-copy text-ink outline-none focus:ring-2 focus:ring-ink"
       />
       {changed ? (
         <div className="mt-3 flex gap-2">
@@ -66,10 +66,10 @@ export function BriefEditor() {
         </div>
       ) : null}
       {suggestions.length > 0 && (
-        <div className="mt-3 rounded-lg bg-accent-wash px-[18px] py-3">
-          <p className="m-0 text-small text-accent-dark">
-            PROVISIONAL · FROM YOUR BRIEF
-          </p>
+        <div className="mt-3 rounded-lg bg-attention-wash px-5 py-4">
+          <h2 className="m-0 text-[16px] font-semibold text-ink">
+            Suggested from your brief
+          </h2>
           <ul className="my-2 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-copy text-ink-body">
             {suggestions.map(({ id, label, display }) => (
               <li key={id}>

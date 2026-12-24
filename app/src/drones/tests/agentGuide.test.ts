@@ -121,7 +121,7 @@ test("the complete designs calculate and the others draw", () => {
   }
 });
 
-test("a suggested payload suits the take-off mass of the aircraft", () => {
+test("a suggested payload suits the takeoff mass of the aircraft", () => {
   for (const { id, takeoffKg } of COMMERCIAL_AIRCRAFT) {
     const { choices } = DESIGNS.find((design) => design.id === id)!;
     const payload = startsOf(draftOf(choices)).byId.get(PAYLOAD_MASS.id);

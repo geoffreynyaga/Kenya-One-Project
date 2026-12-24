@@ -26,7 +26,7 @@ test("a height set on the drawing is entered in the study's unit and reference",
   expect(level).toHaveAttribute("aria-valuetext", "200 ft");
   level.focus();
   await user.keyboard("{ArrowUp}");
-  expect(screen.getByLabelText(/^Outbound altitude \[/)).toHaveValue("5205");
+  expect(screen.getByLabelText(/^Outbound altitude (m|ft)$/)).toHaveValue("5205");
 });
 
 test("the time on the dial and the step's estimates are confirmed separately", async () => {
@@ -37,9 +37,9 @@ test("the time on the dial and the step's estimates are confirmed separately", a
   });
   dial.focus();
   await user.keyboard("{ArrowDown}");
-  expect(screen.getByLabelText(/^Required time \[/)).toHaveValue("58");
-  await user.click(screen.getByRole("button", { name: "Confirm 1 estimate" }));
-  expect(screen.queryByText("PROVISIONAL")).toBeNull();
+  expect(screen.getByLabelText(/^Required time (min|h)$/)).toHaveValue("58");
+  await user.click(screen.getByRole("button", { name: "Confirm this estimate" }));
+  expect(screen.queryByText(/^Estimate\. /)).toBeNull();
 });
 
 test("the landscape separates flight ASL from height over launch ground", async () => {
@@ -58,14 +58,14 @@ test("the landscape separates flight ASL from height over launch ground", async 
   );
   expect(await screen.findByText("2500 m")).toBeVisible();
   expect(screen.getByText("100 m")).toBeVisible();
-  expect(screen.getByText("Launch · 2400 m ASL")).toBeVisible();
+  expect(screen.getByText("Launch, 2400 m ASL")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Return" }));
-  expect(screen.queryByText("Above ground · AGL")).toBeNull();
+  expect(screen.queryByText("Above ground, AGL")).toBeNull();
   expect(screen.getByText(/Drag up to set return/)).toBeVisible();
   const marker = screen.getByRole("slider", {
     name: "Return altitude on the drawing",
   });
   marker.focus();
   await user.keyboard("{ArrowUp}");
-  expect(screen.getByText("Above ground · AGL")).toBeVisible();
+  expect(screen.getByText("Above ground, AGL")).toBeVisible();
 });

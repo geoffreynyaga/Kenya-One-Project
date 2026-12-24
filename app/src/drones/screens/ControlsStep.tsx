@@ -6,6 +6,7 @@ import { useStudy } from "../state/StudyProvider";
 import { Notice } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
 import { StepFrame } from "../ui/StepFrame";
+import { Unavailable } from "../ui/Unavailable";
 
 export function ControlsStep() {
   const { draft } = useStudy().study;
@@ -15,10 +16,14 @@ export function ControlsStep() {
   return (
     <StepFrame
       step="controls"
-      title="Controls"
+      title={
+        ok
+          ? `It banks 45° in ${toText(ok.timeTo45DegS, 2)} s`
+          : "Controls"
+      }
       alerts={
         ok && (!ok.rollTargetMet || ok.trimWithinLimits === false) ? (
-          <div className="flex flex-col gap-2 p-3">
+          <>
             {!ok.rollTargetMet ? (
               <Notice>
                 Time to bank 45° ({toText(ok.timeTo45DegS, 2)} s) exceeds the
@@ -32,7 +37,7 @@ export function ControlsStep() {
                 Review CG placement, static margin, or tail volume.
               </Notice>
             ) : null}
-          </div>
+          </>
         ) : undefined
       }
       summary={[
@@ -126,7 +131,9 @@ export function ControlsStep() {
           ) : null}
         </div>
       ) : (
-        <Notice>{result.status === "blocked" ? result.message : ""}</Notice>
+        <Unavailable>
+          {result.status === "blocked" ? result.message : ""}
+        </Unavailable>
       )}
     </StepFrame>
   );

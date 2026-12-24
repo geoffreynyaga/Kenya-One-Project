@@ -24,16 +24,16 @@ export function ResizeWing({ onResize }: { onResize: () => void }) {
   };
 
   return (
-    <div className="px-[18px] py-2">
+    <div className="px-5 py-2">
       <div className="flex items-center gap-2">
         <label htmlFor="resize-span">
-          Resize to span <span className="text-small text-ink-muted">[m]</span>
+          Resize to span <span className="text-ink-muted">m</span>
         </label>
         <Hint
           inputId="resize-span"
           spec={{
             label: "Resize to span",
-            body: "The wing keeps its shape at the new span. Body, tail and part positions return to PROVISIONAL estimates for that wing. Locked entries stay as they are. Undo brings everything back.",
+            body: "The wing keeps its shape at the new span. Body, tail and part positions return to estimates for that wing. Locked entries stay as they are. Undo brings everything back.",
           }}
         />
         <input
@@ -48,7 +48,7 @@ export function ResizeWing({ onResize }: { onResize: () => void }) {
             resize();
           }}
           aria-invalid={reading.status === "invalid"}
-          className="ml-auto w-[56px] border-b border-dashed border-rule bg-transparent pb-0.5 text-right font-medium text-ink outline-none focus:border-ink aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
+          className="ml-auto min-h-[32px] w-[56px] border-b border-dashed border-ink-muted bg-transparent py-1 text-right font-semibold text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
         />
         <Button
           disabled={reading.status !== "ok" || locked}

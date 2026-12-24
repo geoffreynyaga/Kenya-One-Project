@@ -51,19 +51,20 @@ export function SizingStep() {
   return (
     <StepFrame
       step="sizing"
-      title="Sizing"
+      title={ok ? `The aircraft comes to ${toText(ok.loadedKg, 2)} kg` : "Sizing"}
+      note={ok ? summaryNote : undefined}
       alerts={
         ok && ok.warnings.length ? (
-          <div className="flex flex-col gap-2 p-3">
+          <>
             {ok.warnings.map((warning) => (
               <Notice key={warning}>{warning}</Notice>
             ))}
-          </div>
+          </>
         ) : undefined
       }
       summary={[
         {
-          label: "Loaded mass, first estimate",
+          label: "Loaded mass",
           value: ok && `${toText(ok.loadedKg, 2)} kg`,
         },
         {
@@ -106,7 +107,7 @@ export function SizingStep() {
             title="Empty weight check"
             hint={{
               label: "Empty weight check",
-              body: "Raymer Table 3.1 statistical empty-weight curve evaluated at the solved take-off mass. Compare beside this design's empty fraction (everything except payload and energy).",
+              body: "Raymer Table 3.1 statistical empty-weight curve evaluated at the solved takeoff mass. Compare beside this design's empty fraction (everything except payload and energy).",
               typical: "30% to 85% across fixed-wing unmanned aircraft (Gundlach Fig. 3.2)",
               cite: "Raymer, Aircraft Design, 6th ed., Table 3.1; Gundlach, Fig. 3.2",
             }}
@@ -136,9 +137,6 @@ export function SizingStep() {
         <div className="flex flex-col gap-7">
           <MassFigure items={result.items} />
           <SizingSweepFigure result={result} />
-          <p className="mb-0 max-w-[68ch] text-copy leading-[1.6] text-ink-muted">
-            {summaryNote}
-          </p>
         </div>
       ) : (
         <CalculationGate result={result} />

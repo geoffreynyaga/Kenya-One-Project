@@ -24,14 +24,14 @@ export function ChoiceCards({
 
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">
-      <legend className="mb-[14px] flex items-center gap-3 p-0 text-lead font-normal text-ink">
+      <legend className="mb-[14px] flex items-center gap-3 p-0 text-lead font-semibold text-ink">
         {field.label}
         <Hint
           inputId={field.id}
           spec={{ label: field.label, body: field.hint }}
         />
         {selected ? null : (
-          <span className="text-small text-accent-dark">
+          <span className="text-small font-normal text-attention-line">
             Choose one
           </span>
         )}

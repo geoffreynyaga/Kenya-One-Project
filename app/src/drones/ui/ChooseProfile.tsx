@@ -9,7 +9,7 @@ export function ChooseProfile() {
     <Unavailable>
       <Link
         to={`/drones/${study.id}/mission`}
-        className="text-accent-dark underline"
+        className="font-medium text-ink underline"
       >
         Choose a flight profile
       </Link>{" "}

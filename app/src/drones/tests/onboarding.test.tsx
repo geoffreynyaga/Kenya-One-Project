@@ -15,7 +15,7 @@ test("a brief stays a note until the proposed choices are confirmed", async () =
     "Carry 5 kg, fly 20 km each way on the same battery. Hand launch.";
   await user.type(await screen.findByLabelText("Brief"), note);
   await user.click(screen.getByRole("button", { name: "Apply brief" }));
-  expect(screen.getByText(/PROVISIONAL · FROM YOUR BRIEF/)).toBeVisible();
+  expect(screen.getByText("Suggested from your brief")).toBeVisible();
   await waitFor(() =>
     expect(rows.get(study.id)?.draft.choices).toEqual({ brief: note })
   );
@@ -64,7 +64,7 @@ test("suggestions leave entered and locked fields alone and reject repeated quan
 test("the guided route skips distance for a local flight without hiding the Range tab", async () => {
   const user = userEvent.setup();
   renderDrones("/mission", testStudy({ profile: "overhead" }));
-  expect(await screen.findByRole("link", { name: /^Range(, incomplete)?$/ })).toBeVisible();
+  expect(await screen.findByRole("link", { name: /^Range(, \d+ to (settle|fix))?$/ })).toBeVisible();
   await user.click(screen.getByRole("link", { name: "Altitude →" }));
   expect(screen.getByRole("link", { name: "← Mission" })).toBeVisible();
 });

@@ -16,8 +16,8 @@ Links here are relative to the site that served this file.
 ## Rules
 
 1. Every value in choices is text, including numbers: "15", not 15. Use the unit in the comment. Leave out thousands separators and units.
-2. Leave out what you do not know. The app marks a missing entry in red, or suggests a value with its source and marks it PROVISIONAL. Both are better than a guess.
-3. If you suggest a value yourself, put it in choices and put its id in provisional. The app shows it as PROVISIONAL and calculates nothing from it until the person confirms it. Tell the person where each one came from.
+2. Leave out what you do not know. The app marks a missing entry in yellow, or suggests a value with its source and labels it an estimate. Both are better than a guess.
+3. If you suggest a value yourself, put it in choices and put its id in provisional. The app shows it as an estimate and calculates nothing from it until the person confirms it. Tell the person where each one came from.
 4. Never put a calculated result in the file. Mass, wing area, energy and balance are worked out by the app and have no entry.
 5. Give every file a new id. If the browser already holds a study with that id, the import keeps the person's own entries and ignores yours.
 6. Spell ids and options exactly as shown. An unknown id is ignored without a message, and an unknown option counts as not chosen.
@@ -27,7 +27,7 @@ Links here are relative to the site that served this file.
 
 - Fuel. Only battery flight is calculated.
 - Energy used in hover and in the change to forward flight. A VTOL needs more battery than the result shows.
-- Materials. The material entry is a label. Structure is a share of take-off mass, so a foam or carbon airframe differs only in the structureShare you give it.
+- Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
 - More or fewer than four separate lift rotors, or the third motor of a tilting tricopter.
 - Stability of the whole aircraft. The static margin counts the wing and tail alone, and balance limits have to come from the person.
 
@@ -460,8 +460,8 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "reserveShare": "10",
         // Battery power limit, W/kg (above 0). Needed when hardwareId is left out. The most power the pack can give continuously, per kilogram of pack. From the cell maker: rated continuous current times voltage, over pack mass.
         "packPower": "600",
-        // Hover time, s (0 or more). Needed when launch is vtol. Total vertical take-off and landing hover duration per battery charge. Leave blank to exclude hover from the energy budget.
-        //   Usual: 60 to 180 s for vertical take-off and landing.
+        // Hover time, s (0 or more). Needed when launch is vtol. Total vertical takeoff and landing hover duration per battery charge. Leave blank to exclude hover from the energy budget.
+        //   Usual: 60 to 180 s for vertical takeoff and landing.
         //   Source: Gudmundsson, General Aviation Aircraft Design, Eqs. 14-54 and 14-61.
         // "hoverTimeS": "s",
         // Hover figure of merit, % (above 0, up to 100). Needed when launch is vtol. Ratio of ideal momentum-theory hover power to actual rotor shaft power. Used with Hover time and the chosen lift rotors.
@@ -522,9 +522,9 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // ----- Limits, priorities and search -----
         // Widest span allowed, m (above 0). Needed because the mass model charges nothing for a longer wing. Set it from the launcher, transport or storage.
         "spanLimit": "3.54",
-        // Heaviest take-off allowed, kg (above 0). Optional. From the launcher, the operating rules or who has to lift it. Leave blank for no limit.
+        // Heaviest takeoff allowed, kg (above 0). Optional. From the launcher, the operating rules or who has to lift it. Leave blank for no limit.
         // "massLimit": "kg",
-        // Low take-off mass, 0 to 100. Optional, taken as 0. Mass as it leaves the ground, with payload and battery.
+        // Low takeoff mass, 0 to 100. Optional, taken as 0. Mass as it leaves the ground, with payload and battery.
         "weight.mass": "100",
         // Low energy use, 0 to 100. Optional, taken as 0. Energy drawn from the battery over the whole flight.
         "weight.energy": "100",
@@ -562,53 +562,53 @@ Each file imports as it is. The person can also pick one in the app at /drones/c
 
 | File | Design | What it holds |
 | --- | --- | --- |
-| [vtol-survey.json](/agents/designs/vtol-survey.json) | Standard VTOL survey | Complete study. 2.95 m span - 1 kg payload - 15 km each way, 20 min on station |
-| [tail-sitter-inspection.json](/agents/designs/tail-sitter-inspection.json) | Tail-sitter inspection | Complete study. 2 m span - 0.5 kg payload - 8 km each way, 10 min on station |
-| [hand-launched-survey.json](/agents/designs/hand-launched-survey.json) | Hand-launched survey | Complete study. 2.26 m span - 0.45 kg payload - 45 min near launch |
+| [vtol-survey.json](/agents/designs/vtol-survey.json) | Standard VTOL survey | Complete study. 2.95 m span, 1 kg payload, 15 km each way, 20 min on station |
+| [tail-sitter-inspection.json](/agents/designs/tail-sitter-inspection.json) | Tail-sitter inspection | Complete study. 2 m span, 0.5 kg payload, 8 km each way, 10 min on station |
+| [hand-launched-survey.json](/agents/designs/hand-launched-survey.json) | Hand-launched survey | Complete study. 2.26 m span, 0.45 kg payload, 45 min near launch |
 | [decode1.json](/agents/designs/decode1.json) | University of Southampton Decode-1 | 2.95 m span |
 | [decode2.json](/agents/designs/decode2.json) | University of Southampton Decode-2 | 3.94 m span |
 | [spotter.json](/agents/designs/spotter.json) | University of Southampton SPOTTER | 4.20 m span |
-| [mugin-ev350.json](/agents/designs/mugin-ev350.json) | Mugin EV350 | 3.5 m span - 23 kg take-off - 2 kg payload - up to 3 h |
-| [mugin-ev460.json](/agents/designs/mugin-ev460.json) | Mugin EV460 | 4.6 m span - 42 kg take-off - 8 kg payload - 1.5 to 2 h |
-| [yangda-fw250.json](/agents/designs/yangda-fw250.json) | Yangda FW250 | 2.5 m span - 12 kg take-off - 1.5 to 2.5 h |
-| [yangda-sky-fury.json](/agents/designs/yangda-sky-fury.json) | Yangda Sky Fury | 2.506 m span - 13.75 kg take-off - 1.8 to 2.6 h |
-| [yangda-fw320.json](/agents/designs/yangda-fw320.json) | Yangda FW320 | 3.2 m span - 23 kg take-off - 1.2 to 2.6 h |
-| [yangda-fw320-pro.json](/agents/designs/yangda-fw320-pro.json) | Yangda FW320 Pro | 3.2 m span - 24.8 kg take-off - 1.5 to 2.6 h |
-| [yangda-sky-whale-mini.json](/agents/designs/yangda-sky-whale-mini.json) | Yangda Sky Whale Mini | 3.375 m span - 18.5 kg take-off - 1.7 to 2.5 h |
-| [yangda-sky-fury-pro.json](/agents/designs/yangda-sky-fury-pro.json) | Yangda Sky Fury Pro | 3.5 m span - 35 kg take-off - 10 kg payload - 2.8 h empty |
-| [yangda-sky-whale.json](/agents/designs/yangda-sky-whale.json) | Yangda Sky Whale | 3.914 m span - 34 kg take-off - 1.5 to 2.7 h |
-| [yangda-sky-fury-max.json](/agents/designs/yangda-sky-fury-max.json) | Yangda Sky Fury Max | 3.95 m span - 31 kg take-off - 5 kg payload - 2.8 h empty |
-| [yangda-sky-fury-max-hybrid.json](/agents/designs/yangda-sky-fury-max-hybrid.json) | Yangda Sky Fury Max Hybrid | 4.42 m span - 40 kg take-off - 10 kg payload - 6 h or more empty |
-| [mugin-gv293.json](/agents/designs/mugin-gv293.json) | Mugin GV293 | 2.93 m span - 23 kg take-off - 3 kg payload - up to 5 h |
-| [mugin-gv360.json](/agents/designs/mugin-gv360.json) | Mugin GV360 | 3.6 m span - 40 kg take-off - 6 kg payload - up to 4 h |
-| [mugin-gv400.json](/agents/designs/mugin-gv400.json) | Mugin GV400 | 4 m span - 25 kg take-off - 4 kg payload - up to 5 h |
-| [mugin-gv472.json](/agents/designs/mugin-gv472.json) | Mugin GV472 | 4.72 m span - 42 kg take-off - 8 kg payload - up to 5 h |
-| [mugin-gv500.json](/agents/designs/mugin-gv500.json) | Mugin GV500 | 5 m span - 100 kg take-off - 20 kg payload - up to 5 h |
-| [mugin-gv600.json](/agents/designs/mugin-gv600.json) | Mugin GV600 | 6 m span - 110 kg take-off - 25 kg payload - up to 5 h |
-| [foxtech-baby-shark.json](/agents/designs/foxtech-baby-shark.json) | Foxtech Baby Shark 260 | 2.5 m span - 12 kg take-off |
-| [foxtech-great-shark.json](/agents/designs/foxtech-great-shark.json) | Foxtech Great Shark 330 | 3.3 m span - 20 kg take-off |
-| [foxtech-nimbus.json](/agents/designs/foxtech-nimbus.json) | Foxtech Nimbus VTOL V2 | 1.8 m span - 6 kg take-off - 0.8 kg payload |
-| [heewing-t2-cruza.json](/agents/designs/heewing-t2-cruza.json) | HeeWing T2 Cruza VTOL | 1.22 m span - 3.5 kg take-off |
-| [heewing-t1-ranger.json](/agents/designs/heewing-t1-ranger.json) | HeeWing T1 Ranger VTOL | 0.73 m span - 0.75 kg take-off - up to 35 min |
-| [arace-griffin-pro.json](/agents/designs/arace-griffin-pro.json) | ARACE Griffin Pro | 2.13 m span - 8.5 kg take-off - 1.9 kg payload - up to 2.5 h |
-| [arace-roc-pro.json](/agents/designs/arace-roc-pro.json) | ARACE Roc Pro | 3.4 m span - 15 kg take-off - 3 kg payload - up to 4 h |
-| [arace-phoenix.json](/agents/designs/arace-phoenix.json) | ARACE Phoenix | 2.29 m span - 12.5 kg take-off - 2 kg payload - up to 6 h |
-| [mfe-pioneer.json](/agents/designs/mfe-pioneer.json) | MakeFlyEasy Pioneer | 3.2 m span - 24.9 kg take-off - 5 kg payload |
-| [mfe-fighter.json](/agents/designs/mfe-fighter.json) | MakeFlyEasy Fighter VTOL | 2.43 m span - 11.5 kg take-off - 1.5 kg payload |
-| [mfe-hero.json](/agents/designs/mfe-hero.json) | MakeFlyEasy Hero VTOL | 2.18 m span - 7 kg take-off - 1 kg payload - up to 136 min |
-| [mfe-striver-mini.json](/agents/designs/mfe-striver-mini.json) | MakeFlyEasy Striver Mini VTOL | 2.1 m span - 7.5 kg take-off - 1 kg payload |
-| [mfe-believer.json](/agents/designs/mfe-believer.json) | MakeFlyEasy Believer | 1.96 m span - 5.5 kg take-off |
-| [t-drones-va23.json](/agents/designs/t-drones-va23.json) | T-Drones VA23 | 2.3 m span - 12.5 kg take-off - 2.5 kg payload - up to 4 h |
-| [t-drones-va17.json](/agents/designs/t-drones-va17.json) | T-Drones VA17 | 1.68 m span - 4.3 kg take-off - 0.9 kg payload - up to 2 h |
-| [x-uav-talon.json](/agents/designs/x-uav-talon.json) | X-UAV Talon | 1.718 m span - 4 kg take-off - 1.5 to 3 h |
-| [wingtra-one.json](/agents/designs/wingtra-one.json) | WingtraOne GEN II | 1.25 m span - 4.5 kg take-off - 0.8 kg payload - up to 59 min |
-| [aerovironment-quantix.json](/agents/designs/aerovironment-quantix.json) | AeroVironment Quantix Recon | 0.975 m span - 2.27 kg take-off |
-| [shield-ai-v-bat.json](/agents/designs/shield-ai-v-bat.json) | Shield AI V-BAT | 3.8 m span - 75 kg take-off - 18.1 kg payload - more than 12 h |
-| [sensefly-ebee-x.json](/agents/designs/sensefly-ebee-x.json) | senseFly eBee X | 1.16 m span - 1.6 kg take-off - up to 90 min |
-| [aerovironment-raven.json](/agents/designs/aerovironment-raven.json) | AeroVironment Raven RQ-11B | 1.4 m span - 2.2 kg take-off - 60 to 90 min |
-| [aerovironment-puma.json](/agents/designs/aerovironment-puma.json) | AeroVironment Puma 3 AE | 2.8 m span - 7 kg take-off - up to 3 h |
-| [trimble-ux5.json](/agents/designs/trimble-ux5.json) | Trimble UX5 | 1 m span - 2.5 kg take-off - up to 50 min |
-| [eflite-apprentice.json](/agents/designs/eflite-apprentice.json) | E-flite Apprentice STS trainer | 1.5 m span - 2 kg take-off |
+| [mugin-ev350.json](/agents/designs/mugin-ev350.json) | Mugin EV350 | 3.5 m span, 23 kg takeoff, 2 kg payload, up to 3 h |
+| [mugin-ev460.json](/agents/designs/mugin-ev460.json) | Mugin EV460 | 4.6 m span, 42 kg takeoff, 8 kg payload, 1.5 to 2 h |
+| [yangda-fw250.json](/agents/designs/yangda-fw250.json) | Yangda FW250 | 2.5 m span, 12 kg takeoff, 1.5 to 2.5 h |
+| [yangda-sky-fury.json](/agents/designs/yangda-sky-fury.json) | Yangda Sky Fury | 2.506 m span, 13.75 kg takeoff, 1.8 to 2.6 h |
+| [yangda-fw320.json](/agents/designs/yangda-fw320.json) | Yangda FW320 | 3.2 m span, 23 kg takeoff, 1.2 to 2.6 h |
+| [yangda-fw320-pro.json](/agents/designs/yangda-fw320-pro.json) | Yangda FW320 Pro | 3.2 m span, 24.8 kg takeoff, 1.5 to 2.6 h |
+| [yangda-sky-whale-mini.json](/agents/designs/yangda-sky-whale-mini.json) | Yangda Sky Whale Mini | 3.375 m span, 18.5 kg takeoff, 1.7 to 2.5 h |
+| [yangda-sky-fury-pro.json](/agents/designs/yangda-sky-fury-pro.json) | Yangda Sky Fury Pro | 3.5 m span, 35 kg takeoff, 10 kg payload, 2.8 h empty |
+| [yangda-sky-whale.json](/agents/designs/yangda-sky-whale.json) | Yangda Sky Whale | 3.914 m span, 34 kg takeoff, 1.5 to 2.7 h |
+| [yangda-sky-fury-max.json](/agents/designs/yangda-sky-fury-max.json) | Yangda Sky Fury Max | 3.95 m span, 31 kg takeoff, 5 kg payload, 2.8 h empty |
+| [yangda-sky-fury-max-hybrid.json](/agents/designs/yangda-sky-fury-max-hybrid.json) | Yangda Sky Fury Max Hybrid | 4.42 m span, 40 kg takeoff, 10 kg payload, 6 h or more empty |
+| [mugin-gv293.json](/agents/designs/mugin-gv293.json) | Mugin GV293 | 2.93 m span, 23 kg takeoff, 3 kg payload, up to 5 h |
+| [mugin-gv360.json](/agents/designs/mugin-gv360.json) | Mugin GV360 | 3.6 m span, 40 kg takeoff, 6 kg payload, up to 4 h |
+| [mugin-gv400.json](/agents/designs/mugin-gv400.json) | Mugin GV400 | 4 m span, 25 kg takeoff, 4 kg payload, up to 5 h |
+| [mugin-gv472.json](/agents/designs/mugin-gv472.json) | Mugin GV472 | 4.72 m span, 42 kg takeoff, 8 kg payload, up to 5 h |
+| [mugin-gv500.json](/agents/designs/mugin-gv500.json) | Mugin GV500 | 5 m span, 100 kg takeoff, 20 kg payload, up to 5 h |
+| [mugin-gv600.json](/agents/designs/mugin-gv600.json) | Mugin GV600 | 6 m span, 110 kg takeoff, 25 kg payload, up to 5 h |
+| [foxtech-baby-shark.json](/agents/designs/foxtech-baby-shark.json) | Foxtech Baby Shark 260 | 2.5 m span, 12 kg takeoff |
+| [foxtech-great-shark.json](/agents/designs/foxtech-great-shark.json) | Foxtech Great Shark 330 | 3.3 m span, 20 kg takeoff |
+| [foxtech-nimbus.json](/agents/designs/foxtech-nimbus.json) | Foxtech Nimbus VTOL V2 | 1.8 m span, 6 kg takeoff, 0.8 kg payload |
+| [heewing-t2-cruza.json](/agents/designs/heewing-t2-cruza.json) | HeeWing T2 Cruza VTOL | 1.22 m span, 3.5 kg takeoff |
+| [heewing-t1-ranger.json](/agents/designs/heewing-t1-ranger.json) | HeeWing T1 Ranger VTOL | 0.73 m span, 0.75 kg takeoff, up to 35 min |
+| [arace-griffin-pro.json](/agents/designs/arace-griffin-pro.json) | ARACE Griffin Pro | 2.13 m span, 8.5 kg takeoff, 1.9 kg payload, up to 2.5 h |
+| [arace-roc-pro.json](/agents/designs/arace-roc-pro.json) | ARACE Roc Pro | 3.4 m span, 15 kg takeoff, 3 kg payload, up to 4 h |
+| [arace-phoenix.json](/agents/designs/arace-phoenix.json) | ARACE Phoenix | 2.29 m span, 12.5 kg takeoff, 2 kg payload, up to 6 h |
+| [mfe-pioneer.json](/agents/designs/mfe-pioneer.json) | MakeFlyEasy Pioneer | 3.2 m span, 24.9 kg takeoff, 5 kg payload |
+| [mfe-fighter.json](/agents/designs/mfe-fighter.json) | MakeFlyEasy Fighter VTOL | 2.43 m span, 11.5 kg takeoff, 1.5 kg payload |
+| [mfe-hero.json](/agents/designs/mfe-hero.json) | MakeFlyEasy Hero VTOL | 2.18 m span, 7 kg takeoff, 1 kg payload, up to 136 min |
+| [mfe-striver-mini.json](/agents/designs/mfe-striver-mini.json) | MakeFlyEasy Striver Mini VTOL | 2.1 m span, 7.5 kg takeoff, 1 kg payload |
+| [mfe-believer.json](/agents/designs/mfe-believer.json) | MakeFlyEasy Believer | 1.96 m span, 5.5 kg takeoff |
+| [t-drones-va23.json](/agents/designs/t-drones-va23.json) | T-Drones VA23 | 2.3 m span, 12.5 kg takeoff, 2.5 kg payload, up to 4 h |
+| [t-drones-va17.json](/agents/designs/t-drones-va17.json) | T-Drones VA17 | 1.68 m span, 4.3 kg takeoff, 0.9 kg payload, up to 2 h |
+| [x-uav-talon.json](/agents/designs/x-uav-talon.json) | X-UAV Talon | 1.718 m span, 4 kg takeoff, 1.5 to 3 h |
+| [wingtra-one.json](/agents/designs/wingtra-one.json) | WingtraOne GEN II | 1.25 m span, 4.5 kg takeoff, 0.8 kg payload, up to 59 min |
+| [aerovironment-quantix.json](/agents/designs/aerovironment-quantix.json) | AeroVironment Quantix Recon | 0.975 m span, 2.27 kg takeoff |
+| [shield-ai-v-bat.json](/agents/designs/shield-ai-v-bat.json) | Shield AI V-BAT | 3.8 m span, 75 kg takeoff, 18.1 kg payload, more than 12 h |
+| [sensefly-ebee-x.json](/agents/designs/sensefly-ebee-x.json) | senseFly eBee X | 1.16 m span, 1.6 kg takeoff, up to 90 min |
+| [aerovironment-raven.json](/agents/designs/aerovironment-raven.json) | AeroVironment Raven RQ-11B | 1.4 m span, 2.2 kg takeoff, 60 to 90 min |
+| [aerovironment-puma.json](/agents/designs/aerovironment-puma.json) | AeroVironment Puma 3 AE | 2.8 m span, 7 kg takeoff, up to 3 h |
+| [trimble-ux5.json](/agents/designs/trimble-ux5.json) | Trimble UX5 | 1 m span, 2.5 kg takeoff, up to 50 min |
+| [eflite-apprentice.json](/agents/designs/eflite-apprentice.json) | E-flite Apprentice STS trainer | 1.5 m span, 2 kg takeoff |
 
 ## Fuselages
 
@@ -618,9 +618,9 @@ To draw a body, pick the aircraft closest in layout and size. Set bodyShape to s
 
 ## Published figures
 
-Figures from the maker or seller linked in each row, for judging whether a new design is reasonable. An estimated wing area is worked out from the take-off mass and stall speed where both are published, and otherwise from a usual aspect ratio. A dash means not published.
+Figures from the maker or seller linked in each row, for judging whether a new design is reasonable. An estimated wing area is worked out from the takeoff mass and stall speed where both are published, and otherwise from a usual aspect ratio. A dash means not published.
 
-| referenceAirframe | Aircraft | Launch, layout, lift | Span m | Length m | Wing area m^2 | Take-off kg | Payload kg | Cruise m/s | Stall m/s | Endurance | Material |
+| referenceAirframe | Aircraft | Launch, layout, lift | Span m | Length m | Wing area m^2 | Takeoff kg | Payload kg | Cruise m/s | Stall m/s | Endurance | Material |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | mugin-ev350 | [Mugin EV350](https://www.muginuav.com/product/mugin-ev350-carbon-fiber-full-electric-vtol-uav-platform/) | vtol, conventional, separate | 3.5 | 1.86 | 1 | 23 | 2 | 21 to 24 | 16 | up to 3 h | carbon fibre |
 | mugin-ev460 | [Mugin EV460](https://www.muginuav.com/product/mugin-ev460-full-electric-carbon-fiber-uav-platform-10kg-payload/) | vtol, conventional, separate | 4.6 | 2.18 | 1.6 | 42 | 8 | 21 to 24 | 18 | 1.5 to 2 h | carbon fibre |
@@ -670,12 +670,12 @@ Use these to check a design. They are not limits.
 
 | Figure | Range | From |
 | --- | --- | --- |
-| Take-off mass over wing area, kg/m^2 | 13 to 38 | 12 with a published wing area |
+| Takeoff mass over wing area, kg/m^2 | 13 to 38 | 12 with a published wing area |
 | Aspect ratio, span^2 over wing area | 7.5 to 13.4 | 12 with a published wing area |
 | Overall length over span | 0.37 to 0.70 | 23 aircraft |
 | Slowest cruise over stall speed | 1.17 to 1.70 | 18 with both speeds |
-| Heaviest payload, % of take-off mass | 9 to 29 | 17 with a payload that excludes the battery |
-| Mass without battery or load, % of take-off mass | 38 to 59 | 9 with a published empty mass |
+| Heaviest payload, % of takeoff mass | 9 to 29 | 17 with a payload that excludes the battery |
+| Mass without battery or load, % of takeoff mass | 38 to 59 | 9 with a published empty mass |
 
 ## Power systems
 
@@ -683,26 +683,26 @@ For hardwareId. Thrust is on a test stand at full throttle, for one motor.
 
 | hardwareId | Motor, propeller and battery | Battery V | Battery Wh | Battery kg | Thrust kg |
 | --- | --- | --- | --- | --- | --- |
-| x2820-920-11-3700 | X2820 920 KV - APC 11x5.5E - 4S 3700 mAh | 14.8 | 55 | 0.361 | 2.36 |
-| x2820-800-12-3700 | X2820 800 KV - APC 12x6E - 4S 3700 mAh | 14.8 | 55 | 0.361 | 2.24 |
-| x2820-920-12-3700 | X2820 920 KV - APC 12x6E - 4S 3700 mAh | 14.8 | 55 | 0.361 | 2.86 |
-| x2820-920-11-5200 | X2820 920 KV - APC 11x5.5E - 4S 5200 mAh | 14.8 | 77 | 0.4365 | 2.36 |
-| x2820-800-12-5200 | X2820 800 KV - APC 12x6E - 4S 5200 mAh | 14.8 | 77 | 0.4365 | 2.24 |
-| x2820-920-12-5200 | X2820 920 KV - APC 12x6E - 4S 5200 mAh | 14.8 | 77 | 0.4365 | 2.86 |
-| x2820-920-11-16000 | X2820 920 KV - APC 11x5.5E - 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.36 |
-| x2820-800-12-16000 | X2820 800 KV - APC 12x6E - 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.24 |
-| x2820-920-12-16000 | X2820 920 KV - APC 12x6E - 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.86 |
-| at5220-6s-380-18-16000 | AT5220-A 380 KV - APC 18x8E - 6S 16000 mAh | 22.2 | 355 | 1.988 | 6.73 |
-| at5220-12s-220-18-16000 | AT5220-A 220 KV - APC 18x8E - 12S 16000 mAh | 44.4 | 710 | 4.141 | 8.19 |
-| at5220-12s-220-18-22000 | AT5220-A 220 KV - APC 18x8E - 12S 22000 mAh | 44.4 | 977 | 5.8 | 8.19 |
+| x2820-920-11-3700 | X2820 920 KV, APC 11x5.5E, 4S 3700 mAh | 14.8 | 55 | 0.361 | 2.36 |
+| x2820-800-12-3700 | X2820 800 KV, APC 12x6E, 4S 3700 mAh | 14.8 | 55 | 0.361 | 2.24 |
+| x2820-920-12-3700 | X2820 920 KV, APC 12x6E, 4S 3700 mAh | 14.8 | 55 | 0.361 | 2.86 |
+| x2820-920-11-5200 | X2820 920 KV, APC 11x5.5E, 4S 5200 mAh | 14.8 | 77 | 0.4365 | 2.36 |
+| x2820-800-12-5200 | X2820 800 KV, APC 12x6E, 4S 5200 mAh | 14.8 | 77 | 0.4365 | 2.24 |
+| x2820-920-12-5200 | X2820 920 KV, APC 12x6E, 4S 5200 mAh | 14.8 | 77 | 0.4365 | 2.86 |
+| x2820-920-11-16000 | X2820 920 KV, APC 11x5.5E, 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.36 |
+| x2820-800-12-16000 | X2820 800 KV, APC 12x6E, 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.24 |
+| x2820-920-12-16000 | X2820 920 KV, APC 12x6E, 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.86 |
+| at5220-6s-380-18-16000 | AT5220-A 380 KV, APC 18x8E, 6S 16000 mAh | 22.2 | 355 | 1.988 | 6.73 |
+| at5220-12s-220-18-16000 | AT5220-A 220 KV, APC 18x8E, 12S 16000 mAh | 44.4 | 710 | 4.141 | 8.19 |
+| at5220-12s-220-18-22000 | AT5220-A 220 KV, APC 18x8E, 12S 22000 mAh | 44.4 | 977 | 5.8 | 8.19 |
 
 ## Lift motors
 
-For liftSystemId. Four are fitted. Together they have to lift more than the take-off mass.
+For liftSystemId. Four are fitted. Together they have to lift more than the takeoff mass.
 
 | liftSystemId | Motor and propeller | Battery V | Thrust of four, kg |
 | --- | --- | --- | --- |
-| mn3508-580-14-4s | MN3508 580 KV - P14x4.8 - 4S | 14.8 | 6.1 |
-| mn3508-380-15-6s | MN3508 380 KV - P15x5 - 6S | 22.2 | 7.5 |
-| mn5008-340-18-6s | MN5008 340 KV - P18x6.1 - 6S | 22.2 | 16.9 |
-| mn601-170-21-12s | MN601-S 170 KV - P21x6.3 - 12S | 44.4 | 26.4 |
+| mn3508-580-14-4s | MN3508 580 KV, P14x4.8, 4S | 14.8 | 6.1 |
+| mn3508-380-15-6s | MN3508 380 KV, P15x5, 6S | 22.2 | 7.5 |
+| mn5008-340-18-6s | MN5008 340 KV, P18x6.1, 6S | 22.2 | 16.9 |
+| mn601-170-21-12s | MN601-S 170 KV, P21x6.3, 12S | 44.4 | 26.4 |

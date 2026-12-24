@@ -68,7 +68,7 @@ export function CompareTable({
                   weightOf(draft, objective) ? undefined : "text-ink-muted"
                 }
               >
-                {value === null ? "—" : toText(value, objective.decimals)}
+                {value === null ? "Not known" : toText(value, objective.decimals)}
               </span>
             );
           },
@@ -84,7 +84,7 @@ export function CompareTable({
                 {judged.refusal}
               </span>
             );
-          return score === null ? "—" : scoreLabel(score);
+          return score === null ? "Not known" : scoreLabel(score);
         },
       }),
     ],
