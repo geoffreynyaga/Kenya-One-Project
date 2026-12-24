@@ -442,12 +442,16 @@ export default function Aileron() {
 
   // From rest at a steady roll acceleration, bank goes as the square of time.
   const lastTimeS = result.bankCurve[result.bankCurve.length - 1].timeS;
-  const bankTimes = span(0, lastTimeS, 40);
-  const bankAngles = bankTimes.map(
+  const sheetTimes = span(0, lastTimeS, 40);
+  const bankAngles = sheetTimes.map(
     (time) => inputs.requiredBankDeg * (time / result.timeToBankS) ** 2
   );
   const required = `${nf(inputs.requiredBankDeg, 0)}°`;
   const corrected = correctedTimeToBankS(result);
+  const drawnTimeS = corrected ?? result.timeToBankS;
+  const bankTimes = sheetTimes.map(
+    (time) => time * (drawnTimeS / result.timeToBankS)
+  );
 
   const entryRow = ({ field, ...spec }: AileronEntry) => (
     <NumberEntry
@@ -544,18 +548,33 @@ export default function Aileron() {
 
       <Figure
         id="aileron-bank"
-        title="Bank angle by time"
-        body="The roll is still speeding up through the whole maneuver, so the bank builds with the square of time."
+        title={`Time to bank ${required}`}
+        body="Tilt after full aileron at approach speed. The dot must be left of the red line. This is an estimate."
       >
         <SheetChart
-          label="Bank angle against time, with the required bank and the time allowed for it"
+          label={`The aircraft banks ${required} in ${q(drawnTimeS, "s", 2)}, against ${q(inputs.requiredTimeS, "s", 1)} allowed`}
           x="Time, s"
           y="Bank, °"
           lines={[
-            { name: "Bank", x: bankTimes, y: bankAngles, main: true },
+            {
+              name: corrected === null ? "Bank" : "Corrected",
+              x: bankTimes,
+              y: bankAngles,
+              main: true,
+            },
+            ...(corrected === null
+              ? []
+              : [
+                  {
+                    name: `Units error, ${q(result.timeToBankS, "s", 2)}`,
+                    x: sheetTimes,
+                    y: bankAngles,
+                    dash: "dash" as const,
+                  },
+                ]),
             {
               name: `Required ${required}`,
-              x: [0, Math.max(lastTimeS, inputs.requiredTimeS)],
+              x: [0, Math.max(...bankTimes, inputs.requiredTimeS)],
               y: [inputs.requiredBankDeg, inputs.requiredBankDeg],
               marker: true,
             },
@@ -568,11 +587,12 @@ export default function Aileron() {
           ]}
           points={[
             {
-              name: q(result.timeToBankS, "s", 2),
-              x: result.timeToBankS,
+              name: q(drawnTimeS, "s", 2),
+              x: drawnTimeS,
               y: inputs.requiredBankDeg,
               main: true,
-              over: !result.meetsRequirement,
+              over: drawnTimeS > inputs.requiredTimeS,
+              nameRight: drawnTimeS > inputs.requiredTimeS,
             },
           ]}
         />
