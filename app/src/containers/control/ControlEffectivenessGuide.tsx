@@ -12,13 +12,8 @@
  * on its own — applying a value is a click, because a chart read is a judgement
  * and the sheet should record that you made it.
  */
-import Plotly from "plotly.js-basic-dist";
-import createPlotlyComponent from "react-plotly.js/factory";
-
-import tokens from "../../design-tokens";
-
-const Plot = createPlotlyComponent(Plotly);
-const MONO = tokens.fontFamily.mono.join(", ");
+import { SheetChart } from "../../components/chart/SheetChart";
+import { QUIET_BUTTON } from "../../components/sheet/quietButton";
 
 /*
  * Digitised from the printed figure by tracing the curve's own pixels, not by
@@ -101,52 +96,43 @@ function Reading({
   label,
   value,
   note,
-  onApply,
-  applyLabel,
+  apply,
 }: {
   label: string;
   value: string;
   note: string;
-  onApply?: () => void;
-  applyLabel?: string;
+  apply?: { label: string; run: () => void };
 }) {
   return (
-    <div className="border border-rule-mid bg-field px-4 py-3">
-      <div className="font-mono text-label tracking-label text-ink-faint">
-        {label}
-      </div>
-      <div className="mt-1 font-mono text-value text-ink">{value}</div>
-      <p className="mt-2 font-mono text-meta leading-[1.6] text-ink-muted">
-        {note}
-      </p>
-      {onApply ? (
+    <section>
+      <h3 className="m-0 text-copy font-semibold text-ink">{label}</h3>
+      <p className="m-0 mt-1 text-stat font-semibold text-ink">{value}</p>
+      <p className="m-0 mt-1">{note}</p>
+      {apply ? (
         <button
-          className="mt-3 border border-rule px-3 py-2 font-mono text-meta text-ink-muted hover:border-ink hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-          onClick={onApply}
+          className={`${QUIET_BUTTON} mt-3`}
+          onClick={apply.run}
           type="button"
         >
-          {applyLabel}
+          {apply.label}
         </button>
       ) : null}
-    </div>
+    </section>
   );
 }
 
 export function ControlEffectivenessGuide({
   chordRatio,
   tau,
-  tauLabel,
   requiredTau,
   onApplyTau,
   onApplyChordRatio,
 }: {
   /** The chord ratio this sheet currently has typed in. */
   chordRatio: number;
-  /** The τ this sheet is working with, whether typed or back-solved. */
+  /** The τ this sheet is working with, whether typed or worked out. */
   tau: number;
-  /** What this sheet calls that τ, for the readings below. */
-  tauLabel: string;
-  /** Set where the sheet solves for the τ its sizing demands. */
+  /** Set where the sheet solves for the τ its sizing needs. */
   requiredTau?: number;
   onApplyTau?: (tau: number) => void;
   onApplyChordRatio?: (ratio: number) => void;
@@ -154,120 +140,83 @@ export function ControlEffectivenessGuide({
   const readOff = tauAtChordRatio(chordRatio);
   const wanted = requiredTau ?? tau;
   const ratioForWanted = chordRatioForTau(wanted);
-  const offBy = readOff === null ? null : Math.abs(readOff - tau);
+  const using = requiredTau === undefined ? "This sheet uses" : "The sizing needs";
+  const known = requiredTau === undefined ? "Entered" : "Needed";
 
   return (
-    <div className="space-y-4">
-      <Plot
-        config={{ displayModeBar: false, responsive: true }}
-        data={[
-          {
-            x: CURVE.map(([ratio]) => ratio),
-            y: CURVE.map(([, value]) => value),
-            mode: "lines",
-            line: { color: tokens.colors.ink.DEFAULT, width: 2 },
-            name: "FIGURE 12.12",
-          },
-          ...(readOff === null
-            ? []
-            : [
-                {
-                  x: [chordRatio],
-                  y: [readOff],
-                  mode: "markers",
-                  marker: { color: tokens.colors.accent.DEFAULT, size: 10 },
-                  name: "THIS DESIGN",
-                },
-              ]),
-          {
-            x: [FIRST[0], LAST[0]],
-            y: [tau, tau],
-            mode: "lines",
-            line: {
-              color: tokens.colors.series.compare,
-              width: 1,
-              dash: "dot",
+    <div className="flex flex-col gap-5">
+      <div className="rounded-lg bg-studio-canvas p-3">
+        <SheetChart
+          label="Effectiveness of a control surface against its share of the chord, with this design marked"
+          x="Control surface chord over total chord"
+          y="Effectiveness, τ"
+          height={280}
+          lines={[
+            {
+              name: "Chart",
+              x: CURVE.map(([ratio]) => ratio),
+              y: CURVE.map(([, value]) => value),
+              main: true,
             },
-            name: "TYPED",
-          },
-        ]}
-        layout={{
-          autosize: true,
-          height: 280,
-          margin: { l: 56, r: 16, t: 12, b: 48 },
-          paper_bgcolor: tokens.colors.field,
-          plot_bgcolor: tokens.colors.field,
-          font: { family: MONO, size: 10, color: tokens.colors.ink.label },
-          showlegend: false,
-          xaxis: {
-            title: { text: "CONTROL SURFACE / LIFTING SURFACE CHORD" },
-            gridcolor: tokens.colors.rule.grid,
-            zerolinecolor: tokens.colors.rule.DEFAULT,
-          },
-          yaxis: {
-            title: { text: "τ" },
-            gridcolor: tokens.colors.rule.grid,
-            zerolinecolor: tokens.colors.rule.DEFAULT,
-          },
-        }}
-        style={{ width: "100%" }}
-        useResizeHandler
-      />
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Reading
-          applyLabel={readOff === null ? undefined : `Use τ = ${nf(readOff)}`}
-          label="THE FIGURE, AT THIS CHORD RATIO"
-          note={
+            {
+              name: known,
+              x: [FIRST[0], LAST[0]],
+              y: [tau, tau],
+              marker: true,
+            },
+          ]}
+          points={
             readOff === null
-              ? `A chord ratio of ${nf(chordRatio, 2)} is off the printed figure, which runs from ${FIRST[0]} to ${LAST[0]}. Nothing can be read for it.`
-              : `At ${nf(chordRatio, 2)} the curve gives τ = ${nf(readOff)}. This sheet has ${tauLabel} = ${nf(tau)}${
-                  offBy !== null && offBy >= 0.02
-                    ? `, which is ${nf(offBy)} away — worth checking which number is the misread one.`
-                    : "."
-                }`
-          }
-          onApply={
-            readOff === null || !onApplyTau
-              ? undefined
-              : () => onApplyTau(Number(readOff.toFixed(3)))
-          }
-          value={readOff === null ? "off the figure" : nf(readOff)}
-        />
-
-        <Reading
-          applyLabel={
-            ratioForWanted === null
-              ? undefined
-              : `Use chord ratio ${nf(ratioForWanted, 2)}`
-          }
-          label={
-            requiredTau === undefined
-              ? "THE CHORD RATIO FOR THIS τ"
-              : "THE CHORD RATIO THE SIZING DEMANDS"
-          }
-          note={
-            ratioForWanted === null
-              ? `τ = ${nf(wanted)} is off the printed figure, which covers ${FIRST[1]} to ${LAST[1]}. No chord ratio can be read for it.`
-              : `Reading the same curve backwards, τ = ${nf(wanted)} wants a chord ratio of ${nf(ratioForWanted, 2)}. The chord and the effectiveness come off one curve, so they should agree.`
-          }
-          onApply={
-            ratioForWanted === null || !onApplyChordRatio
-              ? undefined
-              : () => onApplyChordRatio(Number(ratioForWanted.toFixed(2)))
-          }
-          value={
-            ratioForWanted === null ? "off the figure" : nf(ratioForWanted, 2)
+              ? []
+              : [{ name: "This design", x: chordRatio, y: readOff, main: true }]
           }
         />
       </div>
 
-      <p className="font-mono text-meta leading-[1.6] text-ink-muted">
-        Sadraey, <i>Aircraft Design: A Systems Engineering Approach</i> (Wiley,
-        2012), Figure 12.12, printed page 659. One curve serves all three
-        surfaces; the book drops the subscript on τ to say so. The curve here is
-        traced from the printed figure and runs from a chord ratio of {FIRST[0]}{" "}
-        to {LAST[0]} — the range the figure itself draws.
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Reading
+          label="Effectiveness at this chord"
+          value={readOff === null ? "Not on the chart" : nf(readOff)}
+          note={
+            readOff === null
+              ? `The chart runs from ${FIRST[0]} to ${LAST[0]} of the chord. This design is at ${nf(chordRatio, 2)}.`
+              : `Read at ${nf(chordRatio, 2)} of the chord. ${using} ${nf(tau)}.`
+          }
+          apply={
+            readOff === null || !onApplyTau
+              ? undefined
+              : {
+                  label: `Use ${nf(readOff)}`,
+                  run: () => onApplyTau(Number(readOff.toFixed(3))),
+                }
+          }
+        />
+        <Reading
+          label="Chord for this effectiveness"
+          value={
+            ratioForWanted === null
+              ? "Not on the chart"
+              : nf(ratioForWanted, 2)
+          }
+          note={
+            ratioForWanted === null
+              ? `The chart covers ${FIRST[1]} to ${LAST[1]}. ${using} ${nf(wanted)}.`
+              : `The chord that gives ${nf(wanted)}. The two should agree, because both come from one curve.`
+          }
+          apply={
+            ratioForWanted === null || !onApplyChordRatio
+              ? undefined
+              : {
+                  label: `Use ${nf(ratioForWanted, 2)}`,
+                  run: () => onApplyChordRatio(Number(ratioForWanted.toFixed(2))),
+                }
+          }
+        />
+      </div>
+
+      <p className="m-0 text-small text-ink-muted">
+        Sadraey, <i>Aircraft Design: A Systems Engineering Approach</i>, figure
+        12.12. The same curve serves the aileron, the elevator and the rudder.
       </p>
     </div>
   );

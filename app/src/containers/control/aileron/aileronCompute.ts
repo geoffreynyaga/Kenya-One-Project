@@ -174,16 +174,23 @@ export function aileron(inputs: AileronInputs): AileronResult {
   };
 }
 
+/**
+ * The time to bank with the inertia put right, or null once it is.
+ * Time goes as the square root of inertia, which is one factor of g too small.
+ */
+export const correctedTimeToBankS = (result: AileronResult): number | null =>
+  CORRECT_ROLL_INERTIA_DIVIDES_BY_G
+    ? null
+    : result.timeToBankS * Math.sqrt(GRAVITY_MPS2);
+
 export function aileronWarnings(
   inputs: AileronInputs,
   result: AileronResult
 ): AileronWarning[] {
   const warnings: AileronWarning[] = [];
 
-  if (!CORRECT_ROLL_INERTIA_DIVIDES_BY_G) {
-    // Time to bank goes as the square root of inertia, and the inertia is out
-    // by exactly one factor of g.
-    const honestTimeS = result.timeToBankS * Math.sqrt(GRAVITY_MPS2);
+  const honestTimeS = correctedTimeToBankS(result);
+  if (honestTimeS !== null) {
     warnings.push({
       key: "roll-inertia-units",
       severity: "defect",
@@ -194,12 +201,11 @@ export function aileronWarnings(
         "too often and comes out about ten times too small. Time to bank goes " +
         "as the square root of inertia, so the roll takes " +
         `${honestTimeS.toFixed(2)} s rather than the ` +
-        `${result.timeToBankS.toFixed(2)} s reported — against the ` +
-        `${inputs.requiredTimeS.toFixed(1)} s the rules allow. Corrected, ` +
+        `${result.timeToBankS.toFixed(2)} s shown. The rules allow ` +
+        `${inputs.requiredTimeS.toFixed(1)} s. Corrected, ` +
         (honestTimeS <= inputs.requiredTimeS
-          ? "it still passes, but with almost nothing in hand."
-          : "this aileron does not meet the requirement it is being checked " +
-            "against."),
+          ? "it still passes."
+          : "this aileron does not meet the requirement."),
     });
   }
 
@@ -224,7 +230,7 @@ export function aileronWarnings(
       key: "roll-too-slow",
       severity: "defect",
       message:
-        `Even as written the roll takes ${result.timeToBankS.toFixed(2)} s to ` +
+        `The roll takes ${result.timeToBankS.toFixed(2)} s to ` +
         `reach ${inputs.requiredBankDeg.toFixed(0)} degrees, against the ` +
         `${inputs.requiredTimeS.toFixed(1)} s allowed. The aileron needs more ` +
         "span, more chord, or to sit further outboard.",
@@ -237,10 +243,9 @@ export function aileronWarnings(
     cell: "H10 · E20",
     message:
       "Two numbers on this sheet are read off charts by eye: the control " +
-      "effectiveness for the chosen chord fraction, and the drag coefficient " +
-      "of the rolling wing. The second is quoted over a range wide enough to " +
-      "move the roll rate by a fifth, so it is worth knowing which end of it " +
-      "the design is standing on.",
+      "effectiveness for the chosen chord, and the drag coefficient of the " +
+      "rolling wing. The published range of the second is wide enough to " +
+      "change the roll rate by a fifth.",
   });
 
   const accelerationBankDeg = result.accelerationBankRad * DEG_PER_RAD;
@@ -250,14 +255,14 @@ export function aileronWarnings(
       severity: "check",
       cell: "H20",
       message:
-        "The aeroplane would take " +
+        "The aircraft would take " +
         `${accelerationBankDeg.toFixed(0)} degrees of bank to settle at the ` +
-        `roll rate quoted, and the manoeuvre is over after ` +
+        `roll rate quoted, and the maneuver is over after ` +
         `${inputs.requiredBankDeg.toFixed(0)}. So the roll is still ` +
         "accelerating throughout, the steady rate is never reached, and it " +
         "enters the answer only through a logarithm. Less damping raises that " +
         "rate and lowers the acceleration, which is why a smaller fin banks " +
-        "this aeroplane more slowly rather than faster.",
+        "this aircraft more slowly rather than faster.",
     });
   }
 
@@ -268,7 +273,7 @@ export function aileronWarnings(
       message:
         `The ailerons come to ${(100 * result.aileronAreaFraction).toFixed(1)}% ` +
         "of the wing. Above about a tenth there is not enough trailing edge " +
-        "left for the flaps, and the landing distance pays for the roll rate.",
+        "left for the flaps, and the landing distance grows.",
     });
   }
 
