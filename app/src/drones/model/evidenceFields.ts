@@ -13,7 +13,7 @@ export const MAX_LIFT: NumberField = {
   unit: "",
   step: "evidence",
   schema: positive,
-  hint: "The most lift the whole wing gives before it stalls, per unit of wing area and dynamic pressure. Take it from tests of your section at this size. A finite wing gives less than its section does.",
+  hint: "The most lift the whole wing gives before it stalls, per unit of wing area and dynamic pressure. The area of a canard counts its foreplane too. Take it from tests of your section at this size. A finite wing gives less than its section does.",
 };
 
 export const LAUNCH_SPEED: NumberField = {

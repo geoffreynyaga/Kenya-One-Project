@@ -221,6 +221,8 @@ function startTime(fill: Filler) {
 const isTailless = (draft: Draft) =>
   ["flying-wing", "bwb"].includes(readChoice(draft, LAYOUT) ?? "");
 
+const isCanard = (draft: Draft) => readChoice(draft, LAYOUT) === "canard";
+
 /** Raymer's low figure for packed avionics, in kg per cubic metre. */
 const PACKED_DENSITY = 480;
 
@@ -318,12 +320,19 @@ function startFlight(fill: Filler) {
     if (field.start !== undefined)
       fill.put(field, Number(field.start), field.cite ?? "");
   });
+  let maxLift = 1.3;
+  let maxLiftBasis = `Without flaps, ${KEANE} Table 11.2`;
+  if (isTailless(fill.draft)) {
+    maxLift = 1.1;
+    maxLiftBasis = `Lower without a tail, ${GUNDLACH} problem 11.10`;
+  } else if (isCanard(fill.draft)) {
+    maxLift = 1;
+    maxLiftBasis = `Lower because the foreplane must stall before the wing, ${GUNDLACH} section 4.4.2. Set for 1.3 on the foreplane at a 10% static margin`;
+  }
   fill.put(
     MAX_LIFT,
-    isTailless(fill.draft) ? 1.1 : 1.3,
-    isTailless(fill.draft)
-      ? `Lower without a tail, ${GUNDLACH} problem 11.10`
-      : `Without flaps, ${KEANE} Table 11.2`
+    maxLift,
+    maxLiftBasis
   );
 }
 
@@ -352,17 +361,21 @@ function stallStart(draft: Draft): number {
   );
 }
 
-/** Loaded mass the drawn wing is big enough to lift. */
+/** Loaded mass the drawn lifting surfaces are big enough to lift. */
 function liftedMass(draft: Draft): number | null {
-  const { areaM2 } = geometryOf(draft);
-  return areaM2 === null ? null : areaM2 * wingLoading(draft);
+  const { liftingM2 } = geometryOf(draft);
+  return liftingM2 === null ? null : liftingM2 * wingLoading(draft);
 }
+
+/** Foreplane share of the lifting area, from Raymer's tail volume section. */
+const FOREPLANE_SHARE = 0.25;
 
 /** The wing and tail for one loaded mass, around whatever is entered. */
 function startShape(fill: Filler, massKg: number) {
   const tailless = isTailless(fill.draft);
   const stall = stallStart(fill.draft);
-  const area = massKg / wingLoading(fill.draft);
+  const wingShare = isCanard(fill.draft) ? 1 - FOREPLANE_SHARE : 1;
+  const area = (wingShare * massKg) / wingLoading(fill.draft);
 
   if (asksOutline(fill.draft))
     fill.choose(OUTLINE, "straight", "The simplest wing to build");
@@ -450,7 +463,11 @@ function startShape(fill: Filler, massKg: number) {
   );
   startBodyAndTail(fill, {
     // A wing entered larger than the mission needs is for a heavier aircraft.
-    massKg: Math.max(massKg, liftedMass(fill.draft) ?? 0),
+    massKg: Math.max(
+      massKg,
+      ((geometryOf(fill.draft).areaM2 ?? 0) * wingLoading(fill.draft)) /
+        wingShare
+    ),
     span,
     area: 2 * (panels.reduce(
       (sum, { y, chord }, index) => {
@@ -476,15 +493,35 @@ interface WingSize {
 /** Its motor is on the nose, where a new study has one. */
 const USUAL_BODY = "mfe-fighter";
 
+const FIN_ASPECT = 1.5;
+
+/**
+ * Arm of a fin that ends where the body does, `room` behind the wing's quarter
+ * chord. A shorter arm needs a deeper fin, so the two are settled together.
+ */
+function finArm(volumeM3: number, room: number): number {
+  let arm = room;
+  for (let round = 0; round < 50; round += 1)
+    arm = Math.max(
+      room / 2,
+      room - 0.75 * Math.sqrt(volumeM3 / (arm * FIN_ASPECT))
+    );
+  return arm;
+}
+
 function startBodyAndTail(
   fill: Filler,
   { massKg, span, area, chord, quarterX }: WingSize
 ) {
-  const canard = readChoice(fill.draft, LAYOUT) === "canard";
+  const canard = isCanard(fill.draft);
+  const usual = 1.28 * massKg ** 0.23;
+  const fineness = canard ? 7 : 8;
   const length = fill.put(
     BODY.length,
-    threeFigures(1.28 * massKg ** 0.23),
-    `1.28 × mass^0.23, home-built aircraft in ${RAYMER} Table 6.3`
+    threeFigures((usual * fineness) / 8),
+    canard
+      ? `7 body diameters, from 6 to 8 in ${RAYMER} section 6.5. No long tail to carry, ${GUNDLACH} section 4.4.2`
+      : `1.28 × mass^0.23, home-built aircraft in ${RAYMER} Table 6.3`
   );
   const box = envelopeMm(fill.draft);
   const inside = readChoice(fill.draft, MOUNT) === "internal" && box;
@@ -497,12 +534,12 @@ function startBodyAndTail(
       ? Math.hypot(boxWidth, boxHeight) /
         Math.sqrt(1 - (boxLength / length) ** 2)
       : 0;
-  const slim = length / 8;
+  const slim = length / fineness;
   const across = threeFigures(Math.max(slim, ROUNDING_ROOM * around));
   const why =
     around > slim
       ? "Just wide enough for the payload box"
-      : `An eighth of the length, ${RAYMER} section 6.5`;
+      : `1/${fineness} of the length, ${RAYMER} section 6.5`;
   fill.put(BODY.width, across, why);
   fill.put(BODY.height, across, why);
   if (hasSections(fill.draft)) {
@@ -540,30 +577,33 @@ function startBodyAndTail(
     return base;
   };
 
-  const tailArm = (canard ? 0.5 : 0.6) * length;
-  const fin = surface(
-    FIN,
-    (0.04 * span * area) / tailArm,
-    1.5,
-    tailArm,
-    `Tail volume 0.04, ${KEANE} section 4.9`
-  );
+  const startFin = (arm: number) =>
+    surface(
+      FIN,
+      (0.04 * span * area) / arm,
+      FIN_ASPECT,
+      arm,
+      `Tail volume 0.04, ${KEANE} section 4.9`
+    );
   if (canard) {
-    const ahead = 0.4 * length;
+    const ahead = 0.45 * length;
     const fore = surface(
       FOREPLANE,
-      (0.1 * chord * area) / ahead,
-      4,
+      (area * FOREPLANE_SHARE) / (1 - FOREPLANE_SHARE),
+      9,
       ahead,
-      `Volume 0.1 for a control canard, ${RAYMER} section 6.5`
+      `A quarter of the lifting area, ${RAYMER} section 6.5, at the aspect ratio of the wing`
     );
-    fill.put(
+    const nose = fill.put(
       BODY.nose,
       threeFigures(ahead + 1.25 * fore - quarterX),
       "One foreplane chord ahead of the foreplane"
     );
+    startFin(finArm(0.04 * span * area, length - nose - quarterX));
     return;
   }
+  const tailArm = 0.6 * length;
+  const fin = startFin(tailArm);
   const tail = surface(
     TAILPLANE,
     (0.5 * chord * area) / tailArm,

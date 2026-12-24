@@ -416,7 +416,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "packPower": "600",
 
         // ----- Evidence -----
-        // Maximum lift coefficient (above 0). The most lift the whole wing gives before it stalls, per unit of wing area and dynamic pressure. Take it from tests of your section at this size. A finite wing gives less than its section does.
+        // Maximum lift coefficient (above 0). The most lift the whole wing gives before it stalls, per unit of wing area and dynamic pressure. The area of a canard counts its foreplane too. Take it from tests of your section at this size. A finite wing gives less than its section does.
         "maxLift": "1.3",
         // Launch airspeed, km/h (above 0). Needed when launch is not vtol. Airspeed as the aircraft leaves the hand, the rail or the ground. It has to be safely above the stalling speed.
         // "launchSpeed": "km/h",

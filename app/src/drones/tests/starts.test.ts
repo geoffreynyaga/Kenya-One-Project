@@ -1,7 +1,11 @@
+import { geometryOf } from "../model/designFields";
+import { equipment } from "../model/equipment";
 import { evaluate } from "../model/evaluate";
 import { readNumber, toText, writeChoices } from "../model/fields";
 import { problemWith, fieldsOf } from "../model/requirements";
+import { bodyWidthAt } from "../model/geometry";
 import { confirmStarts, openStarts, startsOf } from "../model/starts";
+import { solveLattice } from "../model/vortexLattice";
 import { testStudy } from "./renderDrones";
 
 const BATTERY = { usableShare: "80", packEfficiency: "95" };
@@ -177,4 +181,69 @@ test("reference changes preserve manual dimensions and do not affect other layou
   const wing = startsOf(writeChoices(draft, { layout: "flying-wing" }));
   expect(wing.byId.has("finSpan")).toBe(false);
   expect(wing.byId.get("rootChord")?.basis).not.toContain("Decode-2");
+});
+
+describe.each<Record<string, string>>([
+  { payloadMass: "2" },
+  { payloadMass: "5" },
+  { payloadMass: "10" },
+  { launch: "hand", landing: "belly" },
+])("a canard starting from %o", (choices) => {
+  const draft = draftOf({ ...BATTERY, layout: "canard", ...choices });
+  const { preview } = startsOf(draft);
+  const geometry = geometryOf(preview);
+  const { body, mac, areaM2, liftingM2, spanM } = geometry;
+  const [foreplane, fin] = geometry.surfaces;
+  const [root, tip] = foreplane.stations;
+  const quarterX = mac!.x + mac!.chord / 4;
+
+  test("splits the lifting area a quarter to three quarters", () => {
+    expect(1 - areaM2! / liftingM2!).toBeCloseTo(0.25, 2);
+    expect(geometry.aspectRatio).toBeCloseTo(spanM! ** 2 / liftingM2!, 10);
+  });
+
+  test("has a foreplane that reaches well outside the body", () => {
+    const width = bodyWidthAt(body!, root.x + root.chord / 2);
+    expect(2 * tip.y).toBeGreaterThan(3 * width);
+    expect(root.x).toBeGreaterThan(body!.noseX);
+    expect(root.x + root.chord).toBeLessThan(0);
+  });
+
+  test("carries one fin of volume 0.04 that ends with the body", () => {
+    expect(geometry.surfaces).toHaveLength(2);
+    const [base, top] = fin.stations;
+    const arm = base.x + base.chord / 4 - quarterX;
+    expect((base.chord * top.y * arm) / (spanM! * areaM2!)).toBeCloseTo(0.04, 3);
+    expect(base.x + base.chord).toBeCloseTo(body!.noseX + body!.length, 1);
+  });
+
+  test("trims near the stall with the foreplane loaded more than the wing", () => {
+    const { neutralX } = solveLattice(geometry)!;
+    const cgX = neutralX - 0.1 * mac!.chord;
+    const foreX = root.x + root.chord / 4;
+    const share = (quarterX - cgX) / (quarterX - foreX);
+    const maxLift = Number(preview.choices.maxLift);
+    const onForeplane = (share * maxLift * liftingM2!) / (liftingM2! - areaM2!);
+    const onWing = ((1 - share) * maxLift * liftingM2!) / areaM2!;
+    expect(onForeplane).toBeGreaterThan(onWing);
+    expect(onForeplane).toBeLessThan(1.35);
+  });
+
+  test("suggests equipment positions that balance ahead of the neutral point", () => {
+    const result = evaluate(confirmStarts(draft, openStarts(draft, startsOf(draft))));
+    if (result.status !== "ok") throw new Error(result.status);
+    const parts = equipment(preview, geometry, result, false, preview);
+    const mass = parts.reduce((sum, { kg }) => sum + kg!, 0);
+    const cgX = parts.reduce((sum, { kg, point }) => sum + kg! * point[0], 0) / mass;
+    expect(cgX).toBeLessThan(solveLattice(geometry)!.neutralX);
+  });
+});
+
+test("a canard has no lifting area until its foreplane is entered", () => {
+  const { choices } = startsOf(draftOf({ layout: "canard" })).preview;
+  const { foreplaneSpan: _, ...rest } = choices;
+  const { areaM2, liftingM2, aspectRatio } = geometryOf(draftOf(rest));
+  expect(areaM2).toBeGreaterThan(0);
+  expect(liftingM2).toBeNull();
+  expect(aspectRatio).toBeNull();
 });

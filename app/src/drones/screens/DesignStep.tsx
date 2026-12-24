@@ -89,6 +89,14 @@ export function DesignStep() {
       bleed={drawable && drawn.thickness !== null && isSolid(view.name)}
       summary={[
         { label: "Wing area", value: shown(geometry.areaM2, 3, " m²") },
+        ...(chosen === "canard"
+          ? [
+              {
+                label: "Wing and foreplane area",
+                value: shown(geometry.liftingM2, 3, " m²"),
+              },
+            ]
+          : []),
         { label: "Aspect ratio", value: shown(geometry.aspectRatio, 2) },
         { label: "Mean chord", value: shown(geometry.mac?.chord, 3, " m") },
         { label: "Wetted area", value: shown(geometry.wettedM2, 3, " m²") },
