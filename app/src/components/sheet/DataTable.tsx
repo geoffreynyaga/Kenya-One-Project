@@ -45,7 +45,7 @@ export function DataTable({
   });
 
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table
         className={`${TABLE.table} text-right [&_td:first-child]:text-left [&_th:first-child]:text-left`}
       >
