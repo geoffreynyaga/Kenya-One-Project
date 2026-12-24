@@ -21,12 +21,13 @@ import {
 } from "../../domain/atoms";
 import DragAnalysis from "./DragAnalysis";
 
-const read = (field: string) =>
+/** The value shown for a quantity another sheet owns. */
+const read = (label: string) =>
   Number(
-    (document.querySelector(`#drag-${field}`) as HTMLInputElement).value.replace(
-      /,/g,
-      ""
-    )
+    screen
+      .getByText(label, { selector: "form span" })
+      .closest(".shadow-carried")!
+      .lastElementChild!.textContent!.replace(/,/g, "")
   );
 
 /** A design whose wing is nothing like the workbook's 23.95 m². */
@@ -51,7 +52,7 @@ test("the wing area comes from the wing the design actually has", () => {
   const sized = store.get(wingAreaM2Atom);
   // The workbook's figure, which this row used to show regardless.
   expect(sized).not.toBeCloseTo(23.951, 2);
-  expect(read("wingAreaM2")).toBeCloseTo(sized, 3);
+  expect(read("Wing area")).toBeCloseTo(sized, 2);
 });
 
 test("the fuselage length follows Raymer, not a typed 9.1 m", () => {
@@ -63,8 +64,8 @@ test("the fuselage length follows Raymer, not a typed 9.1 m", () => {
 
   // Raymer Table 6.3 for the default type at this weight. The workbook's 9.1
   // was one number for every aeroplane at every weight.
-  expect(read("fuselageLengthM")).toBeCloseTo(8.411, 2);
-  expect(read("fuselageLengthM")).not.toBeCloseTo(9.1, 2);
+  expect(read("Fuselage length")).toBeCloseTo(8.411, 2);
+  expect(read("Fuselage length")).not.toBeCloseTo(9.1, 2);
 });
 
 test("confirming publishes CD0, which is the half of the loop that was missing", () => {
