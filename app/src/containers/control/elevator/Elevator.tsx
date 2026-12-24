@@ -696,7 +696,6 @@ export default function Elevator() {
       onApplyChordRatio={(ratio) => sheet.setEntry("chordFraction", ratio)}
       requiredTau={result.requiredEffectiveness}
       tau={result.requiredEffectiveness}
-      tauLabel="the effectiveness the rotation demands"
     />
   );
 

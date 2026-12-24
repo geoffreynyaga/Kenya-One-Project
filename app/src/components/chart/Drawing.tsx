@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 export interface DrawingLabel {
+  /** A line break in the text starts a new line. */
   text: string;
   /** Position on the drawing, in meters. */
   x: number;
@@ -38,8 +39,8 @@ export function Drawing({
       </svg>
       {labels.map(({ text, x, y, anchor = "middle" }) => (
         <span
-          key={text}
-          className="absolute whitespace-nowrap px-1 text-small text-ink-body"
+          key={`${text} ${x} ${y}`}
+          className="absolute whitespace-pre px-1 text-small text-ink-body"
           style={{
             insetInlineStart: `${((x - left) / width) * 100}%`,
             insetBlockStart: `${((y - top) / height) * 100}%`,

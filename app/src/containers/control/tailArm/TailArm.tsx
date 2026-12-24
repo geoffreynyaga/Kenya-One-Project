@@ -343,12 +343,9 @@ export default function TailArm() {
       />
 
       <TailGeometry
-        arm={arm}
+        inputs={inputs}
         result={shown.result}
-        rootRadius={inputs.rootRadius}
-        tipRadius={inputs.tipRadius}
-        wingChord={inputs.meanChord}
-        wingSpan={inputs.span}
+        surroundings={sheet.surroundings}
       />
 
       <div className="grid gap-6 xl:grid-cols-2">
