@@ -90,14 +90,14 @@ describe("Range", () => {
     const { container } = renderConfirmedRange();
 
     expect(container.querySelectorAll("input")).toHaveLength(1);
-    expect(screen.getByText("Cruise SFC")).toBeInTheDocument();
-    expect(screen.getByText("CARRIED · UPSTREAM")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Specific fuel consumption/)).toBeInTheDocument();
+    expect(screen.getByText("From other sheets")).toBeInTheDocument();
   });
 
   it("marks the longest of the four cruises", () => {
     const { container } = renderConfirmedRange();
 
-    const marked = container.querySelectorAll("tr.bg-accent-wash");
+    const marked = container.querySelectorAll("tr.bg-studio-fill");
     expect(marked).toHaveLength(1);
     expect(marked[0].textContent).toContain("best lift-to-drag");
   });
@@ -105,7 +105,7 @@ describe("Range", () => {
   it("keeps every cell reference inside a tooltip", () => {
     const { container } = renderConfirmedRange();
     container.querySelectorAll('[role="tooltip"]').forEach((n) => n.remove());
-    expect(container.textContent ?? "").not.toMatch(/WORKBOOK/);
+    expect(container.textContent ?? "").not.toMatch(/workbook/i);
   });
 
   it("withholds figures on a fresh design", () => {
@@ -114,14 +114,14 @@ describe("Range", () => {
         <Range />
       </Provider>
     );
-    expect(screen.getByText("CALCULATION UNAVAILABLE")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
     expect(container.querySelectorAll("figure")).toHaveLength(0);
   });
 
   it("resets the Range-owned SFC to provisional", () => {
     renderConfirmedRange();
-    fireEvent.click(screen.getByText("RESET RANGE"));
-    expect(screen.getByText("CALCULATION UNAVAILABLE")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Reset range entries"));
+    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
     expect(screen.getByDisplayValue(String(ENGINEERING_INPUTS.cruiseSfc))).toBeInvalid();
   });
 });

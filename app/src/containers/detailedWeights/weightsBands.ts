@@ -188,7 +188,7 @@ export function bandFor(
 }
 
 export const BAND_SOURCE_LABEL: Record<BandSource, string> = {
-  sadraey: "Sadraey Tables 10.3–10.4, ±15%",
+  sadraey: "Sadraey Tables 10.3 and 10.4 with 15% either side",
   raymer: "Raymer §15.3",
-  workbook: "Workbook C6:D18",
+  workbook: "typical fractions for a piston twin",
 };

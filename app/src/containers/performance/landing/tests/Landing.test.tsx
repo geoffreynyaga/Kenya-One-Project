@@ -60,39 +60,41 @@ function fillRequired(container: HTMLElement) {
     fireEvent.change(input, {
       target: { value: String(value) },
     });
-    fireEvent.blur(input);
   });
+  const estimates = screen.queryByRole("button", {
+    name: /^Confirm (all|this estimate)/,
+  });
+  if (estimates) fireEvent.click(estimates);
 }
 
 describe("Landing", () => {
   it("withholds figures while required entries remain unresolved", () => {
     const { container } = renderLanding();
 
-    expect(screen.getByText("CALCULATION UNAVAILABLE")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
     expect(container.querySelectorAll("figure")).toHaveLength(0);
-    expect(screen.getAllByText("PROVISIONAL")).toHaveLength(3);
+    expect(screen.getAllByText("Estimate.")).toHaveLength(3);
   });
 
-  it("shows both explained figures after every required choice is confirmed", () => {
+  it("shows the landing profile after every required choice is confirmed", () => {
     const { container } = renderLanding();
     fillRequired(container);
 
     const figures = container.querySelectorAll("figure");
-    expect(figures).toHaveLength(2);
-    expect(screen.getAllByText("EXPLAINER")).toHaveLength(2);
-    expect(screen.getByText("THE FOUR SEGMENTS")).toBeInTheDocument();
+    expect(figures).toHaveLength(1);
+    expect(screen.getByText("Distance by segment")).toBeInTheDocument();
   });
 
   it("leaves idle power empty rather than inventing one", () => {
     const { container } = renderLanding();
     fillRequired(container);
 
-    fireEvent.click(screen.getByText("ENTRY · IDLE THRUST, IF KNOWN"));
+    fireEvent.click(screen.getByText("Idle thrust, if known"));
     const idlePower = container.querySelector(
       "#ld-idlePowerBhp"
     ) as HTMLInputElement;
     expect(idlePower.value).toBe("");
-    expect(idlePower.placeholder).toBe("not known");
+    expect(idlePower.placeholder).toBe("Not known");
     expect(screen.queryByText("From idle shaft power")).toBeNull();
   });
 
@@ -100,7 +102,7 @@ describe("Landing", () => {
     const { container } = renderLanding();
     fillRequired(container);
 
-    fireEvent.click(screen.getByText("ENTRY · IDLE THRUST, IF KNOWN"));
+    fireEvent.click(screen.getByText("Idle thrust, if known"));
     fireEvent.change(container.querySelector("#ld-idlePowerBhp")!, {
       target: { value: "40" },
     });
@@ -118,12 +120,14 @@ describe("Landing", () => {
     fillRequired(container);
 
     const before =
-      screen.getByText("GROUND ROLL").nextElementSibling?.textContent;
+      screen.getByText("Ground roll", { selector: "aside dt" })
+        .nextElementSibling?.textContent;
     fireEvent.change(container.querySelector("#ld-brakingFriction")!, {
       target: { value: "0.15" },
     });
     const after =
-      screen.getByText("GROUND ROLL").nextElementSibling?.textContent;
+      screen.getByText("Ground roll", { selector: "aside dt" })
+        .nextElementSibling?.textContent;
 
     expect(after).not.toBe(before);
   });
@@ -155,33 +159,31 @@ describe("Landing", () => {
   it("withholds an existing result when a required choice is cleared", () => {
     const { container } = renderLanding();
     fillRequired(container);
-    expect(container.querySelectorAll("figure")).toHaveLength(2);
+    expect(container.querySelectorAll("figure")).toHaveLength(1);
 
     fireEvent.change(container.querySelector("#ld-obstacleHeightFt")!, {
       target: { value: "" },
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Enter an obstacle height."
-    );
+    expect(screen.getByText("Enter an obstacle height.")).toBeInTheDocument();
     expect(container.querySelectorAll("figure")).toHaveLength(0);
   });
 
   it("reset returns local choices to unresolved and provisional", () => {
     const { container } = renderLanding();
     fillRequired(container);
-    expect(container.querySelectorAll("figure")).toHaveLength(2);
+    expect(container.querySelectorAll("figure")).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "RESET LANDING" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset landing entries" }));
 
-    expect(screen.getByText("CALCULATION UNAVAILABLE")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
     expect(container.querySelectorAll("figure")).toHaveLength(0);
-    expect(screen.getAllByText("PROVISIONAL")).toHaveLength(3);
+    expect(screen.getAllByText("Estimate.")).toHaveLength(3);
   });
 
   it("keeps every cell reference inside a tooltip", () => {
     const { container } = renderLanding();
     container.querySelectorAll('[role="tooltip"]').forEach((node) => node.remove());
-    expect(container.textContent ?? "").not.toMatch(/WORKBOOK/);
+    expect(container.textContent ?? "").not.toMatch(/workbook/i);
   });
 });

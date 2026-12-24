@@ -461,7 +461,7 @@ export function takeoffWarnings(
     message:
       result.mode === "workbook"
         ? "Workbook parity mode covers only the mean evaluation speed, so the closed ground run is exactly half the full-distance result."
-        : "The closed comparison uses the mean-speed acceleration over the full distance to lift-off. Workbook parity instead covers the mean speed again and halves this result.",
+        : "The equation of motion method holds the acceleration at mean speed over the full distance to liftoff.",
   });
 
   warnings.push({
@@ -470,8 +470,8 @@ export function takeoffWarnings(
     cell: "B56",
     message:
       result.mode === "workbook"
-        ? "Workbook parity measures the one-second rotation at the lower mean evaluation speed instead of lift-off speed."
-        : "Rotation is one second at lift-off speed. Workbook parity evaluates it at the lower mean speed and understates the distance.",
+        ? "Workbook parity measures the one-second rotation at the lower mean evaluation speed instead of liftoff speed."
+        : "Rotation is taken as one second at liftoff speed.",
   });
 
   warnings.push({
@@ -481,7 +481,7 @@ export function takeoffWarnings(
     message:
       result.mode === "workbook"
         ? `Workbook parity leaves out the ${result.transitionDistanceFt.toFixed(0)} ft flown in the transition.`
-        : `The engineering total includes the ${result.transitionDistanceFt.toFixed(0)} ft transition that the workbook total omits.`,
+        : `The total includes the ${result.transitionDistanceFt.toFixed(0)} ft flown in the transition.`,
   });
 
   warnings.push({
@@ -489,7 +489,7 @@ export function takeoffWarnings(
     severity: "check",
     cell: "T50 · U50",
     message:
-      "Every force in the integration is taken at the speed the aeroplane " +
+      "Every force in the integration is taken at the speed the aircraft " +
       "carried into the step rather than the speed it leaves at, so the run " +
       "opens with two identical accelerations. That is what makes it an " +
       "explicit integration; halving the step would show how much it costs.",
@@ -500,7 +500,7 @@ export function takeoffWarnings(
     severity: "check",
     cell: "Q25 · Q28 · B75",
     message:
-      "The ground run, the propeller efficiency at lift-off and the thrust in " +
+      "The ground run, the propeller efficiency at liftoff and the thrust in " +
       "the transition are read off the nearest step at or below the speed " +
       "asked for, not interpolated between the two either side. At half a " +
       "second a step that is worth tens of feet.",
@@ -512,7 +512,7 @@ export function takeoffWarnings(
       key: "no-lift-off",
       severity: "defect",
       message:
-        `On the installed power this aeroplane stops accelerating at ` +
+        `On the installed power this aircraft stops accelerating at ` +
         `${last.speedKtas.toFixed(0)} kt, short of the ` +
         `${result.liftOffSpeedKtas.toFixed(0)} kt it has to reach to fly. ` +
         "Every distance read off the ground run is left blank rather than " +
@@ -568,7 +568,7 @@ export function takeoffWarnings(
       key: "prop-efficiency",
       severity: "check",
       message:
-        "The propeller is assumed no less efficient on the take-off run than " +
+        "The propeller is assumed no less efficient on the takeoff run than " +
         "in cruise, which a fixed-pitch propeller will not manage.",
     });
   }

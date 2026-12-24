@@ -17,7 +17,7 @@ const nonnegative = (label: string) =>
 
 export const landingInputsSchema = z
   .object({
-    mtowLb: positive("Maximum take-off weight"),
+    mtowLb: positive("Maximum takeoff weight"),
     fuelFraction: fraction("Mission fuel fraction").lt(
       1,
       "Mission fuel fraction must be below one."

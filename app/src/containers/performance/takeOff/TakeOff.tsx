@@ -1,12 +1,24 @@
-import { ReactNode, useMemo } from "react";
-import Plotly from "plotly.js-basic-dist";
-import createPlotlyComponent from "react-plotly.js/factory";
+import { useMemo } from "react";
 
-import { FigureExplainer } from "../../../components/sheet/FigureExplainer";
-import { Hint, HintSpec } from "../../../components/sheet/Hint";
+import { SheetChart } from "../../../components/chart/SheetChart";
+import { Blocked } from "../../../components/sheet/Blocked";
+import { ResetButton } from "../../../components/sheet/EntryRow";
+import { Hint } from "../../../components/sheet/Hint";
 import { InputSection } from "../../../components/sheet/InputSection";
+import { Folded } from "../../../components/sheet/Folded";
+import { Figure, Notes, Panel, TABLE } from "../../../components/sheet/Panel";
+import {
+  CarriedList,
+  entryEstimates,
+  entryWaiting,
+  Readings,
+  SheetEntry,
+  type CarriedSpec,
+  type EntrySpec,
+  type Reading,
+} from "../../../components/sheet/SheetEntry";
+import { SheetFrame } from "../../../components/sheet/SheetFrame";
 import { ValueRow } from "../../../components/sheet/ValueRow";
-import tokens from "../../../design-tokens";
 import {
   GroundRunStep,
   takeoff,
@@ -14,9 +26,6 @@ import {
   takeoffWarnings,
 } from "./takeoffCompute";
 import { EntryField, SectionKey, useTakeoffSheet } from "./useTakeoffSheet";
-
-const Plot = createPlotlyComponent(Plotly);
-const MONO = tokens.fontFamily.mono.join(", ");
 
 const nf = (value: number, digits = 2) => {
   if (!Number.isFinite(value)) return "—";
@@ -29,12 +38,7 @@ const nf = (value: number, digits = 2) => {
 const q = (value: number, unit: string, digits = 0) =>
   Number.isFinite(value) ? `${nf(value, digits)} ${unit}` : "—";
 
-interface EntrySpec extends HintSpec {
-  field: EntryField;
-  unit?: string;
-}
-
-const PROPELLER_FIELDS: EntrySpec[] = [
+const PROPELLER_FIELDS: EntrySpec<EntryField>[] = [
   {
     field: "propellerDiameterFt",
     label: "Propeller diameter",
@@ -47,7 +51,7 @@ const PROPELLER_FIELDS: EntrySpec[] = [
   },
   {
     field: "hubDiameterRatio",
-    label: "Hub : diameter",
+    label: "Hub to propeller diameter",
     cell: "C9",
     body: "How much of the disc the spinner blanks off. That area makes no thrust.",
     typical: "0.15–0.25.",
@@ -55,7 +59,7 @@ const PROPELLER_FIELDS: EntrySpec[] = [
   },
   {
     field: "propEfficiencyMax",
-    label: "ηp at V max",
+    label: "Efficiency at top speed",
     cell: "G17",
     body: "Propeller efficiency at the maximum level speed — the last of the four points the curve is fitted through.",
     typical: "About 0.75 fixed-pitch; up to about 0.85 constant-speed.",
@@ -63,10 +67,10 @@ const PROPELLER_FIELDS: EntrySpec[] = [
   },
 ];
 
-const RUN_FIELDS: EntrySpec[] = [
+const RUN_FIELDS: EntrySpec<EntryField>[] = [
   {
     field: "propEfficiencyRapid",
-    label: "ηp, rapid estimate",
+    label: "Efficiency, rapid estimate",
     cell: "D61",
     body: "Low-speed propeller efficiency used by the rapid piston estimate. It depends on propeller type; it is not a universal method coefficient.",
     typical: "0.45–0.50 fixed-pitch climb; 0.35–0.45 fixed-pitch cruise; 0.45–0.60 constant-speed.",
@@ -77,7 +81,7 @@ const RUN_FIELDS: EntrySpec[] = [
     label: "Obstacle height",
     unit: "ft",
     cell: "P4",
-    body: "The screen the aeroplane has to be over at the end of the take-off distance. 50 ft for general aviation, 35 ft for transport jets.",
+    body: "The screen the aircraft has to be over at the end of the takeoff distance. 50 ft for general aviation, 35 ft for transport jets.",
     typical: "50 ft for GA; 35 ft for transport-category comparison.",
     cite: "Raymer §17.5; Gudmundsson §17.3",
   },
@@ -123,61 +127,6 @@ const STEP_COLUMNS: Array<{
   { label: "a", unit: "ft/s²", read: (s) => s.accelerationFps2, digits: 3 },
 ];
 
-interface CarriedSpec extends HintSpec {
-  field: keyof ReturnType<typeof useTakeoffSheet>["inputs"];
-  resolved: boolean;
-  value: number;
-  unit?: string;
-}
-
-interface TakeoffLayoutProps {
-  children: ReactNode;
-  rail: ReactNode;
-  summary: Array<[string, string]>;
-}
-
-function TakeoffLayout({ children, rail, summary }: TakeoffLayoutProps) {
-  return (
-    <main className="min-h-0 flex-1 overflow-auto bg-paper font-sans text-ink">
-      <h1 className="sr-only">Take-off performance</h1>
-      <div className="grid border-b border-rule-mid bg-rule-cell sm:grid-cols-4 sm:gap-px">
-        {summary.map(([label, value], index) => (
-          <div
-            className={`flex flex-col gap-[7px] bg-paper px-[18px] py-[11px] ${
-              index === 0 ? "shadow-edited" : ""
-            }`}
-            key={label}
-          >
-            <span className="font-mono text-label tracking-tab text-ink-label">
-              {label}
-            </span>
-            <span className="font-mono text-readout font-medium leading-none text-ink">
-              {value}
-            </span>
-          </div>
-        ))}
-      </div>
-      <div className="grid min-h-0 xl:grid-cols-[296px_minmax(560px,1fr)]">
-        <form
-          className="bg-panel pb-5 xl:border-r xl:border-rule-mid"
-          onSubmit={(event) => event.preventDefault()}
-        >
-          {rail}
-        </form>
-        <div aria-live="polite" className="min-w-0 px-[22px] pb-8 pt-[18px]">
-          <div className="mb-[14px]">
-            <div className="font-mono text-label tracking-label text-ink-faint">
-              PERFORMANCE 01 / TAKE-OFF
-            </div>
-            <h2 className="text-sheet">Ground run and field length</h2>
-          </div>
-          {children}
-        </div>
-      </div>
-    </main>
-  );
-}
-
 export default function TakeOff() {
   const sheet = useTakeoffSheet();
   const { inputs } = sheet;
@@ -209,7 +158,7 @@ export default function TakeOff() {
   const canCalculate =
     !hasEntryErrors &&
     inputIssues.length === 0 &&
-    sheet.unresolvedUpstream.length === 0;
+    sheet.waiting.length === 0;
   const result = useMemo(
     () => (canCalculate ? takeoff(inputs) : null),
     [canCalculate, inputs]
@@ -219,11 +168,14 @@ export default function TakeOff() {
     [inputs, result]
   );
 
-  const carried: CarriedSpec[] = [
+  const carried: (Omit<CarriedSpec, "value"> & {
+    field: keyof typeof inputs;
+    value: number;
+  })[] = [
     {
       field: "propEfficiencyCruise",
       resolved: sheet.upstreamResolved.sref,
-      label: "ηp at cruise",
+      label: "Efficiency at cruise",
       value: inputs.propEfficiencyCruise,
       cell: "G16",
       origin: "SHEET 02",
@@ -234,7 +186,7 @@ export default function TakeOff() {
     {
       field: "propEfficiencyTakeoff",
       resolved: sheet.upstreamResolved.sref,
-      label: "ηp on the run",
+      label: "Efficiency on the run",
       value: inputs.propEfficiencyTakeoff,
       cell: "B28",
       origin: "SHEET 02",
@@ -252,7 +204,7 @@ export default function TakeOff() {
       origin: "SHEET 02",
       body: sheet.engine
         ? `${sheet.engine.name} at ${sheet.engine.ratedHp} hp, times the engine count. A catalogue engine always carries some margin over the requirement, and that margin is real thrust.`
-        : "No engine has been selected on Sheet 02 yet, so the power the sizing curves asked for is standing in for it.",
+        : "No engine has been selected yet.",
     },
     {
       field: "engineCount",
@@ -271,7 +223,7 @@ export default function TakeOff() {
       value: inputs.mtowLb,
       cell: "D65",
       origin: "SHEET 01",
-      body: "Maximum take-off weight. Every distance on this sheet scales on it.",
+      body: "Maximum takeoff weight. Every distance on this sheet scales on it.",
     },
     {
       field: "wingAreaM2",
@@ -281,7 +233,7 @@ export default function TakeOff() {
       value: inputs.wingAreaM2,
       cell: "H80",
       origin: "SHEET 02",
-      body: "Reference area. Sets the lift-off speed and the drag through the roll.",
+      body: "Reference area. Sets the liftoff speed and the drag through the roll.",
     },
     {
       field: "clMax",
@@ -290,7 +242,7 @@ export default function TakeOff() {
       value: inputs.clMax,
       cell: "B10",
       origin: "SHEET 02",
-      body: "Maximum lift coefficient with take-off flap. Fixes the lift-off speed.",
+      body: "Maximum lift coefficient with takeoff flap. Fixes the liftoff speed.",
     },
     {
       field: "stallSpeedKcas",
@@ -300,7 +252,7 @@ export default function TakeOff() {
       value: inputs.stallSpeedKcas,
       cell: "B11",
       origin: "SHEET 02",
-      body: "Stall speed in the take-off configuration. The transition is flown at 1.15 times it.",
+      body: "Stall speed in the takeoff configuration. The transition is flown at 1.15 times it.",
     },
     {
       field: "cruiseSpeedKcas",
@@ -315,7 +267,7 @@ export default function TakeOff() {
     {
       field: "maxSpeedKcas",
       resolved: sheet.upstreamResolved.sref,
-      label: "V max",
+      label: "Top speed",
       unit: "kt",
       value: inputs.maxSpeedKcas,
       cell: "B14",
@@ -352,11 +304,11 @@ export default function TakeOff() {
     {
       field: "cdTakeoff",
       resolved: sheet.upstreamResolved.sref,
-      label: "CD, take-off",
+      label: "CD, takeoff",
       value: inputs.cdTakeoff,
       cell: "B26",
       origin: "SHEET 02",
-      body: "Drag coefficient through the roll: parasite drag with the gear and flap penalty, plus the induced drag at the take-off lift coefficient.",
+      body: "Drag coefficient through the roll: parasite drag with the gear and flap penalty, plus the induced drag at the takeoff lift coefficient.",
     },
     {
       field: "groundFrictionCoefficient",
@@ -370,193 +322,69 @@ export default function TakeOff() {
     },
   ];
 
-  const entryRow = (spec: EntrySpec) => (
-    (() => {
-      const error = sheet.entryError(spec.field);
-      const errorId = `to-${spec.field}-error`;
-      return (
-        <label
-          className="flex flex-wrap items-baseline gap-2 py-[5px] pl-[18px] pr-[18px]"
-          htmlFor={`to-${spec.field}`}
-          key={spec.field}
-          title={spec.label}
-        >
-          <span className="min-w-0 flex-1 truncate text-note text-ink-body">
-            {spec.label}
-            {spec.unit ? (
-              <span className="ml-[5px] font-mono text-label text-ink-faint">
-                [{spec.unit}]
-              </span>
-            ) : null}
-            {error ? (
-              <span className="ml-2 font-mono text-micro tracking-band text-accent">
-                {error.startsWith("Confirm") ? "PROVISIONAL" : "UNRESOLVED"}
-              </span>
-            ) : null}
-          </span>
-          <Hint inputId={`to-${spec.field}`} spec={spec} />
-          <input
-            aria-describedby={error ? errorId : undefined}
-            aria-invalid={Boolean(error)}
-            className={`w-[104px] shrink-0 border-b border-dashed bg-transparent pb-[2px] text-right font-mono text-value outline-none focus:border-solid focus:border-accent ${
-              error
-                ? "border-accent text-accent"
-                : "border-rule text-ink"
-            }`}
-            id={`to-${spec.field}`}
-            inputMode="decimal"
-            onChange={(event) => sheet.setEntry(spec.field, event.target.value)}
-            onBlur={(event) => sheet.setEntry(spec.field, event.target.value)}
-            value={sheet.entryText(spec.field)}
-          />
-          {error ? (
-            <span
-              className="w-full pl-4 text-right font-mono text-meta text-accent"
-              id={errorId}
-              role="alert"
-            >
-              {error}
-            </span>
-          ) : null}
-        </label>
-      );
-    })()
-  );
-
-  const carriedRow = (spec: CarriedSpec) => {
-    const unresolved = !spec.resolved || invalidFields.has(spec.field);
-    return (
-      <div
-        className={`flex items-baseline gap-2 py-[5px] pl-[16px] pr-[18px] shadow-carried ${
-          unresolved ? "bg-accent-wash" : ""
-        }`}
-        key={spec.label}
-      >
-        <span
-          className={`min-w-0 flex-1 truncate text-note ${
-            unresolved ? "text-accent" : "text-ink-body"
-          }`}
-        >
-          {spec.label}
-          {spec.unit ? (
-            <span className="ml-[5px] font-mono text-label text-ink-faint">
-              [{spec.unit}]
-            </span>
-          ) : null}
-          {unresolved ? (
-            <span className="ml-2 font-mono text-micro tracking-band text-accent">
-              {invalidFields.has(spec.field) ? "UNRESOLVED" : "PROVISIONAL"}
-            </span>
-          ) : null}
-        </span>
-        <Hint inputId={`to-carried-${spec.cell}`} spec={spec} />
-        <span
-          className={`w-[104px] shrink-0 text-right font-mono text-value ${
-            unresolved ? "text-accent" : "text-ink-muted"
-          }`}
-        >
-          {unresolved ? "—" : nf(spec.value, 4)}
-        </span>
-      </div>
-    );
-  };
-
-  const section = (key: SectionKey, title: string, specs: EntrySpec[]) => (
+  const section = (
+    key: SectionKey,
+    title: string,
+    specs: EntrySpec<EntryField>[]
+  ) => (
     <InputSection
-      count={specs.length}
-      key={key}
       open={sheet.openSections[key]}
       title={title}
+      unresolved={specs.filter(({ field }) => sheet.entryError(field)).length}
       onToggle={(open) => sheet.toggleSection(key, open)}
     >
-      {specs.map(entryRow)}
+      {specs.map((spec) => (
+        <SheetEntry key={spec.field} prefix="to" sheet={sheet} spec={spec} />
+      ))}
     </InputSection>
   );
 
-  const rail = (
+  const entries = (
     <>
-      <div className="px-[18px] pb-[11px] pt-[15px] font-mono text-label font-medium tracking-label text-ink-label">
-        TAKE-OFF DEFINITION
-      </div>
-      {section("propeller", "ENTRY · PROPELLER", propellerFields)}
-      {section("run", "ENTRY · THE RUN", RUN_FIELDS)}
+      {section("propeller", "Propeller", propellerFields)}
+      {section("run", "The run", RUN_FIELDS)}
       <InputSection
-        count={carried.length}
         open={sheet.openSections.carried}
-        title="CARRIED · UPSTREAM"
+        title="From other sheets"
         onToggle={(open) => sheet.toggleSection("carried", open)}
       >
-        {carried.map(carriedRow)}
+        <CarriedList
+          prefix="to"
+          specs={carried.map((spec) => ({
+            ...spec,
+            value: nf(spec.value, 4),
+            resolved: spec.resolved && !invalidFields.has(spec.field),
+          }))}
+        />
       </InputSection>
-      <button
-        className="mt-4 w-full border border-rule bg-panel px-4 py-3 font-mono text-meta tracking-tab text-ink-faint hover:text-ink"
-        onClick={sheet.reset}
-        type="button"
-      >
-        RESET TAKE-OFF
-      </button>
+      <ResetButton onClick={sheet.reset}>Reset takeoff entries</ResetButton>
     </>
   );
+  const estimates = entryEstimates(sheet, entrySpecs);
 
-  if (result === null) {
-    const blockers = Array.from(
-      new Set([
-        ...sheet.unresolvedUpstream,
-        ...inputIssues.map(({ message }) => message),
-        ...entrySpecs.flatMap((spec) => {
-          const error = sheet.entryError(spec.field);
-          return error ? [`${spec.label}: ${error}`] : [];
-        }),
-      ])
-    );
+  if (result === null)
     return (
-      <TakeoffLayout
-        rail={rail}
-        summary={[
-          ["TAKE-OFF DISTANCE", "—"],
-          ["GROUND RUN", "—"],
-          ["BALANCED FIELD", "—"],
-          ["V LOF", "—"],
-        ]}
+      <SheetFrame
+        title="Takeoff"
+        estimates={estimates}
+        results={["Takeoff distance", "Ground run", "Liftoff speed"].map(
+          (label) => ({ label, value: null })
+        )}
+        entries={entries}
       >
-        <section
-          className="border border-accent bg-accent-wash px-4 py-3 text-accent"
-          role="alert"
-        >
-          <h3 className="font-mono text-label font-medium tracking-label">
-            CALCULATION UNAVAILABLE
-          </h3>
-          <p className="mt-2 font-mono text-note">
-            Resolve these quantities before Take-off draws figures:
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 font-mono text-note">
-            {blockers.map((blocker) => (
-              <li key={blocker}>{blocker}</li>
-            ))}
-          </ul>
-        </section>
-      </TakeoffLayout>
+        <Blocked
+          waiting={[...sheet.waiting, ...entryWaiting(sheet, entrySpecs)]}
+          problems={inputIssues.map(({ message }) => message)}
+        />
+      </SheetFrame>
     );
-  }
-
-  const summary: Array<[string, string]> = [
-    ["TAKE-OFF DISTANCE", q(result.totalDistanceFt, "ft")],
-    ["GROUND RUN", q(result.groundRunIntegratedFt, "ft")],
-    [
-      "BALANCED FIELD",
-      result.balancedFieldApplicable
-        ? q(result.balancedFieldLengthFt, "ft")
-        : "N/A · SINGLE ENGINE",
-    ],
-    ["V LOF", q(result.liftOffSpeedKtas, "kt", 1)],
-  ];
 
   const methods: Array<[string, number, string, string]> = [
     [
       "Numerical integration",
       result.groundRunIntegratedFt,
       "Q25",
-      "Steps the equation of motion forward half a second at a time and reads off the distance at the lift-off speed. The one to design to.",
+      "Steps the equation of motion forward half a second at a time and reads off the distance at the liftoff speed. The one to design to.",
     ],
     [
       "Equation of motion",
@@ -572,39 +400,39 @@ export default function TakeOff() {
     ],
   ];
 
-  const speeds: Array<[string, string, string, string]> = [
+  const speeds: Reading[] = [
     [
-      "V LOF",
+      "Liftoff speed",
       `${nf(result.liftOffSpeedKtas, 1)} kt`,
       "S26",
-      "Lift-off speed, 1.1 times the stall speed in the take-off configuration.",
+      "Liftoff speed, 1.1 times the stall speed in the takeoff configuration.",
     ],
     [
-      "V LOF / V S",
+      "Liftoff over stall speed",
       nf(result.liftOffSpeedRatio, 3),
       "U26",
       "How much margin over the stall the wheels leave the ground with.",
     ],
     [
-      "V 2",
+      "Takeoff safety speed, V₂",
       `${nf(result.v2Fps / 1.688, 1)} kt`,
       "P3",
-      "Take-off safety speed, 1.2 times the stall speed. The field length is worked at it.",
+      "Takeoff safety speed, 1.2 times the stall speed. The field length is worked at it.",
     ],
     [
-      "V TR",
+      "Transition speed",
       `${nf(result.transitionSpeedFps / 1.688, 1)} kt`,
       "B71",
       "Speed the pull-up onto the climb is flown at, 1.15 times the stall speed.",
     ],
     [
-      "CL, take-off",
+      "Lift coefficient",
       nf(result.clTakeoff, 3),
       "M17",
-      "Lift coefficient the wing is making at lift-off.",
+      "Lift coefficient the wing is making at liftoff.",
     ],
     [
-      "ηp at lift-off",
+      "Efficiency at liftoff",
       nf(result.propEfficiencyAtLiftOff, 3),
       "Q28",
       "Propeller efficiency the run has reached by the time the wheels leave.",
@@ -613,23 +441,23 @@ export default function TakeOff() {
       "Mean acceleration",
       q(result.meanAccelerationFps2, "ft/s²", 2),
       "N27",
-      "Average acceleration through the roll, from the lift-off speed and the run assumed for it. Roughly a fifth of g.",
+      "Average acceleration through the roll, from the liftoff speed and the run assumed for it. Roughly a fifth of g.",
     ],
     [
-      "Time to lift off · assumed",
+      "Time to liftoff, assumed run",
       q(result.timeToLiftOffS, "s", 1),
       "N26",
       "How long the roll takes at that mean acceleration, over the run assumed in the rail.",
     ],
     [
-      "Time to lift off · computed",
+      "Time to liftoff, calculated run",
       q(result.timeToLiftOffCheckS, "s", 1),
       "N28",
       "The same time over the ground run the integration produced. The two agreeing is what says the assumed run was a fair one.",
     ],
   ];
 
-  const fieldLength: Array<[string, string, string, string]> = [
+  const fieldLength: Reading[] = [
     [
       "Balanced field length",
       result.balancedFieldApplicable
@@ -639,7 +467,7 @@ export default function TakeOff() {
       "Distance to either stop or continue after losing an engine at the decision speed. Runway has to be at least this long.",
     ],
     [
-      "",
+      "In metres",
       result.balancedFieldApplicable
         ? q(result.balancedFieldLengthM, "m")
         : "—",
@@ -655,10 +483,10 @@ export default function TakeOff() {
       "What is left at the safety speed with one engine feathered.",
     ],
     [
-      "Drag at V 2",
+      "Drag at the safety speed",
       `${nf(result.dragAtV2Lbf, 0)} lbf`,
       "S7",
-      "Drag at the safety speed, in the take-off configuration.",
+      "Drag at the safety speed, in the takeoff configuration.",
     ],
     [
       "Second-segment angle",
@@ -670,12 +498,12 @@ export default function TakeOff() {
     ],
   ];
 
-  const transition: Array<[string, string, string, string]> = [
+  const transition: Reading[] = [
     [
       "Rotation",
       `${nf(result.rotationDistanceFt, 0)} ft`,
       "B56",
-      "One second held at the lift-off speed while the nose comes up.",
+      "One second held at the liftoff speed while the nose comes up.",
     ],
     [
       "Transition radius",
@@ -693,7 +521,7 @@ export default function TakeOff() {
       "Height at end of it",
       `${nf(result.transitionHeightFt, 1)} ft`,
       "B80",
-      "Height gained by the time the aeroplane is on the climb line.",
+      "Height gained by the time the aircraft is on the climb line.",
     ],
     [
       "Climb angle",
@@ -710,390 +538,226 @@ export default function TakeOff() {
   ];
 
   const run = result.groundRun;
-  const rule = (x: number, y: number[], name: string, dash: string) => ({
-    x: [x, x],
-    y: [Math.min(...y), Math.max(...y)],
-    mode: "lines" as const,
-    line: { color: tokens.colors.accent.DEFAULT, width: 1, dash },
-    name,
-  });
+  const thrust = run.map((step) => step.thrustLbf);
+  const speed = run.map((step) => step.speedKtas);
 
   return (
-    <TakeoffLayout rail={rail} summary={summary}>
-      <section className="border border-rule-mid bg-field">
-            <FigureExplainer
-              body="Numerical integration carries changing thrust, drag and rolling resistance through the run. The closed and rapid methods are independent checks with simplifying assumptions."
-              cite="Gudmundsson §17.3.2; Raymer §17.5"
-              id="to-methods-explainer"
-              label="GROUND RUN · THREE METHODS"
-            />
-            <table className="w-full border-collapse text-left font-mono text-note">
-              <thead>
-                <tr className="text-label tracking-label text-ink-label">
-                  <th className="px-4 py-2 font-medium">Method</th>
-                  <th className="px-4 py-2 text-right font-medium">
-                    Ground run, ft
-                  </th>
-                  <th className="px-4 py-2 text-right font-medium">
-                    vs integration
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="text-ink-body">
-                {methods.map(([label, value, cell, body], index) => (
-                  <tr
-                    className={index === 0 ? "bg-accent-wash" : ""}
-                    key={label}
-                  >
-                    <td className="border-t border-rule-hair px-4 py-[7px] text-ink">
-                      <span className="mr-2">{label}</span>
-                      <Hint
-                        inputId={`to-method-${cell}`}
-                        spec={{ label, cell, body, formula: FORMULAS[cell] }}
-                      />
-                    </td>
-                    <td
-                      className={`border-t border-rule-hair px-4 py-[7px] text-right ${
-                        index === 0 ? "text-accent-dark" : ""
-                      }`}
-                    >
-                      {nf(value, 0)}
-                    </td>
-                    <td className="border-t border-rule-hair px-4 py-[7px] text-right text-ink-muted">
-                      {index === 0
-                        ? "—"
-                        : `${value > result.groundRunIntegratedFt ? "+" : ""}${nf(
-                            (100 * (value - result.groundRunIntegratedFt)) /
-                              result.groundRunIntegratedFt,
-                            0
-                          )}%`}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+    <SheetFrame
+      title={`Takeoff over ${nf(inputs.obstacleHeightFt, 0)} ft takes ${q(
+        result.totalDistanceFt,
+        "ft"
+      )}`}
+      note={`The wheels leave the ground after ${q(
+        result.groundRunIntegratedFt,
+        "ft"
+      )}, at ${q(result.liftOffSpeedKtas, "kt", 1)}.`}
+      estimates={estimates}
+      results={[
+        {
+          label: "Takeoff distance",
+          value: q(result.totalDistanceFt, "ft"),
+        },
+        { label: "Ground run", value: q(result.groundRunIntegratedFt, "ft") },
+        {
+          label: "Balanced field",
+          value: result.balancedFieldApplicable
+            ? q(result.balancedFieldLengthFt, "ft")
+            : "Not for one engine",
+        },
+        { label: "Liftoff speed", value: q(result.liftOffSpeedKtas, "kt", 1) },
+      ]}
+      entries={entries}
+    >
+      <Figure
+        id="to-run-explainer"
+        title="Airspeed and acceleration on the run"
+        body="The ground run ends where airspeed reaches liftoff speed. Acceleration decreases as thrust falls and aerodynamic resistance rises."
+        cite="Raymer §17.5"
+      >
+        <SheetChart
+          label={`The aircraft reaches ${q(result.liftOffSpeedKtas, "kt", 1)} after ${q(result.groundRunIntegratedFt, "ft")}.`}
+          x="Distance along the runway, ft"
+          y="Airspeed, kt"
+          right="Acceleration, ft/s²"
+          lines={[
+            {
+              name: "Airspeed",
+              x: run.map((step) => step.distanceFt),
+              y: speed,
+              main: true,
+            },
+            {
+              name: "Acceleration",
+              x: run.map((step) => step.distanceFt),
+              y: run.map((step) => step.accelerationFps2),
+              dash: "dash",
+              right: true,
+            },
+            {
+              name: "Liftoff",
+              x: [result.groundRunIntegratedFt, result.groundRunIntegratedFt],
+              y: [0, Math.max(...speed)],
+              marker: true,
+            },
+          ]}
+        />
+      </Figure>
 
-          <div className="mt-4 border border-rule-mid bg-field">
-            <FigureExplainer
-              body="The fitted propeller model passes through static, cruise and maximum-speed conditions. Lift-off is the first point at which the integrated run reaches 1.1 times stall speed."
-              cite="Gudmundsson §14.4; Raymer §17.5"
-              id="to-thrust-explainer"
-              label="THRUST AND PROPELLER EFFICIENCY"
-            />
-            <div className="p-3">
-            <Plot
-              config={{ displayModeBar: false, responsive: true }}
-              data={[
-                {
-                  x: run.map((s) => s.speedKtas),
-                  y: run.map((s) => s.thrustLbf),
-                  mode: "lines",
-                  line: { color: tokens.colors.ink.DEFAULT, width: 2 },
-                  name: "THRUST",
-                },
-                {
-                  x: run.map((s) => s.speedKtas),
-                  y: run.map((s) => s.propEfficiency),
-                  mode: "lines",
-                  line: {
-                    color: tokens.colors.series.compare,
-                    width: 2,
-                  },
-                  name: "ηp",
-                  yaxis: "y2",
-                },
-                rule(
-                  result.liftOffSpeedKtas,
-                  run.map((s) => s.thrustLbf).concat(0),
-                  "V LOF",
-                  "dash"
-                ),
-              ]}
-              layout={{
-                autosize: true,
-                height: 320,
-                margin: { l: 62, r: 62, t: 12, b: 52 },
-                paper_bgcolor: tokens.colors.field,
-                plot_bgcolor: tokens.colors.field,
-                font: {
-                  family: MONO,
-                  size: 10,
-                  color: tokens.colors.ink.label,
-                },
-                showlegend: true,
-                legend: { orientation: "h", y: -0.26 },
-                xaxis: {
-                  title: { text: "AIRSPEED  [KTAS]" },
-                  gridcolor: tokens.colors.rule.grid,
-                  zerolinecolor: tokens.colors.rule.DEFAULT,
-                },
-                yaxis: {
-                  title: { text: "THRUST  [LBF]" },
-                  gridcolor: tokens.colors.rule.grid,
-                  zerolinecolor: tokens.colors.rule.DEFAULT,
-                },
-                yaxis2: {
-                  title: { text: "ηp" },
-                  overlaying: "y",
-                  side: "right",
-                  showgrid: false,
-                },
-              }}
-              style={{ width: "100%" }}
-              useResizeHandler
-            />
-            </div>
-          </div>
+      <Figure
+        id="to-thrust-explainer"
+        title="Thrust and propeller efficiency"
+        body="The fitted propeller model passes through static, cruise and maximum-speed conditions. Liftoff is the first point at which the integrated run reaches 1.1 times stall speed."
+        cite="Gudmundsson §14.4; Raymer §17.5"
+      >
+        <SheetChart
+          label="Thrust falls and propeller efficiency rises as the aircraft gathers speed."
+          x="Airspeed, kt"
+          y="Thrust, lb"
+          right="Propeller efficiency"
+          lines={[
+            { name: "Thrust", x: speed, y: thrust, main: true },
+            {
+              name: "Efficiency",
+              x: speed,
+              y: run.map((step) => step.propEfficiency),
+              dash: "dash",
+              right: true,
+            },
+            {
+              name: "Liftoff",
+              x: [result.liftOffSpeedKtas, result.liftOffSpeedKtas],
+              y: [0, Math.max(...thrust)],
+              marker: true,
+            },
+          ]}
+        />
+      </Figure>
 
-          <div className="mt-4 border border-rule-mid bg-field">
-            <FigureExplainer
-              body="The ground run ends where airspeed reaches lift-off speed. Acceleration decreases as thrust falls and aerodynamic resistance rises."
-              cite="Raymer §17.5"
-              id="to-run-explainer"
-              label="AIRSPEED AND ACCELERATION"
-            />
-            <div className="p-3">
-            <Plot
-              config={{ displayModeBar: false, responsive: true }}
-              data={[
-                {
-                  x: run.map((s) => s.distanceFt),
-                  y: run.map((s) => s.speedKtas),
-                  mode: "lines",
-                  line: { color: tokens.colors.ink.DEFAULT, width: 2 },
-                  name: "AIRSPEED",
-                },
-                {
-                  x: run.map((s) => s.distanceFt),
-                  y: run.map((s) => s.accelerationFps2),
-                  mode: "lines",
-                  line: {
-                    color: tokens.colors.series.compare,
-                    width: 2,
-                  },
-                  name: "ACCELERATION",
-                  yaxis: "y2",
-                },
-                {
-                  x: [0, run[run.length - 1].distanceFt],
-                  y: [result.liftOffSpeedKtas, result.liftOffSpeedKtas],
-                  mode: "lines",
-                  line: {
-                    color: tokens.colors.accent.DEFAULT,
-                    width: 1,
-                    dash: "dot",
-                  },
-                  name: "V LOF",
-                },
-                rule(
-                  result.groundRunIntegratedFt,
-                  run.map((s) => s.speedKtas).concat(0),
-                  "S G",
-                  "dash"
-                ),
-              ]}
-              layout={{
-                autosize: true,
-                height: 320,
-                margin: { l: 62, r: 62, t: 12, b: 52 },
-                paper_bgcolor: tokens.colors.field,
-                plot_bgcolor: tokens.colors.field,
-                font: {
-                  family: MONO,
-                  size: 10,
-                  color: tokens.colors.ink.label,
-                },
-                showlegend: true,
-                legend: { orientation: "h", y: -0.26 },
-                xaxis: {
-                  title: { text: "GROUND RUN  [FT]" },
-                  gridcolor: tokens.colors.rule.grid,
-                  zerolinecolor: tokens.colors.rule.DEFAULT,
-                },
-                yaxis: {
-                  title: { text: "AIRSPEED  [KTAS]" },
-                  gridcolor: tokens.colors.rule.grid,
-                  zerolinecolor: tokens.colors.rule.DEFAULT,
-                },
-                yaxis2: {
-                  title: { text: "ACCELERATION  [FT/S²]" },
-                  overlaying: "y",
-                  side: "right",
-                  showgrid: false,
-                },
-              }}
-              style={{ width: "100%" }}
-              useResizeHandler
-            />
-            </div>
-          </div>
+      <Panel
+        id="to-methods-explainer"
+        title="Ground run by three methods"
+        hint={{
+          body: "Numerical integration carries changing thrust, drag and rolling resistance through the run. The closed and rapid methods are independent checks with simplifying assumptions.",
+          cite: "Gudmundsson §17.3.2; Raymer §17.5",
+        }}
+        flush
+      >
+        <table className={`${TABLE.table} text-left`}>
+          <thead className={TABLE.head}>
+            <tr>
+              <th>Method</th>
+              <th className="text-right">Ground run, ft</th>
+              <th className="text-right">Against integration</th>
+            </tr>
+          </thead>
+          <tbody className={TABLE.body}>
+            {methods.map(([label, value, cell, body], index) => (
+              <tr className={index === 0 ? TABLE.chosen : ""} key={label}>
+                <td>
+                  <span className="flex items-center gap-2">
+                    {label}
+                    <Hint
+                      inputId={`to-method-${cell}`}
+                      spec={{ label, cell, body, formula: FORMULAS[cell] }}
+                    />
+                  </span>
+                </td>
+                <td className="text-right">{nf(value, 0)}</td>
+                <td className="text-right">
+                  {index === 0
+                    ? null
+                    : `${value > result.groundRunIntegratedFt ? "+" : ""}${nf(
+                        (100 * (value - result.groundRunIntegratedFt)) /
+                          result.groundRunIntegratedFt,
+                        0
+                      )}%`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
 
-          <details className="mt-4 border border-rule-mid bg-field">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label marker:content-none hover:text-ink">
-              <span>INTEGRATION · EVERY STEP</span>
-              <span className="flex items-center gap-2 font-normal text-ink-faint">
-                {run.length} steps · EXPLAINER
-                <Hint
-                  inputId="to-integration-explainer"
-                  spec={{
-                    label: "Ground-run integration",
-                    body: result.reachesLiftOff
-                      ? "Forward Euler at 0.5-second resolution. Forces use entry speed; the highlighted row is the last sample at or below lift-off speed."
-                      : "Forward Euler at 0.5-second resolution. The run stopped when acceleration became negligible before lift-off speed.",
-                  }}
-                />
-              </span>
-            </summary>
-
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-right font-mono text-meta">
-                <thead>
-                  <tr className="text-label tracking-label text-ink-label">
-                    {STEP_COLUMNS.map(({ label, unit }) => (
-                      <th
-                        className="px-3 py-2 font-medium"
-                        key={`${label}-${unit ?? "unitless"}`}
-                      >
-                        {label}
-                        {unit ? (
-                          <span className="ml-1 text-ink-faint">[{unit}]</span>
-                        ) : null}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="text-ink-body">
-                  {run.map((step) => {
-                    const atLiftOff =
-                      step.iteration === result.liftOffIteration;
-                    return (
-                      <tr
-                        className={atLiftOff ? "bg-accent-wash" : ""}
-                        key={step.iteration}
-                      >
-                        {STEP_COLUMNS.map(({ label, unit, read, digits }) => (
-                          <td
-                            className={`whitespace-nowrap border-t border-rule-hair px-3 py-[5px] ${
-                              atLiftOff ? "text-accent-dark" : ""
-                            }`}
-                            key={`${label}-${unit ?? "unitless"}`}
-                          >
-                            {nf(read(step), digits)}
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-          </details>
-
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <section className="border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                SPEEDS
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {speeds.map(([label, value, cell, body]) => (
-                  <ValueRow
-                    hint={{ cell, body, formula: FORMULAS[cell] }}
-                    id={`to-speed-${cell}`}
-                    key={cell}
-                    label={label}
-                    value={value}
-                  />
-                ))}
-              </dl>
-            </section>
-
-            <section className="border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                FIELD LENGTH · ONE ENGINE OUT
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {fieldLength.map(([label, value, cell, body]) => (
-                  <ValueRow
-                    hint={{ cell, body, formula: FORMULAS[cell] }}
-                    id={`to-bfl-${cell}`}
-                    key={cell}
-                    label={label}
-                    value={value}
-                  />
-                ))}
-              </dl>
-            </section>
-          </div>
-
-          <section className="mt-4 border border-rule-mid bg-field">
-            <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-              AIRBORNE · ROTATION TO THE OBSTACLE
-            </h3>
-            <dl className="px-4 py-2 font-mono text-note">
-              {transition.map(([label, value, cell, body]) => (
-                <ValueRow
-                  hint={{ cell, body, formula: FORMULAS[cell] }}
-                  id={`to-tr-${cell}`}
-                  key={cell}
-                  label={label}
-                  value={value}
-                />
-              ))}
+      <div className="grid items-start gap-2 xl:grid-cols-2">
+        <Panel title="Speeds">
+          <Readings prefix="to-speed" rows={speeds} formulas={FORMULAS} />
+        </Panel>
+        <div className="grid gap-2">
+          <Panel title="Rotation to the obstacle">
+            <Readings prefix="to-tr" rows={transition} formulas={FORMULAS} />
+            <dl className="m-0 border-t border-studio-fill">
               <ValueRow
                 emphasis
                 hint={{
                   cell: "B85",
                   formula:
                     "ground run + rotation + transition + climb to obstacle",
-                  body: "Engineering distance from brakes off to the obstacle height. The workbook parity total omits transition.",
+                  body: "Distance from brakes off to the obstacle height.",
                 }}
                 id="to-total"
-                label="Total take-off distance"
+                label="Total takeoff distance"
                 value={q(result.totalDistanceFt, "ft")}
               />
             </dl>
-          </section>
+          </Panel>
+          <Panel title="Field length with one engine out">
+            <Readings prefix="to-bfl" rows={fieldLength.filter(([, value]) => value !== "—")} formulas={FORMULAS} />
+          </Panel>
+        </div>
+      </div>
 
-          <section className="mt-4 border border-rule-mid bg-field">
-            <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-              NOTES
-            </h3>
-            <ul className="px-4 py-2">
-              {warnings.map((warning) => (
-                <li
-                  className="flex gap-3 border-b border-rule-hair py-[9px] last:border-b-0"
-                  key={warning.key}
+      <Folded
+        title={
+          <>
+          Every step of the integration
+          <Hint
+            inputId="to-integration-explainer"
+            spec={{
+              label: "Ground-run integration",
+              body: result.reachesLiftOff
+                ? "Forward Euler at 0.5-second resolution. Forces use entry speed; the highlighted row is the last sample at or below liftoff speed."
+                : "Forward Euler at 0.5-second resolution. The run stopped when acceleration became negligible before liftoff speed.",
+            }}
+          />
+          </>
+        }
+      >
+        <div className="overflow-x-auto">
+          <table
+            className={`${TABLE.table} text-right [&_td]:whitespace-nowrap [&_td]:!px-3 [&_th]:!px-3`}
+          >
+            <thead className={TABLE.head}>
+              <tr>
+                {STEP_COLUMNS.map(({ label, unit }) => (
+                  <th key={`${label}-${unit ?? "unitless"}`}>
+                    {unit ? `${label}, ${unit}` : label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className={TABLE.body}>
+              {run.map((step) => (
+                <tr
+                  className={
+                    step.iteration === result.liftOffIteration
+                      ? TABLE.chosen
+                      : ""
+                  }
+                  key={step.iteration}
                 >
-                  <span
-                    className={`shrink-0 font-mono text-tag leading-none tracking-band ${
-                      warning.severity === "defect"
-                        ? "text-accent"
-                        : "text-ink-faint"
-                    }`}
-                  >
-                    {warning.severity === "defect" ? "DEFECT" : "CHECK"}
-                  </span>
-                  <span className="font-mono text-meta leading-[1.6] text-ink-muted">
-                    {warning.message}
-                    {warning.cell ? (
-                      <span className="ml-2 inline-flex align-middle">
-                        <Hint
-                          inputId={`to-warn-${warning.key}`}
-                          spec={{
-                            label: "Where this comes from",
-                            body: warning.message,
-                            cell: warning.cell,
-                          }}
-                        />
-                      </span>
-                    ) : null}
-                  </span>
-                </li>
+                  {STEP_COLUMNS.map(({ label, unit, read, digits }) => (
+                    <td key={`${label}-${unit ?? "unitless"}`}>
+                      {nf(read(step), digits)}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </ul>
-          </section>
-    </TakeoffLayout>
+            </tbody>
+          </table>
+        </div>
+      </Folded>
+
+      <Notes idPrefix="to" warnings={warnings} />
+    </SheetFrame>
   );
 }

@@ -300,11 +300,11 @@ export const MISSION_CONSTRAINTS: readonly MissionConstraintKey[] = [
 ];
 
 export const MISSION_LABELS: Record<MissionConstraintKey, string> = {
-  turn: "LEVEL TURN",
-  rateOfClimb: "RATE OF CLIMB",
-  groundRun: "GROUND RUN",
-  cruise: "CRUISE SPEED",
-  serviceCeiling: "SERVICE CEILING",
+  turn: "Level turn",
+  rateOfClimb: "Rate of climb",
+  groundRun: "Ground run",
+  cruise: "Cruise speed",
+  serviceCeiling: "Service ceiling",
 };
 
 const TW_FIELDS: Record<MissionConstraintKey, MissionCurveField> = {

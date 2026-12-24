@@ -103,8 +103,12 @@ describe("Cruise", () => {
         <Cruise />
       </Provider>
     );
-    expect(screen.getByText("CALCULATION UNAVAILABLE")).toBeInTheDocument();
-    expect(screen.getByText(/Confirm MTOW & WEIGHTS/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "This result waits for:" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Takeoff weight", { selector: "section dt" })
+    ).toBeInTheDocument();
     expect(container.querySelectorAll("figure")).toHaveLength(0);
   });
 
@@ -114,7 +118,7 @@ describe("Cruise", () => {
     // The seeded stations carry the same unit, so name the CG rows directly.
     for (const field of ["forwardCgMac", "aftCgMac"]) {
       const label = document.querySelector(`label[for="cr-${field}"]`)!;
-      expect(label).toHaveTextContent("[fraction MAC]");
+      expect(label).toHaveTextContent("of MAC");
     }
   });
 
@@ -123,21 +127,21 @@ describe("Cruise", () => {
     expect(container.querySelectorAll("figure")).toHaveLength(4);
     expect(
       Array.from(container.querySelectorAll("figure")).map(
-        (figure) => figure.querySelector("figcaption span")?.textContent
+        (figure) => figure.querySelector("figcaption h2")?.textContent
       )
     ).toEqual([
-      "DRAG · AGAINST AIRSPEED",
-      "DRAG POLAR · SIMPLE AND ADJUSTED",
-      "LIFT COEFFICIENT · AGAINST AIRSPEED",
-      "STALL SPEED · AGAINST ALTITUDE",
+      "Drag and thrust against airspeed",
+      "Lift coefficient needed against airspeed",
+      "Simple and adjusted drag polars",
+      "Stall speed against altitude",
     ]);
-    expect(screen.getByText("STALL BALANCE · PARITY CHECK")).toBeInTheDocument();
+    expect(screen.getByText("Stall balance, comparison only")).toBeInTheDocument();
   });
 
   it("resets the Cruise-owned power setting to unresolved", () => {
     const { container } = renderConfirmedCruise();
-    fireEvent.click(screen.getByText("RESET CRUISE"));
-    expect(screen.getByText("CALCULATION UNAVAILABLE")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Reset cruise entries"));
+    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
     expect(
       (container.querySelector("#cr-cruisePowerFraction") as HTMLInputElement)
         .value
@@ -147,6 +151,6 @@ describe("Cruise", () => {
   it("keeps workbook provenance out of the visible page", () => {
     const { container } = renderConfirmedCruise();
     container.querySelectorAll('[role="tooltip"]').forEach((node) => node.remove());
-    expect(container.textContent ?? "").not.toMatch(/WORKBOOK|\b[A-Z]{1,2}\d+\b/);
+    expect(container.textContent ?? "").not.toMatch(/workbook|\b[A-Z]{1,2}\d+\b/i);
   });
 });

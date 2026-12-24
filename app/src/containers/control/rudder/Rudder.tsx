@@ -918,7 +918,6 @@ export default function Rudder() {
             RUDDER DEFINITION
           </div>
           <InputSection
-            count={SURFACE_FIELDS.length}
             open={sheet.openSections.surface}
             title="ENTRY · THE SURFACE"
             onToggle={(open) => sheet.toggleSection("surface", open)}
@@ -926,7 +925,6 @@ export default function Rudder() {
             {SURFACE_FIELDS.map(entryRow)}
           </InputSection>
           <InputSection
-            count={CASE_FIELDS.length}
             open={sheet.openSections.cases}
             title="ENTRY · THE TWO CASES"
             onToggle={(open) => sheet.toggleSection("cases", open)}
@@ -934,7 +932,6 @@ export default function Rudder() {
             {CASE_FIELDS.map(entryRow)}
           </InputSection>
           <InputSection
-            count={FIN_FIELDS.length}
             open={sheet.openSections.fin}
             title="ENTRY · THE FIN"
             onToggle={(open) => sheet.toggleSection("fin", open)}
@@ -942,7 +939,6 @@ export default function Rudder() {
             {FIN_FIELDS.map(finRow)}
           </InputSection>
           <InputSection
-            count={carried.length}
             open={sheet.openSections.carried}
             title="CARRIED · UPSTREAM"
             onToggle={(open) => sheet.toggleSection("carried", open)}

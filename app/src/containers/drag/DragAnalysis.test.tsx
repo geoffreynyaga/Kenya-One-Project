@@ -78,7 +78,7 @@ test("confirming publishes CD0, which is the half of the loop that was missing",
   expect(store.get(quantityStatusesAtom).cd0).toBeUndefined();
 
   fireEvent.click(
-    screen.getByRole("button", { name: "CONFIRM DRAG ANALYSIS" })
+    screen.getByRole("button", { name: "Confirm drag" })
   );
 
   // Whatever the build-up came to for this wing, not the workbook's 0.02522.
@@ -100,7 +100,7 @@ test("a new CD0 sends Sref back to be solved again", () => {
   );
 
   fireEvent.click(
-    screen.getByRole("button", { name: "CONFIRM DRAG ANALYSIS" })
+    screen.getByRole("button", { name: "Confirm drag" })
   );
 
   // DESIGN_LOOPS.cd0Area: the wing was sized against the old drag figure.

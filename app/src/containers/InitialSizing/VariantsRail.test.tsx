@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { within } from "@testing-library/dom";
 import { Provider, createStore } from "jotai";
 import { useState } from "react";
 
@@ -13,49 +12,60 @@ import {
   propEfficiencyCruiseAtom,
   quantityStatusesAtom,
 } from "../../domain/atoms";
-import { DEFAULT_METHOD, MethodName } from "./methods";
-import VariantsRail from "./VariantsRail";
+import { DEFAULT_METHOD, type MethodName, solvedMethods } from "./methods";
+import type { ServerData } from "./types";
+import { CarryForward, MethodList, type SizedMission } from "./VariantsRail";
 
-// The sheet owns which method is primary, so the rail is exercised through a
-// holder that keeps that choice the way MTOWSizing does.
+/** Holds the chosen method, the way the sheet does. */
 const Harness = ({
   data,
   mission,
 }: {
-  data: Record<string, number[] | number>;
-  mission?: {
-    designRangeKm: number;
-    passengerCount: number;
-    pilotCount: number;
-    propEfficiencyCruise: number;
-  };
+  data: ServerData;
+  mission: SizedMission;
 }) => {
-  const [primary, setPrimary] = useState<MethodName>(DEFAULT_METHOD);
+  const [chosen, setChosen] = useState<MethodName>(DEFAULT_METHOD);
+  const methods = solvedMethods(data);
 
   return (
-    <VariantsRail
-      data={data}
-      mission={mission}
-      primary={primary}
-      onSelectPrimary={setPrimary}
-    />
+    <>
+      <CarryForward
+        data={data}
+        methods={methods}
+        chosen={chosen}
+        mission={mission}
+      />
+      <MethodList methods={methods} chosen={chosen} onChoose={setChosen} />
+    </>
   );
 };
 
+const SOLVE = {
+  emptyWeightFraction: { raymer: 0.6, sadraey: 0.6 },
+  fuelFraction: { raymer: 0.14, sadraey: 0.14 },
+  cruiseFraction: 0.9,
+  wtoYaxisRaymer: [],
+  wtoYaxisGud: [],
+  wtoYaxisRoskam: [],
+  wtoYaxisSadraey: [],
+};
+
+const MISSION: SizedMission = {
+  designRangeKm: 1000,
+  passengerCount: 3,
+  pilotCount: 1,
+  propEfficiencyCruise: 0.8,
+};
+
 const renderRail = (
-  data: Record<string, number[] | number>,
+  data: Partial<ServerData>,
   store = createStore(),
-  mission?: {
-    designRangeKm: number;
-    passengerCount: number;
-    pilotCount: number;
-    propEfficiencyCruise: number;
-  }
+  mission = MISSION
 ) => ({
   store,
   ...render(
     <Provider store={store}>
-      <Harness data={data} mission={mission} />
+      <Harness data={{ ...SOLVE, ...data } as ServerData} mission={mission} />
     </Provider>
   ),
 });
@@ -63,17 +73,16 @@ const renderRail = (
 const rowFor = (name: string) =>
   screen.getByRole("button", { name: new RegExp(`^${name}`) });
 
-test("missing intersections are not presented as zero-weight solutions", () => {
+test("a method that finds no weight is left out", () => {
   renderRail({
-    raymerIntersect: [],
+    raymerIntersect: [2798],
     gudmundssonIntersect: [],
     roskamIntersect: [],
     sadraeyIntersect: [],
   });
 
-  const raymerRow = rowFor("Raymer");
-  expect(within(raymerRow).getByText("—")).toBeInTheDocument();
-  expect(raymerRow).not.toHaveTextContent("0 lbf");
+  expect(rowFor("Raymer")).toHaveTextContent("2,798 lb");
+  expect(screen.queryByRole("button", { name: /^Roskam/ })).toBeNull();
 });
 
 const solved = {
@@ -88,10 +97,8 @@ test("shows when the later sheets are sizing against a different weight", () => 
   store.set(mtowLbAtom, 5850);
   renderRail(solved, store);
 
-  // The gap this sheet used to hide: 2,798 solved here, 5,850 used downstream.
-  expect(screen.getByText("5,850 lbf")).toBeInTheDocument();
   expect(
-    screen.getByText(/Sheet 02 is sizing against 5,850 lbf/)
+    screen.getByRole("heading", { name: "Later sheets still use 5,850 lb" })
   ).toBeInTheDocument();
 });
 
@@ -100,14 +107,12 @@ test("carrying forward writes the shared weight and commits the stage", () => {
   store.set(mtowLbAtom, 5850);
   renderRail(solved, store);
 
-  fireEvent.click(
-    screen.getByRole("button", { name: "CARRY 2,798 LBF FORWARD" })
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Use 2,798 lb" }));
 
   expect(store.get(mtowLbAtom)).toBe(2798);
   expect(store.get(committedStagesAtom).mtow).toBe(true);
   expect(
-    screen.getByText("SHEET 02 IS SIZING AGAINST THIS WEIGHT")
+    screen.getByRole("heading", { name: "Later sheets use 2,798 lb" })
   ).toBeInTheDocument();
 });
 
@@ -126,10 +131,10 @@ test("says nothing to do when the sheets already agree", () => {
   renderRail(solved, store);
 
   expect(
-    screen.queryByRole("button", { name: /CARRY .* FORWARD/ })
+    screen.queryByRole("button", { name: /^Use/ })
   ).toBeNull();
   expect(
-    screen.getByText("SHEET 02 IS SIZING AGAINST THIS WEIGHT")
+    screen.getByRole("heading", { name: "Later sheets use 2,798 lb" })
   ).toBeInTheDocument();
 });
 
@@ -138,9 +143,7 @@ test("carrying forward publishes the solved cruise-only fraction", () => {
   store.set(mtowLbAtom, 5850);
   renderRail({ ...solved, cruiseFraction: 0.925 }, store);
 
-  fireEvent.click(
-    screen.getByRole("button", { name: "CARRY 2,798 LBF FORWARD" })
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Use 2,798 lb" }));
 
   expect(store.get(cruiseFractionAtom)).toBe(0.925);
   expect(store.get(quantityStatusesAtom).cruiseFraction).toBe("confirmed");
@@ -160,9 +163,7 @@ test("carrying forward publishes the mission choices with the solved weight", ()
     }
   );
 
-  fireEvent.click(
-    screen.getByRole("button", { name: "CARRY 2,798 LBF FORWARD" })
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Use 2,798 lb" }));
 
   expect(store.get(designRangeKmAtom)).toBe(1350);
   expect(store.get(passengerCountAtom)).toBe(5);
@@ -177,12 +178,10 @@ test("picking another method promotes it and re-bases the deltas", () => {
 
   fireEvent.click(rowFor("Sadraey"));
 
-  expect(rowFor("Sadraey")).toHaveTextContent("PRIMARY");
   expect(rowFor("Sadraey")).toHaveAttribute("aria-pressed", "true");
-  expect(rowFor("Raymer")).not.toHaveTextContent("PRIMARY");
+  expect(rowFor("Raymer")).toHaveAttribute("aria-pressed", "false");
   // 2,798 against 2,883 rather than against itself.
-  expect(rowFor("Raymer")).toHaveTextContent("−85 lbf · −2.9%");
-  expect(screen.getByText("SADRAEY")).toBeInTheDocument();
+  expect(rowFor("Raymer")).toHaveTextContent("−2.9%");
 });
 
 test("carrying forward carries the method the reader picked", () => {
@@ -191,10 +190,22 @@ test("carrying forward carries the method the reader picked", () => {
   renderRail(solved, store);
 
   fireEvent.click(rowFor("Gudmundsson"));
-  fireEvent.click(
-    screen.getByRole("button", { name: "CARRY 2,673 LBF FORWARD" })
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Use 2,673 lb" }));
 
   expect(store.get(mtowLbAtom)).toBe(2673);
   expect(store.get(committedStagesAtom).mtow).toBe(true);
+});
+
+test("going back restores the weight, its status and the stage", () => {
+  const store = createStore();
+  store.set(mtowLbAtom, 5850);
+  const statuses = store.get(quantityStatusesAtom);
+  renderRail(solved, store);
+
+  fireEvent.click(screen.getByRole("button", { name: "Use 2,798 lb" }));
+  fireEvent.click(screen.getByRole("button", { name: "Go back to 5,850 lb" }));
+
+  expect(store.get(mtowLbAtom)).toBe(5850);
+  expect(store.get(quantityStatusesAtom)).toEqual(statuses);
+  expect(store.get(committedStagesAtom).mtow).toBe(false);
 });

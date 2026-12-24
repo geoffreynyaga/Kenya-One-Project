@@ -23,7 +23,7 @@ export interface UntilDrawn {
 
 export const UNTIL_DRAWN: Record<string, UntilDrawn> = {
   fuselageLengthM: {
-    method: "Length against take-off weight for this class of aeroplane.",
+    method: "Length against takeoff weight for this class of aircraft.",
     source: "Raymer, Table 6.3",
     measuredFrom: "the fuselage, once it is laid out",
   },

@@ -65,21 +65,20 @@ test("user can clear, replace, and submit numeric sizing values", async () => {
   await user.clear(crewCount);
   await user.type(crewCount, "1");
   await user.clear(designRange);
-  expect(designRange).toHaveValue(null);
+  expect(designRange).toHaveValue("");
 
   await user.type(designRange, "850");
-  expect(designRange).toHaveValue(850);
+  expect(designRange).toHaveValue("850");
 
-  await user.click(screen.getByText("SOLVE"));
-  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalledTimes(2));
-
-  expect(mtowSizingMock.mock.calls[1][0]).toMatchObject({
-    aircraft_type: "GA_Single",
-    range: 850,
-    crew: 1,
-    pax: 3,
-    propellerEfficiency: 0.78,
-  });
+  await waitFor(() =>
+    expect(mtowSizingMock.mock.lastCall?.[0]).toMatchObject({
+      aircraft_type: "GA_Single",
+      range: 850,
+      crew: 1,
+      pax: 3,
+      propellerEfficiency: 0.78,
+    })
+  );
 });
 
 test("aircraft type selector includes every Raymer empty-weight category", () => {
@@ -117,36 +116,12 @@ test("empty numeric values are explained and do not submit", async () => {
 
   const designRange = document.querySelector("#range") as HTMLInputElement;
   await user.clear(designRange);
-  await user.click(screen.getByText("SOLVE"));
 
   expect(screen.getByText("Enter a design range greater than 0 km.")).toBeVisible();
-  expect(screen.getByText("CHECK INPUT").parentElement).toHaveTextContent(
-    "Enter a design range greater than 0 km."
-  );
+  expect(
+    screen.getByText("Correct the mission entries to see the weight.")
+  ).toBeVisible();
   expect(mtowSizingMock).toHaveBeenCalledTimes(1);
-});
-
-test("SOLVE goes quiet once the figure matches the inputs", async () => {
-  const user = userEvent.setup();
-  renderForm();
-
-  await waitFor(() => expect(mtowSizingMock).toHaveBeenCalled());
-
-  const solve = () => screen.getByRole("button", { name: /^SOLV/ });
-
-  // The sheet opens unsolved, so the first press is live.
-  await waitFor(() => expect(solve()).toBeEnabled());
-  expect(solve()).toHaveTextContent("SOLVE");
-
-  await user.click(solve());
-  await waitFor(() => expect(solve()).toHaveTextContent("SOLVED"));
-  expect(solve()).toBeDisabled();
-
-  const designRange = document.querySelector("#range") as HTMLInputElement;
-  await user.type(designRange, "0");
-
-  expect(solve()).toHaveTextContent("SOLVE");
-  expect(solve()).toBeEnabled();
 });
 
 test("sizing inputs show practical hover guidance", async () => {
@@ -163,30 +138,6 @@ test("sizing inputs show practical hover guidance", async () => {
       "Propeller efficiency, ηp. Typical preliminary range: 0.50–0.90; must not exceed 1.00."
     )
   ).toBeInTheDocument();
-});
-
-test("solver sweep guidance is shown beside the sizing inputs", async () => {
-  mtowSizingMock.mockResolvedValue({
-    ...successfulResponse,
-    warnings: [
-      {
-        code: "MTOW_OUTSIDE_REQUESTED_RANGE",
-        field: "xAxisLimits",
-        message:
-          "Calculated MTOW is below the requested 3,000 lbf minimum. The suggested sweep is 2,000–4,000 lbf.",
-        requestedAxisLimits: [3000, 6000],
-        suggestedAxisLimits: [2000, 4000],
-      },
-    ],
-  });
-
-  renderForm();
-
-  expect(
-    await screen.findByText(
-      "Calculated MTOW is below the requested 3,000 lbf minimum. The suggested sweep is 2,000–4,000 lbf."
-    )
-  ).toBeVisible();
 });
 
 test("solver validation errors identify the field and recovery action", async () => {
@@ -213,5 +164,5 @@ test("solver validation errors identify the field and recovery action", async ()
   expect(
     screen.getByText("Check the highlighted sizing inputs and try again.")
   ).toBeVisible();
-  expect(document.querySelector("#propellerEfficiency")).toHaveValue(0.78);
+  expect(document.querySelector("#propellerEfficiency")).toHaveValue("0.78");
 });

@@ -16,7 +16,7 @@ export const rangeInputsSchema = z.object({
   cruisePowerFraction: fraction("Cruise power fraction"),
   maxRatedPowerBhp: positive("Installed power"),
   cruiseAltitudeFt: z.number().finite().nonnegative(),
-  mtowLb: positive("Maximum take-off weight"),
+  mtowLb: positive("Maximum takeoff weight"),
   wingAreaFt2: positive("Wing area"),
   cdMin: positive("Minimum drag coefficient"),
   inducedDragFactor: positive("Induced drag factor"),

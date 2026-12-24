@@ -1,6 +1,7 @@
 import { useAtomValue } from "jotai";
 import { useMemo, useState } from "react";
 
+import { upstreamWaiting, type Waiting } from "../../../components/sheet/waiting";
 import {
   aspectRatioAtom,
   cd0Atom,
@@ -35,7 +36,8 @@ export type SectionKey = keyof typeof SECTION_DEFAULTS;
 export interface ClimbSheet {
   inputs: ClimbInputs;
   engine: SelectedEngine | null;
-  unresolvedUpstream: string[];
+  /** What other sheets still owe this one. */
+  waiting: Waiting[];
   quantityStatus: (key: string) => QuantityStatus;
   entryText: (field: EntryField) => string;
   entryError: (field: EntryField) => string | null;
@@ -104,7 +106,7 @@ export function useClimbSheet(): ClimbSheet {
   );
 
   const requiredQuantities = [
-    ["mtowLb", "maximum take-off weight"],
+    ["mtowLb", "maximum takeoff weight"],
     ["cruiseSpeedKnots", "cruise speed"],
     ["stallSpeedKcas", "stall speed"],
     ["aspectRatio", "aspect ratio"],
@@ -117,16 +119,13 @@ export function useClimbSheet(): ClimbSheet {
   return {
     inputs,
     engine,
-    unresolvedUpstream: [
-      ...(!committedStages.mtow ? ["Confirm MTOW & WEIGHTS"] : []),
-      ...(!committedStages.sref ? ["Confirm SREF & POWER"] : []),
-      ...(engine === null ? ["Select an engine in SREF & POWER"] : []),
-      ...requiredQuantities.flatMap(([key, label]) =>
-        sharedNumericQuantity(quantityStatuses, key, 0).status === "confirmed"
-          ? []
-          : [`Confirm ${label} in its owning stage`]
-      ),
-    ],
+    waiting: upstreamWaiting({
+      committed: committedStages,
+      engine,
+      quantities: requiredQuantities,
+      stages: ["mtow", "sref"],
+      statuses: quantityStatuses,
+    }),
     quantityStatus: (key) =>
       sharedNumericQuantity(quantityStatuses, key, 0).status,
     entryText: () =>

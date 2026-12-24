@@ -453,8 +453,7 @@ export default function UasSizing() {
   const section = (
     key: SectionKey,
     title: string,
-    children: ReactNode,
-    extraCount = 0
+    children: ReactNode
   ) => {
     const group = FIELD_GROUPS[key].filter((f) => fields.includes(f));
     const counts = sheet.countsIn(group);
@@ -463,7 +462,6 @@ export default function UasSizing() {
     );
     return (
       <InputSection
-        count={group.length + extraCount}
         open={sheet.openSections[key]}
         provisional={counts.provisional}
         title={title}
@@ -538,8 +536,7 @@ export default function UasSizing() {
                 value={values.propulsionMode}
                 onChange={select("propulsionMode")}
               />
-            </>,
-            2
+            </>
           )}
           {section(
             "energy",
@@ -561,11 +558,9 @@ export default function UasSizing() {
                   onChange={select("objective")}
                 />
               ) : null}
-            </>,
-            values.energyMode === "mission" ? 2 : 1
+            </>
           )}
           <InputSection
-            count={3}
             open={sheet.openSections.aero}
             title="L/D ESTIMATE · OPTIONAL"
             onToggle={(open) => sheet.toggleSection("aero", open)}

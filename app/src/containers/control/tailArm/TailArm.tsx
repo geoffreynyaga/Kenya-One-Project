@@ -218,7 +218,6 @@ export default function TailArm() {
       </div>
 
       <InputSection
-        count={2}
         open={view.openSections.volumes}
         title="ENTRY · TAIL VOLUMES"
         onToggle={(open) => sheet.toggleSection("volumes", open)}
@@ -250,7 +249,6 @@ export default function TailArm() {
       </InputSection>
 
       <InputSection
-        count={4}
         open={view.openSections.tails}
         title="ENTRY · TAIL PLANFORMS"
         onToggle={(open) => sheet.toggleSection("tails", open)}
@@ -319,7 +317,6 @@ export default function TailArm() {
       </InputSection>
 
       <InputSection
-        count={3}
         open={view.openSections.cone}
         title="TAIL CONE"
         provisional={2}
@@ -360,7 +357,6 @@ export default function TailArm() {
       </InputSection>
 
       <InputSection
-        count={3}
         open={view.openSections.carried}
         title="CARRIED · UPSTREAM"
         onToggle={(open) => sheet.toggleSection("carried", open)}

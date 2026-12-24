@@ -9,6 +9,7 @@
 import { useAtom, useAtomValue } from "jotai";
 import { useMemo, useState } from "react";
 
+import { upstreamWaiting, type Waiting } from "../../../components/sheet/waiting";
 import {
   cd0Atom,
   climbFractionAtom,
@@ -49,7 +50,8 @@ const SECTIONS_KEY = "kenya-one:range:sections:v1";
 export interface RangeSheet {
   inputs: RangeInputs;
   engine: SelectedEngine | null;
-  unresolvedUpstream: string[];
+  /** What other sheets still owe this one. */
+  waiting: Waiting[];
   quantityStatus: (key: string) => QuantityStatus;
   cruiseSfcText: string;
   cruiseSfcError: string | null;
@@ -125,7 +127,7 @@ export function useRangeSheet(): RangeSheet {
   );
 
   const requiredQuantities = [
-    ["mtowLb", "maximum take-off weight"],
+    ["mtowLb", "maximum takeoff weight"],
     ["designRangeKm", "design range"],
     ["cruiseFraction", "cruise mission fraction"],
     ["cruiseSpeedKnots", "cruise speed"],
@@ -153,17 +155,13 @@ export function useRangeSheet(): RangeSheet {
   return {
     inputs,
     engine,
-    unresolvedUpstream: [
-      ...(!committedStages.mtow ? ["Confirm MTOW & WEIGHTS"] : []),
-      ...(!committedStages.sref ? ["Confirm SREF & POWER"] : []),
-      ...(!committedStages.drag ? ["Confirm DRAG ANALYSIS"] : []),
-      ...(engine === null ? ["Select an engine in SREF & POWER"] : []),
-      ...requiredQuantities.flatMap(([key, label]) =>
-        sharedNumericQuantity(quantityStatuses, key, 0).status === "confirmed"
-          ? []
-          : [`Confirm ${label} in its owning stage`]
-      ),
-    ],
+    waiting: upstreamWaiting({
+      committed: committedStages,
+      engine,
+      quantities: requiredQuantities,
+      stages: ["mtow", "sref", "drag"],
+      statuses: quantityStatuses,
+    }),
     quantityStatus: (key) => {
       if (key === "installedPowerBhp") {
         return engine === null ? "unresolved" : "confirmed";
@@ -178,7 +176,7 @@ export function useRangeSheet(): RangeSheet {
       cruiseSfcEntryError(cruiseSfcText) ??
       (sfcStatus === "confirmed"
         ? null
-        : "Confirm or replace this provisional value."),
+        : "Confirm or replace this estimate."),
     setCruiseSfc: (raw) => {
       setCruiseSfcDraft(raw);
       if (cruiseSfcEntryError(raw)) return;

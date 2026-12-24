@@ -151,7 +151,7 @@ test("the fuselage length and cone radii are marked as estimates", () => {
   );
 
   // Three quantities on this sheet stand only until the geometry is drawn.
-  expect(screen.getAllByText("UNTIL DRAWN")).toHaveLength(3);
+  expect(screen.getAllByText("Until drawn")).toHaveLength(3);
 });
 
 /*

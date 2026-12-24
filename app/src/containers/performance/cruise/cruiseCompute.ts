@@ -367,7 +367,7 @@ export function cruiseWarnings(
       severity: "defect",
       message:
         "At the cruise power setting there is no speed at which thrust covers " +
-        "drag, so this aeroplane cannot hold this altitude. Every level-flight " +
+        "drag, so this aircraft cannot hold this altitude. Every level-flight " +
         "speed is left blank rather than guessed. Either the cruise altitude " +
         "is above its ceiling or the power setting is too low for the weight.",
     });
@@ -400,8 +400,7 @@ export function cruiseWarnings(
       "In the stall balance the moment arm divides only the thrust-line term " +
       "and not the arm term written beside it, and a bare sine of the " +
       "stalling angle is added to what is otherwise a sum of forces. The " +
-      "expression is not dimensionally coherent; it is reproduced because " +
-      "parity is the contract.",
+      "units do not agree, so these stall speeds are for comparison only.",
   });
 
   warnings.push({
@@ -430,7 +429,7 @@ export function cruiseWarnings(
         "the polar to the lift coefficient the section makes least drag at, " +
         `and that is ${inputs.clAtMinimumDrag.toFixed(4)} — near enough zero ` +
         `that the two never differ by more than ${(100 * worst).toFixed(2)}%. ` +
-        "Worth checking against the section data, since a cambered aerofoil " +
+        "Worth checking against the section data, since a cambered airfoil " +
         "usually makes least drag somewhere between 0.1 and 0.3.",
     });
   }
@@ -466,7 +465,7 @@ export function cruiseWarnings(
       severity: "check",
       message:
         `The propeller pulling lowers the stall by about ${spread.toFixed(1)} kt. ` +
-        "That is the power-on stall the aeroplane is certificated at, and it " +
+        "That is the power-on stall the aircraft is certificated at, and it " +
         "is the lower of the two — the power-off figure is the conservative " +
         "one to design the approach around.",
     });

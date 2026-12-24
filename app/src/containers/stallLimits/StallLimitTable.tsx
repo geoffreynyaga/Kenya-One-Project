@@ -1,63 +1,22 @@
-/*
- * Which stall speed limit applies, beside the figure that draws two of them.
- *
- * Fig. 3-5 puts 45 and 61 KCAS on the constraint diagram without saying who
- * they are for. They are for a light general-aviation aeroplane certified in
- * the United States, and a reader sizing a jet, an ultralight or a UAS is
- * looking at the wrong two lines. This says which line is theirs.
- *
- * Read-only reference, like Table 3-1 on Sheet 03. Nothing on the sheet
- * reads a default from it — the two isobars the figure draws are the book's
- * own, and picking a different basis is a decision, not a lookup.
- */
-
 import { useQuery } from "@tanstack/react-query";
 
-import { stallLimitKeys, type StallLimit } from "../../api/stallLimits";
 import { getCalculationClient } from "../../api/client";
+import { stallLimitKeys, type StallLimit } from "../../api/stallLimits";
+import { DataTable } from "../../components/sheet/DataTable";
 
-function Ceiling({ row }: { row: StallLimit }) {
-  if (row.limit_kcas !== null) {
-    return (
-      <>
-        <span className="text-ink">{row.limit_kcas} KCAS</span>{" "}
-        <span className="text-ink-faint">{row.speed}</span>
-      </>
-    );
-  }
+const COLUMNS = [
+  { id: "basis", header: "Certification basis" },
+  { id: "limit", header: "Highest stall speed" },
+  { id: "section", header: "Section" },
+];
 
-  if (row.derived_kcas !== null) {
-    return (
-      <>
-        <span className="text-ink-body">≈{row.derived_kcas} KCAS</span>{" "}
-        <span className="text-ink-faint">IMPLIED</span>
-      </>
-    );
-  }
-
-  return <span className="text-ink-faint">NONE</span>;
+function limitText(row: StallLimit) {
+  if (row.limit_kcas !== null) return `${row.limit_kcas} kt ${row.speed}`;
+  if (row.derived_kcas !== null) return `about ${row.derived_kcas} kt, implied`;
+  return "None";
 }
 
-function Row({ row }: { row: StallLimit }) {
-  return (
-    <tr>
-      <td className="border-b border-rule-hair px-[10px] py-[7px] align-top">
-        <span className="text-ink-body">{row.label}</span>
-        <span className="mt-[3px] block text-[10px] leading-[1.55] text-ink-faint">
-          {row.note}
-          {row.derived_basis ? ` ${row.derived_basis}` : ""}
-        </span>
-      </td>
-      <td className="whitespace-nowrap border-b border-rule-hair px-[10px] py-[7px] text-right align-top">
-        <Ceiling row={row} />
-      </td>
-      <td className="whitespace-nowrap border-b border-rule-hair px-[10px] py-[7px] text-right align-top text-ink-body">
-        {row.citation}
-      </td>
-    </tr>
-  );
-}
-
+/** Which stall speed limit applies. For reference: no default is read from it. */
 export function StallLimitTable() {
   const limits = useQuery({
     queryKey: stallLimitKeys.catalog,
@@ -65,55 +24,46 @@ export function StallLimitTable() {
     staleTime: 24 * 60 * 60 * 1000,
   });
 
-  if (limits.isPending) {
+  if (limits.isPending)
     return (
-      <p
-        className="px-[18px] pb-3 font-mono text-[10px] tracking-band text-ink-faint"
-        role="status"
-      >
-        LOADING CERTIFICATION LIMITS…
+      <p className="m-0 px-5 pb-4" role="status">
+        Loading certification limits…
       </p>
     );
-  }
 
-  if (limits.isError || !limits.data) {
+  if (limits.isError || !limits.data)
     return (
-      <p className="px-[18px] pb-3 font-mono text-[10px] tracking-band text-ink-faint">
-        CERTIFICATION LIMITS UNAVAILABLE · THE FIGURE STILL DRAWS 45 AND 61
+      <p className="m-0 px-5 pb-4">
+        Certification limits could not be loaded. The chart still shows 45 kt
+        and 61 kt.
       </p>
     );
-  }
 
   return (
-    <div className="px-[18px] pb-3">
-      <div className="overflow-x-auto border border-rule-mid bg-field">
-        <table
-          aria-label="Certification stall speed limits by aircraft class"
-          className="w-full border-collapse text-left font-mono text-[10.5px]"
-        >
-          <thead className="bg-ink text-tag tracking-band text-panel">
-            <tr>
-              <th className="px-[10px] py-[6px] font-medium">
-                CERTIFICATION BASIS
-              </th>
-              <th className="px-[10px] py-[6px] text-right font-medium">
-                STALL CEILING
-              </th>
-              <th className="px-[10px] py-[6px] text-right font-medium">
-                SECTION
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {limits.data.map((row) => (
-              <Row key={row.value} row={row} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-[7px] font-mono text-[10px] tracking-band text-ink-faint">
-        IMPLIED · NOT IN THE RULE. READ THE SECTION
+    <>
+      <DataTable
+        columns={COLUMNS}
+        rows={limits.data.map((row) => ({
+          id: row.value,
+          cells: {
+            basis: (
+              <>
+                <span className="text-ink">{row.label}</span>
+                <span className="mt-0.5 block max-w-[60ch] text-small text-ink-muted">
+                  {row.note}
+                  {row.derived_basis ? ` ${row.derived_basis}` : ""}
+                </span>
+              </>
+            ),
+            limit: limitText(row),
+            section: row.citation,
+          },
+        }))}
+      />
+      <p className="m-0 border-t border-studio-fill px-5 py-3 text-small text-ink-muted">
+        Speeds are calibrated. An implied limit is not written in the rule, so
+        read the section before you rely on it.
       </p>
-    </div>
+    </>
   );
 }

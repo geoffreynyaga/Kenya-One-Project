@@ -1227,7 +1227,6 @@ export default function Elevator() {
             ELEVATOR DEFINITION
           </div>
           <InputSection
-            count={SURFACE_FIELDS.length}
             open={sheet.openSections.surface}
             title="ENTRY · THE SURFACE"
             onToggle={(open) => sheet.toggleSection("surface", open)}
@@ -1235,7 +1234,6 @@ export default function Elevator() {
             {SURFACE_FIELDS.map(entryRow)}
           </InputSection>
           <InputSection
-            count={TAIL_FIELDS.length}
             open={sheet.openSections.tail}
             title="ENTRY · THE TAILPLANE"
             onToggle={(open) => sheet.toggleSection("tail", open)}
@@ -1243,7 +1241,6 @@ export default function Elevator() {
             {TAIL_FIELDS.map(tailRow)}
           </InputSection>
           <InputSection
-            count={ROTATION_FIELDS.length}
             open={sheet.openSections.rotation}
             title="ENTRY · ROTATION"
             onToggle={(open) => sheet.toggleSection("rotation", open)}
@@ -1251,7 +1248,6 @@ export default function Elevator() {
             {ROTATION_FIELDS.map(entryRow)}
           </InputSection>
           <InputSection
-            count={GEOMETRY_FIELDS.length}
             open={sheet.openSections.geometry}
             title="ENTRY · WHERE THINGS SIT"
             onToggle={(open) => sheet.toggleSection("geometry", open)}
@@ -1259,7 +1255,6 @@ export default function Elevator() {
             {GEOMETRY_FIELDS.map(entryRow)}
           </InputSection>
           <InputSection
-            count={carried.length}
             open={sheet.openSections.carried}
             title="CARRIED · UPSTREAM"
             onToggle={(open) => sheet.toggleSection("carried", open)}

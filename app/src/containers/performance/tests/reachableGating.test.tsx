@@ -44,6 +44,15 @@ function withProviders(store: ReturnType<typeof createStore>, ui: ReactNode) {
   );
 }
 
+/** What the blocked result still asks for. */
+const waiting = () =>
+  screen
+    .getByRole("heading", { name: "This result waits for:" })
+    .closest("section")?.textContent;
+
+const rowOf = (input: string) =>
+  document.querySelector(input)!.closest("div")!.parentElement!;
+
 /** Everything an upstream stage can actually confirm today, and nothing more. */
 function upstreamDoneStore() {
   const store = createStore();
@@ -118,18 +127,14 @@ describe("a seeded quantity can be resolved from the sheet that needs it", () =>
         <Cruise />
       </Provider>
     );
-    expect(
-      screen.getByText(/Confirm tail arm in its owning stage/)
-    ).toBeInTheDocument();
+    expect(waiting()).toMatch(/tail arm/i);
 
-    const row = document.querySelector("#cr-seed-tailArmFt")!.closest("div")!;
+    const row = rowOf("#cr-seed-tailArmFt");
     fireEvent.click(
-      within(row).getByRole("button", { name: /USE THIS VALUE/ })
+      within(row).getByRole("button", { name: /^Confirm/ })
     );
 
-    expect(
-      screen.queryByText(/Confirm tail arm in its owning stage/)
-    ).toBeNull();
+    expect(waiting()).not.toMatch(/tail arm/i);
   });
 
   it("typing over a seed resolves it too", () => {
@@ -142,9 +147,7 @@ describe("a seeded quantity can be resolved from the sheet that needs it", () =>
       target: { value: "2.4" },
     });
 
-    expect(
-      screen.queryByText(/Confirm thrust arm in its owning stage/)
-    ).toBeNull();
+    expect(waiting()).not.toMatch(/thrust arm/i);
   });
 
   it("a seed row offers no accept button once it is resolved", () => {
@@ -153,15 +156,15 @@ describe("a seeded quantity can be resolved from the sheet that needs it", () =>
         <Cruise />
       </Provider>
     );
-    const row = document.querySelector("#cr-seed-mainGearMac")!.closest("div")!;
+    const row = rowOf("#cr-seed-mainGearMac");
     fireEvent.click(
-      within(row).getByRole("button", { name: /USE THIS VALUE/ })
+      within(row).getByRole("button", { name: /^Confirm/ })
     );
 
     expect(
-      within(row).queryByRole("button", { name: /USE THIS VALUE/ })
+      within(row).queryByRole("button", { name: /^Confirm/ })
     ).toBeNull();
-    expect(within(row).queryByText("SEED")).toBeNull();
+    expect(within(row).queryByText("Estimate.")).toBeNull();
   });
 
   it("resolving every seed leaves Cruise with no unresolved upstream", () => {
@@ -170,15 +173,17 @@ describe("a seeded quantity can be resolved from the sheet that needs it", () =>
         <Cruise />
       </Provider>
     );
-    document.querySelectorAll('[id^="cr-seed-"]').forEach((input) => {
-      const row = input.closest("div")!;
+    document.querySelectorAll('input[id^="cr-seed-"]').forEach((input) => {
+      const row = rowOf(`#${input.id}`);
       const button = within(row).queryByRole("button", {
-        name: /USE THIS VALUE/,
+        name: /^Confirm/,
       });
       if (button) fireEvent.click(button);
     });
 
-    expect(screen.queryByText(/in its owning stage/)).toBeNull();
+    for (const sheet of ["Takeoff weight", "Wing area", "Drag"])
+      expect(waiting()).not.toContain(sheet);
+    expect(waiting()).not.toMatch(/tail arm|thrust|stall angle|main-gear/i);
   });
 
   it("Landing offers the approach speed ratio it used to demand from nowhere", () => {
@@ -187,20 +192,14 @@ describe("a seeded quantity can be resolved from the sheet that needs it", () =>
         <Landing />
       </Provider>
     );
-    expect(
-      screen.getByText(/Confirm approach speed ratio in its owning stage/)
-    ).toBeInTheDocument();
+    expect(waiting()).toMatch(/approach speed ratio/i);
 
-    const row = document
-      .querySelector("#ld-seed-approachSpeedRatio")!
-      .closest("div")!;
+    const row = rowOf("#ld-seed-approachSpeedRatio");
     fireEvent.click(
-      within(row).getByRole("button", { name: /USE THIS VALUE/ })
+      within(row).getByRole("button", { name: /^Confirm/ })
     );
 
-    expect(
-      screen.queryByText(/Confirm approach speed ratio in its owning stage/)
-    ).toBeNull();
+    expect(waiting()).not.toMatch(/approach speed ratio/i);
   });
 });
 
@@ -211,7 +210,7 @@ describe("a stage the reader can actually confirm", () => {
     expect(store.get(committedStagesAtom).wingAndAirfoil).toBe(false);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "CONFIRM WING & AIRFOIL" })
+      screen.getByRole("button", { name: "Confirm wing and airfoil" })
     );
     expect(store.get(committedStagesAtom).wingAndAirfoil).toBe(true);
 
@@ -233,7 +232,7 @@ describe("a stage the reader can actually confirm", () => {
     render(withProviders(store, <WingAndAirfoil />));
 
     fireEvent.click(
-      screen.getByRole("button", { name: "CONFIRM WING & AIRFOIL" })
+      screen.getByRole("button", { name: "Confirm wing and airfoil" })
     );
 
     const statuses = store.get(quantityStatusesAtom);
@@ -273,25 +272,24 @@ describe("a stage the reader can actually confirm", () => {
 
     const wing = render(withProviders(store, <WingAndAirfoil />));
     fireEvent.click(
-      screen.getByRole("button", { name: "CONFIRM WING & AIRFOIL" })
+      screen.getByRole("button", { name: "Confirm wing and airfoil" })
     );
     wing.unmount();
 
     const drag = render(withProviders(store, <DragAnalysis />));
     fireEvent.click(
-      screen.getByRole("button", { name: "CONFIRM DRAG ANALYSIS" })
+      screen.getByRole("button", { name: "Confirm drag" })
     );
     drag.unmount();
 
     render(withProviders(store, <Cruise />));
-    for (const blocker of [
-      /Confirm WING & AIRFOIL/,
-      /Confirm DRAG ANALYSIS/,
-      /Confirm wing taper ratio/,
-      /Confirm wing pitching-moment coefficient/,
-    ]) {
-      expect(screen.queryByText(blocker), `${blocker} still blocks`).toBeNull();
-    }
+    for (const need of [
+      "Wing and airfoil",
+      "Drag",
+      "taper ratio",
+      "pitching-moment",
+    ])
+      expect(waiting(), `${need} still blocks`).not.toContain(need);
   });
 
   it("Drag analysis commits and withdraws on edit", () => {
@@ -300,7 +298,7 @@ describe("a stage the reader can actually confirm", () => {
     expect(store.get(committedStagesAtom).drag).toBe(false);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "CONFIRM DRAG ANALYSIS" })
+      screen.getByRole("button", { name: "Confirm drag" })
     );
     expect(store.get(committedStagesAtom).drag).toBe(true);
 

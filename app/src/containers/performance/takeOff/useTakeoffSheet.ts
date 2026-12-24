@@ -1,6 +1,7 @@
 import { useAtom, useAtomValue } from "jotai";
 import { useMemo, useState } from "react";
 
+import { upstreamWaiting, type Waiting } from "../../../components/sheet/waiting";
 import {
   aspectRatioAtom,
   cd0Atom,
@@ -26,7 +27,6 @@ import {
   wingAreaM2Atom,
 } from "../../../domain/atoms";
 import { SEA_LEVEL_DENSITY_SLUG_FT3 } from "../../../domain/constants";
-import { QUANTITY_OWNERS, STAGE_LABELS } from "../../../domain/stages";
 import { usePersistentState } from "../../../hooks/usePersistentState";
 import {
   estimatePropellerDiameter,
@@ -69,7 +69,8 @@ export interface TakeoffSheet {
   engine: SelectedEngine | null;
   propellerDiameterEstimate: PropellerDiameterEstimate | null;
   upstreamResolved: { mtow: boolean; sref: boolean };
-  unresolvedUpstream: string[];
+  /** What other sheets still owe this one. */
+  waiting: Waiting[];
   entryText: (field: EntryField) => string;
   entryError: (field: EntryField) => string | null;
   setEntry: (field: EntryField, value: string) => void;
@@ -179,12 +180,13 @@ export function useTakeoffSheet(): TakeoffSheet {
       mtow: committedStages.mtow,
       sref: committedStages.sref && engine !== null,
     },
-    unresolvedUpstream: [
-      ...(!committedStages.mtow ? ["Confirm MTOW & WEIGHTS"] : []),
-      ...(!committedStages.sref ? ["Confirm SREF & POWER"] : []),
-      ...(engine === null ? ["Select an engine in SREF & POWER"] : []),
-      ...([
-        ["mtowLb", "Maximum take-off weight"],
+    waiting: upstreamWaiting({
+      committed: committedStages,
+      engine,
+      stages: ["mtow", "sref"],
+      statuses: quantityStatuses,
+      quantities: [
+        ["mtowLb", "Maximum takeoff weight"],
         ["clMax", "Maximum lift coefficient"],
         ["stallSpeedKcas", "Stall speed"],
         ["aspectRatio", "Aspect ratio"],
@@ -196,14 +198,9 @@ export function useTakeoffSheet(): TakeoffSheet {
         ["oswaldEfficiency", "Span efficiency"],
         ["cd0", "Minimum drag coefficient"],
         ["rollingFriction", "Rolling friction"],
-        ["takeoffGearDrag", "Take-off gear drag"],
-      ] as const).flatMap(([key, label]) => {
-        if (sharedNumericQuantity(quantityStatuses, key, 0).status === "confirmed")
-          return [];
-        const owner = QUANTITY_OWNERS[key];
-        return [`Confirm ${label} in ${STAGE_LABELS[owner]}`];
-      }),
-    ],
+        ["takeoffGearDrag", "Takeoff gear drag"],
+      ],
+    }),
     entryText: (field) => {
       if (drafts[field] !== undefined) return drafts[field] ?? "";
       if (field === "propellerDiameterFt" && diameterStatus !== "confirmed") {
@@ -224,10 +221,10 @@ export function useTakeoffSheet(): TakeoffSheet {
         );
         if (quantity.status === "confirmed") return null;
         if (field === "propellerDiameterFt" && propellerDiameterEstimate) {
-          return "Confirm or replace this provisional estimate.";
+          return "Confirm or replace this estimate.";
         }
         if (quantity.status === "unresolved") return "Enter a value.";
-        return "Confirm or replace this provisional value.";
+        return "Confirm or replace this estimate.";
       }
       return null;
     },

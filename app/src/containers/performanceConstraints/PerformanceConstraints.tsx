@@ -1,543 +1,317 @@
-import { useMemo } from "react";
 import { useAtomValue } from "jotai";
+import { useMemo } from "react";
+
+import { SheetChart } from "../../components/chart/SheetChart";
+import { DataTable } from "../../components/sheet/DataTable";
+import { EntryRow, ResetButton } from "../../components/sheet/EntryRow";
+import { Folded } from "../../components/sheet/Folded";
+import { InputSection } from "../../components/sheet/InputSection";
+import { Figure, Panel } from "../../components/sheet/Panel";
+import { CarriedList } from "../../components/sheet/SheetEntry";
+import { SheetFrame } from "../../components/sheet/SheetFrame";
+import { ValueRow } from "../../components/sheet/ValueRow";
 import {
-  ColumnDef,
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
+  powerRequiredHpAtom,
+  quantityStatusesAtom,
+  wingAreaFt2Atom,
+} from "../../domain/atoms";
 import { FT2_PER_M2 } from "../../domain/constants";
-import { powerRequiredHpAtom, wingAreaFt2Atom } from "../../domain/atoms";
-import {
-  carriedFields,
-  derivedFields,
-  FieldSpec,
-  MissionField,
-  requirementFields,
-} from "./missionFields";
+import { usePersistentState } from "../../hooks/usePersistentState";
+import { AeroClassTable } from "./AeroClassTable";
 import {
   deriveMission,
   missionCurves,
   missionVerdict,
-  MissionVerdictRow,
+  type MissionConstraintKey,
+  type MissionCurveField,
 } from "./missionCompute";
-import { AeroClassTable } from "./AeroClassTable";
+import {
+  carriedFields,
+  derivedFields,
+  requirementFields,
+  type FieldSpec,
+  type MissionField,
+} from "./missionFields";
 import { useMissionSheet } from "./usePerformanceSheet";
-import { usePersistentState } from "../../hooks/usePersistentState";
-import { Figure } from "../../components/sheet/ConstraintFigure";
-import { Hint } from "../../components/sheet/Hint";
-import { InputSection } from "../../components/sheet/InputSection";
-import tokens from "../../design-tokens";
 
-/** All this sheet keeps for itself: which bands are open. */
 interface ViewState {
   openSections: string[];
 }
 
-// The requirements are what you actually tune here. The carried and derived
-// bands are consequences of other stages, so they start collapsed.
-const DEFAULT_VIEW: ViewState = {
-  openSections: ["requirements"],
-};
-
-const derivedSpecs = Object.fromEntries(
-  derivedFields.map((spec) => [spec.field, spec])
-) as Record<MissionField, FieldSpec>;
+const DEFAULT_VIEW: ViewState = { openSections: ["requirements"] };
 
 const formatNumber = (value: number, digits = 2) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(value);
 
-/** Where a field's number came from, in the caption under its label. */
-function provenanceFor(spec: FieldSpec): string | null {
-  if (spec.source === "derived") return spec.formula ?? "";
-  if (spec.source === "carried") return `← ${spec.origin}`;
-  if (spec.source === "seed") return `SEED · ${spec.origin}`;
-  return null;
-}
+const CONDITION_FIELDS = carriedFields.filter(({ source }) => source === "seed");
+const UPSTREAM_FIELDS = carriedFields.filter(({ source }) => source !== "seed");
 
-interface FieldRowProps {
-  spec: FieldSpec;
-  value: string;
-  editable: boolean;
-  onChange: (field: MissionField, value: string) => void;
-  onBlur: (field: MissionField) => void;
-}
+/** The shared quantity behind each value another sheet owns. */
+const QUANTITY_KEYS: Partial<Record<MissionField, string>> = {
+  mtow: "mtowLb",
+  cd0: "cd0",
+  altitude: "cruiseAltitudeFt",
+  aspectRatio: "aspectRatio",
+  stallSpeed: "stallSpeedKcas",
+};
 
-function FieldRow({ spec, value, editable, onChange, onBlur }: FieldRowProps) {
-  const provenance = provenanceFor(spec);
+/** How each phase is drawn, and where its three curves are kept. */
+const PHASES: {
+  key: MissionConstraintKey;
+  name: string;
+  dash?: "dash" | "dot" | "dashdot";
+  thrust: MissionCurveField;
+  altitude: MissionCurveField;
+  seaLevel: MissionCurveField;
+}[] = [
+  { key: "turn", name: "Level turn", dash: "dash", thrust: "twTurn", altitude: "bhpTurn", seaLevel: "bhpTurnSeaLevel" },
+  { key: "rateOfClimb", name: "Rate of climb", thrust: "twRateOfClimb", altitude: "bhpRateOfClimb", seaLevel: "bhpRateOfClimbSeaLevel" },
+  { key: "groundRun", name: "Ground run", dash: "dashdot", thrust: "twGroundRun", altitude: "bhpGroundRun", seaLevel: "bhpGroundRunSeaLevel" },
+  { key: "cruise", name: "Cruise speed", thrust: "twCruise", altitude: "bhpCruise", seaLevel: "bhpCruiseSeaLevel" },
+  { key: "serviceCeiling", name: "Service ceiling", dash: "dot", thrust: "twServiceCeiling", altitude: "bhpServiceCeiling", seaLevel: "bhpServiceCeilingSeaLevel" },
+];
 
-  return (
-    <div
-      className={`grid grid-cols-[minmax(0,1fr)_104px] items-baseline gap-x-3 px-[18px] py-[7px] ${
-        spec.source === "choice" || spec.source === "seed"
-          ? "hover:bg-white/70 focus-within:bg-white"
-          : "bg-field/70"
-      } ${spec.source === "carried" ? "shadow-carried" : ""}`}
-    >
-      <span className="min-w-0 text-body leading-[1.35] text-ink-muted">
-        {spec.label}
-        {spec.unit ? (
-          <span className="ml-[5px] font-mono text-micro text-ink-faint">
-            [{spec.unit}]
-          </span>
-        ) : null}{" "}
-        <Hint inputId={spec.field} spec={spec} />
-      </span>
-
-      {editable ? (
-        <label className="contents cursor-text" htmlFor={spec.field}>
-          <input
-            aria-label={spec.label}
-            className="min-w-0 border-0 border-b border-dashed border-ink-faint bg-transparent px-[1px] pb-[3px] text-right font-mono text-body leading-none text-ink outline-none hover:border-accent focus:border-accent"
-            id={spec.field}
-            inputMode="decimal"
-            onBlur={() => onBlur(spec.field)}
-            onChange={(event) => onChange(spec.field, event.target.value)}
-            step="any"
-            type="number"
-            value={value}
-          />
-        </label>
-      ) : (
-        <output
-          aria-label={spec.label}
-          className="min-w-0 pb-[3px] text-right font-mono text-body font-medium leading-none text-ink"
-          id={spec.field}
-        >
-          {value}
-        </output>
-      )}
-
-      {provenance ? (
-        <span className="col-span-2 mt-[3px] truncate font-mono text-[10px] tracking-band text-ink-faint">
-          {provenance}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-/** The per-phase demand table at the design point — a tanstack table. */
-function VerdictTable({ rows }: { rows: MissionVerdictRow[] }) {
-  const columns = useMemo<ColumnDef<MissionVerdictRow>[]>(
-    () => [
-      { accessorKey: "label", header: "Phase" },
-      {
-        accessorKey: "thrustToWeight",
-        header: "T/W",
-        cell: ({ getValue }) => formatNumber(getValue<number>(), 3),
-      },
-      {
-        accessorKey: "bhpSeaLevel",
-        header: "BHP S-L · hp",
-        cell: ({ getValue }) => formatNumber(getValue<number>(), 1),
-      },
-      {
-        accessorKey: "marginHp",
-        header: "Margin · hp",
-        cell: ({ getValue }) => (
-          <span
-            className={
-              getValue<number>() < 0 ? "text-accent-dark" : "text-ink"
-            }
-          >
-            {getValue<number>() >= 0 ? "+" : ""}
-            {formatNumber(getValue<number>(), 1)}
-          </span>
-        ),
-      },
-    ],
-    []
-  );
-
-  const table = useReactTable({
-    data: rows,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-    autoResetPageIndex: false,
-  });
-
-  return (
-    <div className="overflow-x-auto border border-rule-mid bg-field" aria-label="Phase demand at the design point">
-      <table className="w-full border-collapse text-left">
-        <thead className="bg-ink font-mono text-micro tracking-band text-panel">
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <th className="border-b border-rule px-3 py-2 font-medium" key={header.id}>
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        <tbody className="font-mono text-note text-ink-body">
-          {table.getRowModel().rows.map((row) => (
-            <tr
-              className={
-                row.original.key === rowsKey(rows)
-                  ? "bg-accent-wash font-medium text-ink"
-                  : ""
-              }
-              key={row.id}
-            >
-              {row.getVisibleCells().map((cell, index) => (
-                <td
-                  className={`whitespace-nowrap border-b border-rule-hair px-3 py-[7px] ${
-                    index > 0 ? "text-right" : ""
-                  }`}
-                  key={cell.id}
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Mark the binding row — the one with the smallest margin. */
-function rowsKey(rows: MissionVerdictRow[]): string {
-  return rows.reduce<MissionVerdictRow>(
-    (acc, row) => (row.bhpSeaLevel > acc.bhpSeaLevel ? row : acc),
-    rows[0]
-  ).key;
-}
+const VERDICT_COLUMNS = [
+  { id: "phase", header: "Phase" },
+  { id: "thrust", header: "Thrust to weight" },
+  { id: "power", header: "Power, hp" },
+  { id: "margin", header: "Spare, hp" },
+];
 
 export default function PerformanceConstraints() {
   const { values, setField, commitField, numbers, reset } = useMissionSheet();
-
   const wingAreaFt2 = useAtomValue(wingAreaFt2Atom);
   const powerRequiredHp = useAtomValue(powerRequiredHpAtom);
-
-  const derived = useMemo(() => deriveMission(numbers), [numbers]);
-
-  /*
-   * The rail no longer lists these. Labels are symbol-first because this is a
-   * readout, not an entry row; the hint carries the name and the formula.
-   */
-  const derivedReadout: Array<{
-    field: MissionField;
-    label: string;
-    value: string;
-  }> = [
-    {
-      field: "oswaldEfficiency",
-      label: "e · RAYMER 12.49",
-      value: derived.oswaldEfficiency.toFixed(4),
-    },
-    {
-      field: "inducedDragFactor",
-      label: "k",
-      value: derived.inducedDragFactor.toFixed(5),
-    },
-    {
-      field: "sigma",
-      label: "σ AT CRUISE",
-      value: derived.sigma.toFixed(4),
-    },
-    {
-      field: "sigmaServiceCeiling",
-      label: "σ AT CEILING",
-      value: derived.sigmaServiceCeiling.toFixed(4),
-    },
-  ];
-  const curves = useMemo(() => missionCurves(numbers, derived), [numbers, derived]);
-  const verdict = useMemo(
-    () => missionVerdict(curves, numbers.desiredWingLoading, powerRequiredHp),
-    [curves, numbers.desiredWingLoading, powerRequiredHp]
-  );
-
-  const x = curves.map((point) => point.wingLoading);
-  const desired = numbers.desiredWingLoading;
-
-  // Where the design-point rule crosses each constraint, for the markers.
-  const markerAt = (key: Parameters<typeof missionVerdict>[0][number] extends never ? never : keyof (typeof curves)[number]) => {
-    void key;
-    return null;
-  };
-  void markerAt;
-
-  const constraintCurves = [
-    { name: "LEVEL TURN", key: "twTurn" as const, altitudeBhpKey: "bhpTurn" as const, bhpKey: "bhpTurnSeaLevel" as const, color: tokens.colors.series.compare, dash: undefined },
-    { name: "RATE OF CLIMB", key: "twRateOfClimb" as const, altitudeBhpKey: "bhpRateOfClimb" as const, bhpKey: "bhpRateOfClimbSeaLevel" as const, color: tokens.colors.accent.DEFAULT, dash: undefined, width: 2 },
-    { name: "GROUND RUN", key: "twGroundRun" as const, altitudeBhpKey: "bhpGroundRun" as const, bhpKey: "bhpGroundRunSeaLevel" as const, color: tokens.colors.series.compare, dash: "dash" as const },
-    { name: "CRUISE SPEED", key: "twCruise" as const, altitudeBhpKey: "bhpCruise" as const, bhpKey: "bhpCruiseSeaLevel" as const, color: tokens.colors.series.faint, dash: undefined },
-    { name: "SERVICE CEILING", key: "twServiceCeiling" as const, altitudeBhpKey: "bhpServiceCeiling" as const, bhpKey: "bhpServiceCeilingSeaLevel" as const, color: tokens.colors.series.faint, dash: "dot" as const },
-  ];
-
-  // Gudmundsson eq. (3-7). Drawn twice: once on the right axis of the
-  // constraint diagram, where the point of them is, and once at full height
-  // where the curves are legible.
-  const stallIsobars = [
-    { name: `Vs = ${formatNumber(numbers.stallSpeedKcas, 0)} kt`, x, y: curves.map((p) => p.clStallBase), color: tokens.colors.accent.DEFAULT, width: 2 },
-    { name: "Vs + 5 kt", x, y: curves.map((p) => p.clStallPlus5), color: tokens.colors.series.compare, dash: "dash" as const },
-    { name: "Vs − 5 kt", x, y: curves.map((p) => p.clStallMinus5), color: tokens.colors.series.compare, dash: "dot" as const },
-  ];
-
-  const cellProps = { onChange: setField, onBlur: commitField };
-  const isEditable = (spec: FieldSpec) =>
-    spec.source === "choice" || spec.source === "seed";
-
-  const summaryItems: Array<[string, string]> = [
-    ["WING AREA", `${formatNumber(wingAreaFt2 / FT2_PER_M2)} m²`],
-    ["INSTALLED POWER", `${formatNumber(powerRequiredHp, 1)} hp`],
-    [
-      "BINDING PHASE",
-      verdict.bindingLabel
-        ? `${verdict.bindingLabel} · ${formatNumber(verdict.bhpRequired ?? 0, 0)} hp`
-        : "—",
-    ],
-  ];
-
+  const statuses = useAtomValue(quantityStatusesAtom);
   const [view, setView] = usePersistentState<ViewState>(
     "kenya-one:mission:view",
     DEFAULT_VIEW
   );
 
-  const toggleSection = (key: string, open: boolean) => {
-    setView((current) => {
-      if (current.openSections.includes(key) === open) return current;
-      return {
-        ...current,
-        openSections: open
-          ? [...current.openSections, key]
-          : current.openSections.filter((entry) => entry !== key),
-      };
-    });
-  };
-
-  const renderSection = (key: string, title: string, specs: FieldSpec[]) => (
-    <InputSection
-      count={specs.length}
-      onToggle={(open) => toggleSection(key, open)}
-      open={view.openSections.includes(key)}
-      title={title}
-    >
-      {specs.map((spec) => (
-        <FieldRow
-          editable={isEditable(spec)}
-          key={spec.field}
-          value={values[spec.field]}
-          {...cellProps}
-          spec={spec}
-        />
-      ))}
-    </InputSection>
+  const derived = useMemo(() => deriveMission(numbers), [numbers]);
+  const curves = useMemo(
+    () => missionCurves(numbers, derived),
+    [numbers, derived]
+  );
+  const desired = numbers.desiredWingLoading;
+  const verdict = useMemo(
+    () => missionVerdict(curves, desired, powerRequiredHp),
+    [curves, desired, powerRequiredHp]
   );
 
+  const x = curves.map((point) => point.wingLoading);
+  const phaseLines = (field: "thrust" | "altitude" | "seaLevel") =>
+    PHASES.map((phase) => ({
+      name: phase.name,
+      x,
+      y: curves.map((point) => point[phase[field]]),
+      dash: phase.key === verdict.bindingKey ? undefined : phase.dash,
+      main: phase.key === verdict.bindingKey,
+    }));
+  const chosenPoint = (lines: { y: number[] }[]) => ({
+    name: "Chosen wing loading",
+    x: [desired, desired],
+    y: [0, Math.max(...lines.flatMap(({ y }) => y))],
+    marker: true,
+  });
+  const thrust = phaseLines("thrust");
+  const altitude = phaseLines("altitude");
+  const seaLevel = phaseLines("seaLevel");
+  const stall = [
+    { name: "5 kt slower", x, y: curves.map((p) => p.clStallMinus5), dash: "dot" as const },
+    { name: `Stall at ${formatNumber(numbers.stallSpeedKcas, 0)} kt`, x, y: curves.map((p) => p.clStallBase), main: true },
+    { name: "5 kt faster", x, y: curves.map((p) => p.clStallPlus5), dash: "dash" as const },
+  ];
+
+  const derivedValues: Partial<Record<MissionField, string>> = {
+    oswaldEfficiency: derived.oswaldEfficiency.toFixed(4),
+    inducedDragFactor: derived.inducedDragFactor.toFixed(5),
+    sigma: derived.sigma.toFixed(4),
+    sigmaServiceCeiling: derived.sigmaServiceCeiling.toFixed(4),
+  };
+
+  const toggle = (key: string, open: boolean) =>
+    setView((current) =>
+      current.openSections.includes(key) === open
+        ? current
+        : {
+            openSections: open
+              ? [...current.openSections, key]
+              : current.openSections.filter((entry) => entry !== key),
+          }
+    );
+  const section = (key: string) => ({
+    open: view.openSections.includes(key),
+    onToggle: (open: boolean) => toggle(key, open),
+  });
+  const entry = (spec: FieldSpec) => {
+    const raw = values[spec.field];
+    return (
+      <EntryRow
+        key={spec.field}
+        id={spec.field}
+        spec={spec}
+        value={raw}
+        error={
+          raw.trim() === "" || !Number.isFinite(Number(raw))
+            ? "Enter a number."
+            : null
+        }
+        onChange={(next) => setField(spec.field, next)}
+        onBlur={() => commitField(spec.field)}
+      />
+    );
+  };
+
+  const binding = verdict.bindingLabel ?? "Mission";
+  const needed = `${formatNumber(verdict.bhpRequired ?? 0, 0)} hp`;
+  const installed = `${formatNumber(verdict.bhpInstalled, 0)} hp`;
+
   return (
-    <main className="min-h-0 flex-1 overflow-auto bg-paper font-sans text-ink">
-      <h1 className="sr-only">Performance sizing — mission constraints</h1>
-      <div className="grid border-b border-rule-mid bg-rule-cell sm:grid-cols-3 sm:gap-px">
-        {summaryItems.map(([label, value], index) => (
-          <div
-            className={`flex flex-col gap-[7px] bg-paper px-[18px] py-[11px] ${index === 0 ? "shadow-edited" : ""}`}
-            key={label}
-          >
-            <span className="font-mono text-label tracking-tab text-ink-label">{label}</span>
-            <span className="font-mono text-readout font-medium leading-none text-ink">{value}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid min-h-0 xl:grid-cols-[296px_minmax(520px,1fr)_330px]">
-        <form
-          className="bg-panel pb-5 xl:border-r xl:border-rule-mid"
-          onSubmit={(event) => event.preventDefault()}
-        >
-          <div className="px-[18px] pb-[11px] pt-[15px]">
-            <div className="font-mono text-label font-medium tracking-label text-ink-label">MISSION REQUIREMENTS</div>
-            <dl className="mt-[9px] space-y-[5px] font-mono text-[10px] tracking-band text-ink-faint">
-              <div className="flex items-center gap-[7px]">
-                <span className="inline-block w-[14px] border-b border-dashed border-ink-faint" />
-                <span>ENTRY · TYPED HERE</span>
-              </div>
-              <div className="flex items-center gap-[7px]">
-                <span className="h-[10px] w-[14px] shadow-carried" />
-                <span>CARRIED · ANOTHER SHEET</span>
-              </div>
-              <div className="flex items-center gap-[7px]">
-                <span className="inline-block h-[10px] w-[14px] bg-field/70 ring-1 ring-rule-soft" />
-                <span>DERIVED · THIS SHEET</span>
-              </div>
-            </dl>
-          </div>
-
-          {renderSection("requirements", "ENTRY · REQUIREMENTS", requirementFields)}
-          {renderSection("carried", "CARRIED · UPSTREAM", carriedFields)}
-
-          <InputSection
-            count={13}
-            onToggle={(open) => toggleSection("table31", open)}
-            open={view.openSections.includes("table31")}
-            title="REFERENCE · TABLE 3-1"
-          >
-            <AeroClassTable />
+    <SheetFrame
+      title={
+        verdict.consistentWithSref
+          ? `${binding} sets the power, at ${needed}`
+          : `${binding} needs more power than you have`
+      }
+      note={
+        verdict.consistentWithSref
+          ? `The power chosen with the wing area is ${installed}, so every phase is covered.`
+          : `It needs ${needed}, and the power chosen with the wing area is ${installed}. Lower the requirement, or choose another point on the Wing area sheet.`
+      }
+      results={[
+        { label: "Power needed", value: needed, over: !verdict.consistentWithSref },
+        { label: "Power chosen", value: installed },
+        {
+          label: "Wing area",
+          value: `${formatNumber(wingAreaFt2 / FT2_PER_M2)} m²`,
+        },
+      ]}
+      entries={
+        <>
+          <InputSection title="Requirements" {...section("requirements")}>
+            {requirementFields.map(entry)}
           </InputSection>
-
-          <button
-            className="mt-4 w-full border border-rule bg-panel px-4 py-3 font-mono text-meta tracking-tab text-ink-faint"
-            onClick={reset}
-            type="button"
-          >
-            RESET REQUIREMENTS
-          </button>
-        </form>
-
-        <div aria-live="polite" className="min-w-0">
-          <div className="min-w-0 bg-paper px-[22px] pb-0 pt-[18px]">
-            <div className="mb-[10px]">
-              <div className="font-mono text-label tracking-label text-ink-faint">SHEET 03 / PERFORMANCE SIZING</div>
-              <h2 className="text-sheet">Mission constraint diagrams</h2>
-            </div>
-
-            <Figure
-              curves={constraintCurves.map((curve) => ({
-                name: curve.name,
-                x,
-                y: curves.map((point) => point[curve.key]),
-                color: curve.color,
-                dash: curve.dash,
-                width: curve.width,
-              }))}
-              desiredWingLoading={desired}
-              figureLabel="FIG. 3.1 · CONSTRAINT DIAGRAM"
-              markers={[
-                ...constraintCurves.map((curve) => ({
-                  x: desired,
-                  y: verdict.rows.find((row) => row.label === curve.name)
-                    ?.thrustToWeight ?? 0,
-                  name: curve.name,
-                })),
-              ]}
-              rightAxis={{ title: "REQUIRED  CL", curves: stallIsobars }}
-              shadeRegions
-              title="Thrust-to-weight each phase demands. The accent rule is the design point from Sheet 02, and the shaded region above every curve is where a design meets all five at once. The stall isobars on the right axis say what CL the wing must reach at each wing loading — a point can clear every constraint here and still stall too fast to certify."
-              yTitle="REQUIRED  T/W"
+          <InputSection title="Takeoff and cruise condition" {...section("condition")}>
+            {CONDITION_FIELDS.map(entry)}
+          </InputSection>
+          <InputSection title="From other sheets" {...section("carried")}>
+            <CarriedList
+              prefix="mission"
+              specs={UPSTREAM_FIELDS.map((spec) => {
+                const key = QUANTITY_KEYS[spec.field];
+                return {
+                  ...spec,
+                  value: formatNumber(Number(values[spec.field]), 4),
+                  resolved: !key || statuses[key] === "confirmed",
+                };
+              })}
             />
+          </InputSection>
+          <ResetButton onClick={reset}>Reset mission entries</ResetButton>
+        </>
+      }
+    >
+      <Figure
+        id="mission-power"
+        title="Power each phase needs"
+        body="Power each phase needs, converted to sea level, which is how engines are rated. A curve above the power line at the chosen wing loading means that phase cannot be flown."
+      >
+        <SheetChart
+          label={`${binding} needs ${needed} at the chosen wing loading, against ${installed}.`}
+          x="Wing loading, lb/ft²"
+          y="Power at sea level, hp"
+          height={380}
+          lines={[
+            ...seaLevel,
+            {
+              name: "Power chosen",
+              x: [x[0], x[x.length - 1]],
+              y: [powerRequiredHp, powerRequiredHp],
+              limit: true,
+            },
+            chosenPoint(seaLevel),
+          ]}
+        />
+      </Figure>
 
-            <Figure
-              curves={constraintCurves.map((curve) => ({
-                name: curve.name,
-                x,
-                y: curves.map((point) => point[curve.altitudeBhpKey]),
-                color: curve.color,
-                dash: curve.dash,
-                width: curve.width,
-              }))}
-              desiredWingLoading={desired}
-              figureLabel="FIG. 3.2 · BHP REQUIRED — AT ALTITUDE"
-              title="Brake horsepower each phase demands where it is actually flown. The curves are not comparable to each other or to an engine rating: the ceiling curve is at the service ceiling, the ground run at sea level. The next figure puts them on one footing."
-              yTitle="BHP REQUIRED"
-            />
-
-            <Figure
-              curves={constraintCurves.map((curve) => ({
-                name: curve.name,
-                x,
-                y: curves.map((point) => point[curve.bhpKey]),
-                color: curve.color,
-                dash: curve.dash,
-                width: curve.width,
-              }))}
-              desiredWingLoading={desired}
-              figureLabel="FIG. 3.3 · BHP REQUIRED — NORMALISED TO S-L"
-              hRule={{ y: powerRequiredHp, label: "INSTALLED POWER" }}
-              title="The same demands lapsed back to sea level, which is how engines are rated. Where a curve rises above the dashed installed-power rule at the design W/S, Sheet 02 underestimated the power."
-              yTitle="BHP REQUIRED (S-L)"
-            />
-
-            <Figure
-              curves={stallIsobars}
-              desiredWingLoading={desired}
-              figureLabel="FIG. 3.4 · STALL SPEED SENSITIVITY"
-              // Three near-parallel isobars; they need less height than the
-              // constraint figures, but the default left them in a band.
-              height={340}
-              title="The same isobars at full height: the lift coefficient the wing must deliver to stall at Vs, Vs+5 and Vs−5 across the wing-loading range."
-              yTitle="REQUIRED  CL"
-            />
-
-            <div className="px-[2px] py-4 font-mono text-meta leading-[1.6] text-ink-muted">
-              NOTE · FIG. 3.3 also certifies that the estimations in the
-              previous Sref and Power Sizing were accurate: at the design W/S the
-              most demanding phase must sit inside the installed power.
-            </div>
-          </div>
-        </div>
-
-        <aside className="flex flex-col bg-panel xl:border-l xl:border-rule-mid">
-          <h2 className="px-[18px] pb-[10px] pt-4 font-mono text-label font-medium tracking-label text-ink-label">
-            AT THE DESIGN POINT
-          </h2>
-          <div className="mx-[18px]">
-            <VerdictTable rows={verdict.rows} />
-          </div>
-
-          <div
-            className={`mx-[18px] mt-3 border px-3 py-[10px] font-mono text-note leading-[1.55] ${
-              verdict.consistentWithSref
-                ? "border-rule-mid bg-field text-ink-body"
-                : "border-accent bg-accent-wash text-accent-dark"
-            }`}
-          >
-            {verdict.consistentWithSref ? (
-              <>
-                <span className="font-medium tracking-band text-ink">CONSISTENT WITH SREF</span>
-                <span className="mt-[4px] block text-[11px]">
-                  {verdict.bindingLabel} binds at{" "}
-                  {formatNumber(verdict.bhpRequired ?? 0, 1)} hp against{" "}
-                  {formatNumber(verdict.bhpInstalled, 1)} hp installed — a{" "}
-                  {formatNumber(
-                    ((verdict.bhpInstalled ?? 1) / (verdict.bhpRequired ?? 1) - 1) * 100,
-                    1
-                  )}
-                  % margin.
+      <Panel flush title="Each phase at the chosen wing loading">
+        <DataTable
+          columns={VERDICT_COLUMNS}
+          rows={verdict.rows.map((row) => ({
+            id: row.key,
+            chosen: row.key === verdict.bindingKey,
+            cells: {
+              phase: row.label,
+              thrust: formatNumber(row.thrustToWeight, 3),
+              power: formatNumber(row.bhpSeaLevel, 1),
+              margin: (
+                <span className={row.marginHp < 0 ? "text-accent-dark" : ""}>
+                  {formatNumber(row.marginHp, 1)}
                 </span>
-              </>
-            ) : (
-              <>
-                <span className="font-medium tracking-band">EXCEEDS SREF POWER</span>
-                <span className="mt-[4px] block text-[11px]">
-                  {verdict.bindingLabel} needs {formatNumber(verdict.bhpRequired ?? 0, 1)}{" "}
-                  hp but Sheet 02 installed {formatNumber(verdict.bhpInstalled, 1)} hp.
-                  Revisit the design point or the requirement.
-                </span>
-              </>
-            )}
-          </div>
+              ),
+            },
+          }))}
+        />
+      </Panel>
 
-          <h2 className="mt-[14px] border-t border-rule-mid px-[18px] pb-[10px] pt-[15px] font-mono text-label font-medium tracking-label text-ink-label">
-            DERIVED HERE
-          </h2>
-          <dl className="space-y-[9px] px-[18px] pb-[14px] font-mono text-note">
-            {derivedReadout.map(({ field, label, value }) => (
-              <div className="flex justify-between gap-3" key={field}>
-                <dt className="flex min-w-0 items-center gap-[6px] text-ink-label">
-                  <span className="truncate">{label}</span>
-                  <Hint inputId={`derived-${field}`} spec={derivedSpecs[field]} />
-                </dt>
-                <dd className="shrink-0 text-ink">{value}</dd>
-              </div>
+      <div className="grid gap-6 2xl:grid-cols-2">
+        <Figure
+          id="mission-thrust"
+          title="Thrust to weight each phase needs"
+          body="A design meets every requirement when it sits above all five curves at the chosen wing loading."
+          cite="Gudmundsson §3.2"
+        >
+          <SheetChart
+            label="Thrust to weight each phase needs against wing loading."
+            x="Wing loading, lb/ft²"
+            y="Thrust to weight"
+            lines={[...thrust, chosenPoint(thrust)]}
+          />
+        </Figure>
+        <Figure
+          id="mission-altitude"
+          title="Power at the altitude flown"
+          body="Power each phase needs where it is flown. The ceiling curve is at the service ceiling and the ground run at sea level, so compare them with an engine rating on the sea level chart instead."
+        >
+          <SheetChart
+            label="Power each phase needs at its own altitude against wing loading."
+            x="Wing loading, lb/ft²"
+            y="Power, hp"
+            lines={[...altitude, chosenPoint(altitude)]}
+          />
+        </Figure>
+        <Figure
+          id="mission-stall"
+          title="Lift coefficient the stall speed needs"
+          body="The lift coefficient the wing must reach to stall at the target speed, and at 5 kt either side of it. A design can meet every phase above and still stall too fast to certify."
+          cite="Gudmundsson eq. (3-7)"
+        >
+          <SheetChart
+            label="Lift coefficient needed for the stall speed against wing loading."
+            x="Wing loading, lb/ft²"
+            y="Lift coefficient"
+            lines={[...stall, chosenPoint(stall)]}
+          />
+        </Figure>
+        <Panel title="Calculated here" className="self-start">
+          <dl className="m-0">
+            {derivedFields.map((spec) => (
+              <ValueRow
+                key={spec.field}
+                id={`derived-${spec.field}`}
+                label={spec.label}
+                value={derivedValues[spec.field]}
+                hint={spec}
+              />
             ))}
           </dl>
-
-          <div className="mt-auto space-y-[9px] border-t border-rule-mid px-[18px] py-[14px] font-mono text-note">
-            <div className="flex justify-between gap-3">
-              <span className="text-ink-label">THIS SHEET</span>
-              <span className="text-ink">SINK · EXPORTS NOTHING</span>
-            </div>
-            <div className="flex justify-between gap-3">
-              <span className="text-ink-label">CERTIFIES</span>
-              <span className="text-accent">SHEET 02 SREF</span>
-            </div>
-          </div>
-        </aside>
+        </Panel>
       </div>
-    </main>
+
+      <Folded title="Typical lift and drag by aircraft class">
+        <AeroClassTable />
+      </Folded>
+    </SheetFrame>
   );
 }

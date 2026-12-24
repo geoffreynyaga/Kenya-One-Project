@@ -230,8 +230,8 @@ export function landingWarnings(
       severity: "defect",
       cell: "B2",
       message:
-        "The aeroplane is landed at maximum take-off weight. Nothing lands at " +
-        "maximum take-off weight outside an emergency — by the approach it has " +
+        "The aircraft is landed at maximum takeoff weight. Nothing lands at " +
+        "maximum takeoff weight outside an emergency — by the approach it has " +
         `burnt the mission's fuel and is about ${shorter.toFixed(0)}% lighter, ` +
         "and the ground roll scales with the weight the brakes are stopping. " +
         "The distances here are the overweight-landing case.",

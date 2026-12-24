@@ -36,12 +36,12 @@ function renderMtow(aircraftType: string) {
 
 test("an unmanned project opens on the mass-fraction sizing sheet", async () => {
   renderMtow("UAV_Small");
-  expect(await screen.findByText(/SHEET 01 \/ UAS MTOW/)).toBeInTheDocument();
+  expect(await screen.findByText(/UAS MTOW/)).toBeInTheDocument();
 });
 
 test("a crewed project opens on the fuel-fraction sizing sheet", async () => {
   renderMtow("GA_Twin");
   expect(
-    await screen.findByText(/SHEET 01 \/ MTOW & WEIGHTS/)
+    await screen.findByRole("heading", { level: 1, name: "Takeoff weight" })
   ).toBeInTheDocument();
 });

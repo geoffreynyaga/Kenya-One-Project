@@ -191,8 +191,8 @@ test("says what a collapsed band is holding", () => {
   });
 
   const band = screen.getByText("AERODYNAMICS").closest("summary");
-  expect(band).toHaveTextContent("1 TO FIX");
-  expect(band).toHaveTextContent("PROVISIONAL");
+  expect(band).toHaveTextContent("1 to fix");
+  expect(band).toHaveTextContent("7 to confirm");
 });
 
 test("names the quantity that blocks the solve and the sheet that owns it", () => {
