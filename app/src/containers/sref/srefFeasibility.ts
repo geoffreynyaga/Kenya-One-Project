@@ -35,10 +35,10 @@ export const CURVE_FIELDS: Record<ConstraintKey, keyof SrefCurvePoint> = {
 };
 
 export const CONSTRAINT_LABELS: Record<ConstraintKey, string> = {
-  vmax: "MAX SPEED",
-  takeoff: "TAKE-OFF",
-  climb: "CLIMB",
-  ceiling: "CEILING",
+  vmax: "Top speed",
+  takeoff: "Takeoff",
+  climb: "Climb",
+  ceiling: "Ceiling",
 };
 
 /**
@@ -151,7 +151,7 @@ export function evaluatePoint(
         violations.push({
           key,
           label: CONSTRAINT_LABELS[key],
-          requires: `W/P ≤ ${limit.toFixed(3)} lb/hp`,
+          requires: `${limit.toFixed(2)} lb/hp or less`,
         });
       }
     } else {
@@ -160,7 +160,7 @@ export function evaluatePoint(
         violations.push({
           key,
           label: CONSTRAINT_LABELS[key],
-          requires: `W/P ≥ ${limit.toFixed(3)} lb/hp`,
+          requires: `${limit.toFixed(2)} lb/hp or more`,
         });
       }
     }
@@ -170,15 +170,15 @@ export function evaluatePoint(
     if (wingLoading > stallLimit) {
       violations.push({
         key: "stall",
-        label: "STALL",
-        requires: `W/S ≤ ${stallLimit.toFixed(3)} lb/ft²`,
+        label: "Stall speed",
+        requires: `${stallLimit.toFixed(2)} lb/ft² or less`,
       });
     }
   } else if (wingLoading < stallLimit) {
     violations.push({
       key: "stall",
-      label: "STALL",
-      requires: `W/S ≥ ${stallLimit.toFixed(3)} lb/ft²`,
+      label: "Stall speed",
+      requires: `${stallLimit.toFixed(2)} lb/ft² or more`,
     });
   }
 

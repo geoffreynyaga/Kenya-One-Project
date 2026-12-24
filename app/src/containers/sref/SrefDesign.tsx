@@ -1,29 +1,30 @@
-import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
+/*
+ * The constraint diagram: how much power each requirement needs at each wing
+ * loading, the design point chosen on it, and the engine that covers it.
+ */
+
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
-import {
-  ColumnDef,
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
-import Plotly from "plotly.js-basic-dist";
-import createPlotlyComponent from "react-plotly.js/factory";
 
-import {
-  SrefEngineSpec,
-  SrefSizingRequest,
-  SrefSizingResult,
-} from "../../api/srefDesign";
+import { SrefEngineSpec, SrefSizingRequest } from "../../api/srefDesign";
 import { getCalculationClient } from "../../api/client";
+import { SheetChart } from "../../components/chart/SheetChart";
+import { Blocked } from "../../components/sheet/Blocked";
+import { Choice } from "../../components/sheet/Choice";
+import { DataTable } from "../../components/sheet/DataTable";
+import { CarriedRow, EntryRow, ResetButton } from "../../components/sheet/EntryRow";
+import { Folded } from "../../components/sheet/Folded";
+import { InputSection } from "../../components/sheet/InputSection";
+import { listOf } from "../../components/sheet/listOf";
+import { Figure, Panel } from "../../components/sheet/Panel";
+import { QUIET_BUTTON } from "../../components/sheet/quietButton";
+import { Attention, SheetFrame } from "../../components/sheet/SheetFrame";
+import { ValueRow } from "../../components/sheet/ValueRow";
 import {
   usePersistentState,
   usePersistentValue,
 } from "../../hooks/usePersistentState";
-import { axisTitle } from "../../components/sheet/ConstraintFigure";
-import { FieldGuide } from "../../components/sheet/FieldGuide";
-import tokens from "../../design-tokens";
-import { InputSection } from "../../components/sheet/InputSection";
 import {
   FieldSpec,
   FormField,
@@ -38,17 +39,15 @@ import { srefFormErrors, toSrefRequest } from "./srefSchema";
 import { useSrefSheet } from "./useSrefSheet";
 import {
   CONSTRAINT_KEYS,
-  CURVE_FIELDS,
   CONSTRAINT_LABELS,
   ConstraintKey,
-  feasibleRegion,
+  CURVE_FIELDS,
   DEFAULT_SENSE_STATE,
+  evaluatePoint,
+  feasibleRegion,
+  flippedSenses,
   Sense,
   Senses,
-  allowedBelow,
-  evaluatePoint,
-  flippedSenses,
-  allowedLeftOfStall,
 } from "./srefFeasibility";
 import {
   confirmQuantitiesAtom,
@@ -63,20 +62,14 @@ import {
   stallLimitWingLoadingAtom,
   wingAreaM2Atom,
 } from "../../domain/atoms";
+import { FT2_PER_M2 } from "../../domain/constants";
 import { loopsFor } from "../../domain/loops";
 import WingGeometryGuide, {
   WingGuideField,
 } from "../wingAndAirfoil/WingGeometryGuide";
 
-const Plot = createPlotlyComponent(Plotly);
-const MONO = tokens.fontFamily.mono.join(", ");
-
 const STORAGE_KEY = "kenya-one:sref:v1";
-/**
- * The solved request, kept apart from the sheet's inputs. Leaving this in
- * component state meant the matching plot vanished the moment the reader
- * looked at another sheet, and the solve had to be pressed again.
- */
+/** The solved request, kept so the chart survives a look at another sheet. */
 const SOLVED_KEY = "kenya-one:sref:solved:v1";
 
 /**
@@ -136,25 +129,20 @@ export const SREF_FIELD_QUANTITY_KEYS: Partial<Record<FormField, string>> = {
 };
 
 const SECTIONS = {
-  REQUIREMENTS: {
-    title: "PERFORMANCE REQUIREMENTS",
-    specs: requirementFields,
-  },
-  AERODYNAMICS: { title: "AERODYNAMICS", specs: aerodynamicFields },
-  WEIGHTS: { title: "WEIGHTS & CRUISE", specs: weightFields },
-  "DESIGN POINT": { title: "DESIGN POINT", specs: pointFields },
+  REQUIREMENTS: { title: "Requirements", specs: requirementFields },
+  AERODYNAMICS: { title: "Aerodynamics", specs: aerodynamicFields },
+  WEIGHTS: { title: "Weights and cruise", specs: weightFields },
+  "DESIGN POINT": { title: "Design point", specs: pointFields },
 } as const;
 
 type SectionKey = keyof typeof SECTIONS;
 
-// Where a reader has to go to fix a field, worded the way the input column
-// labels it. A bare "Must be greater than zero." named no field and no band,
-// so the only way to find the offending row was to open every section.
-const FIELD_LOCATION: Partial<Record<FormField, string>> = Object.fromEntries(
-  Object.values(SECTIONS).flatMap(({ title, specs }) =>
-    specs.map((spec) => [spec.field, `${title} → ${spec.label}`])
-  )
-);
+const SENSE_KEYS = ["stall", ...CONSTRAINT_KEYS] as const;
+
+const SENSE_OPTIONS = [
+  { value: "atMost", label: "At most" },
+  { value: "atLeast", label: "At least" },
+] as const satisfies readonly { value: Sense; label: string }[];
 
 const SENSE_VALUES: Record<
   ConstraintKey | "stall",
@@ -162,10 +150,17 @@ const SENSE_VALUES: Record<
 > = {
   stall: (v) => `${v.stallSpeed} kt`,
   takeoff: (v) => `${v.takeoffRun} ft`,
-  climb: (v) => `${v.rateOfClimb} fpm`,
+  climb: (v) => `${v.rateOfClimb} ft/min`,
   ceiling: (v) => `${v.serviceCeiling} ft`,
   vmax: (v) => `${v.vmax} kt`,
 };
+
+const CURVE_DASH = {
+  takeoff: undefined,
+  climb: "dash",
+  ceiling: "dashdot",
+  vmax: "dot",
+} as const;
 
 interface ViewState {
   openSections: string[];
@@ -174,13 +169,15 @@ interface ViewState {
 }
 
 const DEFAULT_VIEW: ViewState = {
-  openSections: [],
+  openSections: ["REQUIREMENTS"],
   engineNumber: null,
   senses: DEFAULT_SENSE_STATE,
 };
 
 const formatNumber = (value: number, digits = 2) =>
-  new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(value);
+  new Intl.NumberFormat("en-US", { maximumFractionDigits: digits }).format(
+    value
+  );
 
 function readable(raw: string): string {
   if (raw.trim() === "" || raw.length <= 8) return raw;
@@ -189,545 +186,32 @@ function readable(raw: string): string {
   return String(Number(value.toPrecision(6)));
 }
 
-interface HintProps {
-  inputId: string;
-  spec: FieldSpec & { guide?: ReactNode };
-  exact?: string;
-}
+const engineName = ({ family, name }: SrefEngineSpec) => `${family} ${name}`;
 
-function Hint({ inputId, spec, exact }: HintProps) {
-  const helpId = `${inputId}-help`;
-  const [guideOpen, setGuideOpen] = useState(false);
-  return (
-    <span className="group relative inline-flex align-middle">
-      <button
-        aria-describedby={helpId}
-        aria-haspopup={spec.guide ? "dialog" : undefined}
-        aria-label={`Help for ${spec.label}`}
-        className="flex h-4 w-4 items-center justify-center border border-rule bg-transparent font-mono text-tag leading-none text-ink-muted outline-none hover:border-ink focus:border-accent focus:text-accent"
-        data-testid={`help-${inputId}`}
-        onClick={(event) => {
-          event.preventDefault();
-          if (spec.guide) setGuideOpen(true);
-        }}
-        type="button"
-      >
-        ?
-      </button>
-      {guideOpen && spec.guide ? (
-        <FieldGuide title={`${spec.label} guide`} onClose={() => setGuideOpen(false)}>
-          {spec.guide}
-        </FieldGuide>
-      ) : null}
-      <span
-        className="invisible pointer-events-none absolute left-0 top-[calc(100%+6px)] z-50 w-[260px] border border-ink bg-ink px-3 py-2 font-sans text-note normal-case leading-[1.55] tracking-normal text-white opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
-        id={helpId}
-        role="tooltip"
-      >
-        {spec.body}
-        {spec.guide ? (
-          <span className="mt-2 block text-white">
-            Click or press Enter for a diagram and selection guide.
-          </span>
-        ) : null}
-        {spec.typical ? (
-          <span className="mt-[6px] block text-white/70">{spec.typical}</span>
-        ) : null}
-        {exact ? (
-          <span className="mt-[6px] block font-mono text-[10.5px] text-white/60">
-            {exact}
-          </span>
-        ) : null}
-        <span className="mt-[8px] block border-t border-white/15 pt-[6px] font-mono text-[10px] leading-[1.5] tracking-band text-white/45">
-          {spec.cell === "—" ? null : (
-            <span className="block">
-              WORKBOOK {spec.origin ? `${spec.origin} · ` : ""}
-              {spec.cell}
-            </span>
-          )}
-          {spec.cite ? <span className="block">{spec.cite}</span> : null}
-        </span>
-      </span>
-    </span>
-  );
-}
+const engineRating = ({ engine_type: type, hp, thrust_lbf: thrust }: SrefEngineSpec) =>
+  type === "turbofan"
+    ? `${formatNumber(thrust ?? 0, 0)} lb thrust`
+    : `${formatNumber(hp, 0)} hp`;
 
-interface ValueCellProps {
-  spec: FieldSpec & { guide?: ReactNode };
-  values: FormValues;
-  errors: Partial<Record<FormField, string>>;
-  overridden: boolean;
-  upstream: number | null;
-  status: QuantityStatus | null;
-  onChange: (field: FormField, value: string) => void;
-  onBlur: (field: FormField) => void;
-  onOverride: (field: FormField) => void;
-  onRestore: (field: FormField) => void;
-}
+const FIT_COLUMNS = [
+  { id: "engine", header: "Engine" },
+  { id: "rating", header: "Rating" },
+  { id: "spare", header: "Above the need" },
+  { id: "weight", header: "Dry weight, lb" },
+];
 
-function ValueCell({
-  spec,
-  values,
-  errors,
-  overridden,
-  upstream,
-  status,
-  onChange,
-  onBlur,
-  onOverride,
-  onRestore,
-}: ValueCellProps) {
-  const { field, source } = spec;
-  const [focused, setFocused] = useState(false);
-  const error = errors[field];
-  const errorId = `${field}-error`;
-  const raw = values[field];
-  const editable = source !== "consequence" || overridden;
-  const hasOrigin = Boolean(spec.origin);
-  const unresolved = status === "unresolved";
-  const provisional = status === "provisional";
+const ENGINE_COLUMNS = [
+  { id: "engine", header: "Engine" },
+  { id: "type", header: "Type" },
+  { id: "rating", header: "Rating" },
+  { id: "rpm", header: "Speed, rpm" },
+  { id: "overhaul", header: "Between overhauls, h" },
+  { id: "weight", header: "Dry weight, lb" },
+  { id: "fuel", header: "Fuel" },
+];
 
-  let provenance: string | null = null;
-  if (source === "consequence") provenance = spec.formula ?? `← ${spec.origin}`;
-  else if (source === "figure") provenance = "← FIG. 2.1";
-  let caption = provenance;
-  if (provenance && overridden) {
-    caption =
-      upstream !== null
-        ? `DIVERGED · ${spec.origin ?? "SOURCE"} ${readable(String(upstream))}`
-        : `OVERRIDDEN · ${provenance}`;
-  }
-
-  // Loop tags come from the single registry in domain/loops.ts.
-  const loops = spec.quantity ? loopsFor(spec.quantity) : [];
-
-  const label = (
-    <span
-      className={`min-w-0 text-body leading-[1.35] ${
-        unresolved ? "text-accent" : "text-ink-muted"
-      }`}
-    >
-      {spec.label}
-      {spec.unit ? (
-        <span className="ml-[5px] font-mono text-micro text-ink-faint">
-          [{spec.unit}]
-        </span>
-      ) : null}{" "}
-      {status && status !== "confirmed" ? (
-        <span className="mr-1 font-mono text-micro tracking-band text-accent">
-          {unresolved ? "UNRESOLVED" : "PROVISIONAL"}
-        </span>
-      ) : null}
-      <Hint
-        exact={raw !== readable(raw) ? raw : undefined}
-        inputId={field}
-        spec={spec}
-      />
-    </span>
-  );
-
-  let statusClass = "";
-  if (error || unresolved) statusClass = "bg-accent-wash";
-  else if (provisional) statusClass = "bg-panel";
-
-  return (
-    <div
-      className={`grid grid-cols-[minmax(0,1fr)_104px] items-baseline gap-x-3 px-[18px] py-[7px] ${
-        statusClass
-      } ${hasOrigin ? "shadow-carried" : ""} ${
-        source === "consequence" ? "bg-field/70" : ""
-      } ${editable ? "hover:bg-white/70 focus-within:bg-white" : ""}`}
-    >
-      {editable ? (
-        <label className="contents cursor-text" htmlFor={field}>
-          {label}
-        </label>
-      ) : (
-        label
-      )}
-
-      {editable ? (
-        <input
-          aria-describedby={error ? errorId : undefined}
-          aria-invalid={Boolean(error)}
-          aria-label={spec.label}
-          className="min-w-0 border-0 border-b border-dashed border-ink-faint bg-transparent px-[1px] pb-[3px] text-right font-mono text-body leading-none text-ink outline-none hover:border-accent focus:border-accent"
-          id={field}
-          inputMode="decimal"
-          onBlur={() => {
-            setFocused(false);
-            onBlur(field);
-          }}
-          onChange={(event) => onChange(field, event.target.value)}
-          onFocus={() => setFocused(true)}
-          step="any"
-          type="number"
-          value={focused ? raw : readable(raw)}
-        />
-      ) : (
-        <output
-          aria-label={spec.label}
-          className="min-w-0 pb-[3px] text-right font-mono text-body font-medium leading-none text-ink"
-          id={field}
-        >
-          {readable(raw)}
-        </output>
-      )}
-
-      {caption ? (
-        <span className="col-span-2 mt-[3px] flex items-baseline justify-between gap-2 font-mono text-[10px] tracking-band text-ink-faint">
-          <span className="min-w-0 truncate">{caption}</span>
-          {loops.length > 0 ? (
-            <span
-              className="shrink-0 whitespace-nowrap text-ink-faint"
-              title={loops.map((loop) => loop.because).join(" ")}
-            >
-              ⟳ {loops[0].label}
-            </span>
-          ) : null}
-          {source === "consequence" ? (
-            <button
-              aria-label={`${overridden ? "Restore" : "Override"} ${spec.label}`}
-              className="shrink-0 border-b border-dashed border-ink-faint tracking-band text-ink-muted hover:border-accent hover:text-accent"
-              onClick={() => (overridden ? onRestore(field) : onOverride(field))}
-              type="button"
-            >
-              {overridden ? "RESTORE" : "OVERRIDE"}
-            </button>
-          ) : null}
-        </span>
-      ) : null}
-
-      {error ? (
-        <span className="col-span-2 mt-1 block text-[10px] text-accent-dark" id={errorId}>
-          {error}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-interface EngineCatalogProps {
-  engines: SrefEngineSpec[];
-  selectedNumber: number | null;
-  recommended: ReadonlySet<number>;
-  onSelect: (number: number) => void;
-}
-
-function EngineCatalog({
-  engines,
-  selectedNumber,
-  recommended,
-  onSelect,
-}: EngineCatalogProps) {
-  const columns = useMemo<ColumnDef<SrefEngineSpec>[]>(
-    () => [
-      {
-        id: "number",
-        header: "#",
-        cell: ({ row }) => (
-          <span className="flex items-center gap-[6px]">
-            {row.original.number}
-            {recommended.has(row.original.number) ? (
-              <span className="border border-accent px-[3px] text-[9px] leading-[1.5] tracking-band text-accent">
-                FIT
-              </span>
-            ) : null}
-          </span>
-        ),
-      },
-      { accessorKey: "family", header: "Family" },
-      { accessorKey: "name", header: "Model" },
-      {
-        id: "type",
-        header: "Type",
-        cell: ({ row }) => {
-          const t = row.original.engine_type;
-          return t.charAt(0).toUpperCase() + t.slice(1);
-        },
-      },
-      {
-        id: "rating",
-        header: "Rating",
-        cell: ({ row }) =>
-          (row.original.engine_type === "turbofan"
-            ? `${formatNumber(row.original.thrust_lbf ?? 0, 0)} lbf`
-            : `${formatNumber(row.original.hp, 0)} ${row.original.engine_type === "turboprop" ? "shp" : "hp"}`),
-      },
-      {
-        accessorKey: "rpm",
-        header: "RPM",
-        cell: ({ getValue }) =>
-          (getValue<number>() === 0 ? "—" : formatNumber(getValue<number>(), 0)),
-      },
-      {
-        accessorKey: "tbo_hours",
-        header: "TBO [hr]",
-        cell: ({ getValue }) => formatNumber(getValue<number>(), 0),
-      },
-      {
-        accessorKey: "weight_lb",
-        header: "Dry [lb]",
-        cell: ({ getValue }) => formatNumber(getValue<number>(), 0),
-      },
-      {
-        id: "fuel",
-        header: "Fuel",
-        cell: ({ row }) => row.original.fuel_grade ?? "100LL",
-      },
-    ],
-    [recommended]
-  );
-
-  const table = useReactTable({
-    data: engines,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-    autoResetPageIndex: false,
-  });
-
-  return (
-    <div className="overflow-x-auto border border-rule bg-field">
-      <table className="w-full border-collapse text-left" aria-label="Engine catalog">
-        <thead className="bg-ink font-mono text-micro tracking-band text-panel">
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <th className="border-b border-rule px-3 py-2 font-medium" key={header.id}>
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        <tbody className="font-mono text-note text-ink-body">
-          {table.getRowModel().rows.map((row) => {
-            const isSelected = row.original.number === selectedNumber;
-            return (
-              <tr
-                aria-selected={isSelected}
-                className={`cursor-pointer transition-colors ${
-                  isSelected
-                    ? "bg-accent-wash font-medium text-ink shadow-carried"
-                    : "hover:bg-panel"
-                }`}
-                key={row.id}
-                onClick={() => onSelect(row.original.number)}
-              >
-                {row.getVisibleCells().map((cell, index) => (
-                  <td
-                    className={`border-b border-rule-hair px-3 py-[7px] ${
-                      index > 0 ? "text-right" : ""
-                    }`}
-                    key={cell.id}
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function ConstraintFigure({
-  result,
-  picked,
-  senses,
-  onPickPoint,
-}: {
-  result: SrefSizingResult;
-  picked: { wingLoading: number; powerLoading: number };
-  senses: Senses;
-  onPickPoint: (wingLoading: number, powerLoading: number) => void;
-}) {
-  const { curves } = result;
-  const x = curves.map((point) => point.wing_loading);
-  const stallLimit = result.stall_limit_wing_loading;
-
-  // The plot has to cover the curves, the stall line and the picked point.
-  const allWp = curves.flatMap((c) => [
-    c.wp_vmax,
-    c.wp_takeoff,
-    c.wp_climb,
-    c.wp_ceiling,
-  ]);
-  const xMin = Math.min(...x);
-  const xMax = Math.max(...x, stallLimit);
-  const yMin = 0;
-  const yMax = Math.max(...allWp, picked.powerLoading) * 1.05;
-
-  // Overlapping excluded half-planes darken automatically.
-  const region = feasibleRegion(curves, stallLimit, senses);
-
-  const shading = [
-    ...CONSTRAINT_KEYS.map((key) => {
-      const below = allowedBelow(key, senses.constraints[key]);
-      const edge = curves
-        .map(
-          (c, i) =>
-            `${i === 0 ? "M" : "L"}${c.wing_loading},${c[CURVE_FIELDS[key]]}`
-        )
-        .join(" ");
-      const close = below
-        ? `L${xMax},${yMax} L${xMin},${yMax} Z`
-        : `L${xMax},${yMin} L${xMin},${yMin} Z`;
-      return {
-        type: "path" as const,
-        path: `${edge} ${close}`,
-        fillcolor: "rgba(20,23,26,0.05)",
-        line: { width: 0 },
-        layer: "below" as const,
-      };
-    }),
-    {
-      type: "rect" as const,
-      x0: allowedLeftOfStall(senses.stall) ? stallLimit : xMin,
-      x1: allowedLeftOfStall(senses.stall) ? xMax : stallLimit,
-      y0: yMin,
-      y1: yMax,
-      fillcolor: "rgba(20,23,26,0.05)",
-      line: { width: 0 },
-      layer: "below" as const,
-    },
-  ];
-
-  const seriesStyle = [
-    { name: "TAKE-OFF", color: tokens.colors.series.compare, width: 1.6, dash: undefined },
-    { name: "CLIMB", color: tokens.colors.series.compare, width: 1.6, dash: "dash" },
-    { name: "CEILING", color: tokens.colors.series.faint, width: 1.6, dash: undefined },
-    { name: "MAX SPEED", color: tokens.colors.series.faint, width: 1.6, dash: "dot" },
-  ] as const;
-
-  return (
-    <div className="relative mt-4 min-h-[380px] border border-rule bg-field px-2 pb-1 pt-3">
-      <div className="absolute right-[14px] top-[10px] z-10 font-mono text-label text-ink-faint">
-        FIG. 2.1 · MATCHING PLOT
-      </div>
-      <Plot
-        className="h-[380px] w-full"
-        config={{ displayModeBar: false, responsive: true }}
-        onClick={(event: { points: Array<{ x: number; y: number }> }) => {
-          const first = event.points[0];
-          if (first && Number.isFinite(first.x) && Number.isFinite(first.y)) {
-            onPickPoint(first.x, first.y);
-          }
-        }}
-        data={[
-          ...(["wp_takeoff", "wp_climb", "wp_ceiling", "wp_vmax"] as const).map(
-            (key, index) => ({
-              x,
-              y: curves.map((curve) => curve[key]),
-              type: "scatter" as const,
-              mode: "lines" as const,
-              name: seriesStyle[index].name,
-              line: {
-                color: seriesStyle[index].color,
-                width: seriesStyle[index].width,
-                dash: seriesStyle[index].dash as "dash" | "dot" | undefined,
-              },
-            })
-          ),
-          {
-            x: [stallLimit, stallLimit],
-            y: [
-              Math.min(...curves.map((c) => Math.min(c.wp_vmax, c.wp_takeoff, c.wp_climb, c.wp_ceiling))),
-              Math.max(...curves.map((c) => Math.max(c.wp_vmax, c.wp_takeoff, c.wp_climb, c.wp_ceiling))),
-            ],
-            type: "scatter" as const,
-            mode: "lines" as const,
-            name: "STALL LIMIT",
-            line: { color: tokens.colors.accent.DEFAULT, width: 2 },
-          },
-          ...(region.empty
-            ? []
-            : [
-                {
-                  x: region.outline.map((point) => point.x),
-                  y: region.outline.map((point) => point.y),
-                  type: "scatter" as const,
-                  mode: "lines" as const,
-                  name: "ALLOWED REGION",
-                  line: { color: tokens.colors.ink.DEFAULT, width: 1 },
-                  fill: "toself" as const,
-                  fillcolor: "rgba(255,255,255,0.55)",
-                  hoverinfo: "skip" as const,
-                },
-              ]),
-          ...(region.optimum
-            ? [
-                {
-                  x: [region.optimum.wingLoading],
-                  y: [region.optimum.powerLoading],
-                  type: "scatter" as const,
-                  mode: "markers" as const,
-                  name: "OPTIMUM",
-                  marker: {
-                    color: tokens.colors.field,
-                    size: 9,
-                    symbol: "circle-open",
-                    line: { color: tokens.colors.ink.DEFAULT, width: 1.4 },
-                  },
-                  hovertemplate:
-                    "OPTIMUM<br>W/S %{x:.3f} lb/ft² · W/P %{y:.3f} lb/hp<extra></extra>",
-                },
-              ]
-            : []),
-          {
-            x: [picked.wingLoading],
-            y: [picked.powerLoading],
-            type: "scatter" as const,
-            mode: "markers" as const,
-            name: "DESIGN POINT",
-            marker: {
-              color: tokens.colors.accent.DEFAULT,
-              size: 10,
-              symbol: "circle",
-              line: { color: tokens.colors.field, width: 1 },
-            },
-            hovertemplate:
-              "DESIGN POINT<br>W/S %{x:.2f} lb/ft² · W/P %{y:.2f} lb/hp<extra></extra>",
-          },
-        ]}
-        layout={{
-          autosize: true,
-          margin: { l: 82, r: 18, t: 28, b: 76 },
-          paper_bgcolor: tokens.colors.field,
-          plot_bgcolor: tokens.colors.field,
-          font: { family: MONO, size: 10, color: tokens.colors.ink.muted },
-          shapes: shading,
-          xaxis: {
-            title: axisTitle("WING LOADING  W/S  [lb/ft²]"),
-            gridcolor: tokens.colors.rule.grid,
-            zeroline: false,
-            range: [xMin, xMax],
-          },
-          yaxis: {
-            title: axisTitle("POWER LOADING  W/P  [lb/hp]"),
-            gridcolor: tokens.colors.rule.grid,
-            zeroline: false,
-            range: [yMin, yMax],
-          },
-          legend: { orientation: "h", y: -0.3, x: 0 },
-          hovermode: "closest",
-        }}
-        style={{ width: "100%", height: "380px" }}
-        useResizeHandler
-      />
-      <div className="flex items-center gap-[10px] px-[2px] pb-1 pt-2 font-mono text-[10.5px] tracking-[0.08em] text-ink-faint">
-        <span>UNSHADED = ALLOWED · CLICK TO MOVE THE DESIGN POINT</span>
-        <span className="h-[12px] w-px bg-rule-cell" />
-        <span>
-          DESIGN POINT · W/S {formatNumber(picked.wingLoading)} lb/ft² · W/P{" "}
-          {formatNumber(picked.powerLoading)} lb/hp
-        </span>
-      </div>
-    </div>
-  );
-}
+const LINK =
+  "text-left font-medium text-ink underline underline-offset-4 hover:text-ink-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 export default function SrefDesign() {
   const {
@@ -747,6 +231,8 @@ export default function SrefDesign() {
   );
   const [activeGuideField, setActiveGuideField] =
     useState<WingGuideField | null>(null);
+  // While a field is being typed in it shows every digit.
+  const [typing, setTyping] = useState<FormField | null>(null);
   const { senses } = view;
 
   const committedStages = useAtomValue(committedStagesAtom);
@@ -756,24 +242,6 @@ export default function SrefDesign() {
     isOverridden("cruiseFraction") ||
     sharedNumericQuantity(quantityStatuses, "cruiseFraction", 0).status ===
       "confirmed";
-
-  // What stops the sheet solving, said plainly. The cruise fraction is the one
-  // that strands a reader: MTOW derives it, so no amount of typing here
-  // resolves it, and a disabled button explains nothing on its own.
-  const blockers = [
-    ...(cruiseFractionReady
-      ? []
-      : [
-          "Cruise fraction is unresolved. Carry a method forward on 01 MTOW, " +
-            "or override it under WEIGHTS & CRUISE to size against your own figure.",
-        ]),
-    ...(Object.entries(errors) as Array<[FormField, string]>).map(
-      ([field, message]) => {
-        const where = FIELD_LOCATION[field];
-        return where ? `${where} — ${message}` : message;
-      }
-    ),
-  ];
 
   const wingAreaM2 = useAtomValue(wingAreaM2Atom);
   const powerRequiredHp = useAtomValue(powerRequiredHpAtom);
@@ -830,11 +298,6 @@ export default function SrefDesign() {
   const selectedEngine =
     engines.find((engine) => engine.number === selectedNumber) ?? null;
 
-  const recommendedNumbers = useMemo(
-    () => new Set(recommendations.map(({ engine }) => engine.number)),
-    [recommendations]
-  );
-
   const selectEngine = (number: number) =>
     setView((current) => ({ ...current, engineNumber: number }));
 
@@ -863,9 +326,10 @@ export default function SrefDesign() {
     setCommittedStages((current) => ({ ...current, sref: false }));
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (Object.keys(errors).length > 0 || !cruiseFractionReady) return;
+  const blocked = !cruiseFractionReady || Object.keys(errors).length > 0;
+
+  const confirm = () => {
+    if (blocked) return;
     const request = toSrefRequest(values);
     confirmQuantities(SREF_QUANTITY_KEYS);
     setCommittedStages((current) => ({ ...current, sref: true }));
@@ -945,15 +409,6 @@ export default function SrefDesign() {
             },
     }));
 
-  const cellProps = {
-    values,
-    errors,
-    onChange: changeField,
-    onBlur: commitField,
-    onOverride: overrideField,
-    onRestore: restoreField,
-  };
-
   const fieldStatus = (spec: FieldSpec): QuantityStatus | null => {
     const key = SREF_FIELD_QUANTITY_KEYS[spec.field] ?? spec.quantity;
     if (spec.source === "consequence" && !isOverridden(spec.field)) {
@@ -1026,17 +481,86 @@ export default function SrefDesign() {
 
   const withGeometryGuide = (
     spec: FieldSpec
-  ): FieldSpec & { guide?: ReactNode } => {
-    if (spec.field === "wingLoading") {
-      return { ...spec, guide: srefGuide("wingLoading") };
-    }
-    if (spec.field === "aspectRatio") {
-      return { ...spec, guide: srefGuide("aspectRatio") };
-    }
-    return spec;
+  ): FieldSpec & { guide?: ReactNode } =>
+    spec.field === "wingLoading" || spec.field === "aspectRatio"
+      ? { ...spec, guide: srefGuide(spec.field) }
+      : spec;
+
+  const row = (rawSpec: FieldSpec) => {
+    const spec = withGeometryGuide(rawSpec);
+    const { field } = spec;
+    const overridden = isOverridden(field);
+    const status = fieldStatus(spec);
+    const raw = values[field];
+    const [loop] = spec.quantity ? loopsFor(spec.quantity) : [];
+    const hint = loop
+      ? { ...spec, body: `${spec.body} ${loop.because}` }
+      : spec;
+
+    if (spec.source === "consequence" && !overridden)
+      return (
+        <CarriedRow
+          key={field}
+          id={field}
+          spec={hint}
+          value={readable(raw)}
+          confirmed={status !== "unresolved"}
+          tag={
+            <span className="block text-small font-normal text-ink-muted">
+              {status === "provisional" ? "Estimate. " : null}
+              {loop ? `${loop.label}. ` : null}
+              <button
+                type="button"
+                aria-label={`Replace ${spec.label}`}
+                className="underline underline-offset-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+                onClick={() => overrideField(field)}
+              >
+                Replace
+              </button>
+            </span>
+          }
+        />
+      );
+
+    const calculated =
+      field === "wingLoading" ? stallLimitWingLoading : upstreamValue(field);
+    return (
+      <div key={field}>
+        <EntryRow
+          id={field}
+          spec={hint}
+          value={typing === field ? raw : readable(raw)}
+          error={errors[field] ?? null}
+          estimate={status === "provisional"}
+          onChange={(next) => {
+            setTyping(field);
+            changeField(field, next);
+          }}
+          onBlur={() => {
+            setTyping(null);
+            commitField(field);
+          }}
+        />
+        {overridden ? (
+          <div className="flex items-center justify-between gap-2.5 px-5 pb-1.5 text-small text-ink-muted">
+            {calculated === null
+              ? "Replaces the calculated value."
+              : `${field === "wingLoading" ? "The stall limit is" : "Calculated as"} ${readable(String(calculated))}.`}
+            <button
+              type="button"
+              aria-label={`Restore ${spec.label}`}
+              className={QUIET_BUTTON}
+              onClick={() => restoreField(field)}
+            >
+              Use it
+            </button>
+          </div>
+        ) : null}
+      </div>
+    );
   };
 
-  const renderSection = (key: SectionKey) => {
+  const section = (key: SectionKey) => {
     const { title, specs } = SECTIONS[key];
     const statuses = specs.map(fieldStatus);
     return (
@@ -1047,481 +571,368 @@ export default function SrefDesign() {
         title={title}
         unresolved={statuses.filter((s) => s === "unresolved").length}
       >
-        {specs.map((rawSpec) => {
-          const spec = withGeometryGuide(rawSpec);
-          return (
-            <ValueCell
-              key={spec.field}
-              overridden={isOverridden(spec.field)}
-              spec={spec}
-              status={fieldStatus(spec)}
-              upstream={upstreamValue(spec.field)}
-              {...cellProps}
-            />
-          );
-        })}
+        {specs.map(row)}
       </InputSection>
     );
   };
 
-  const summaryItems: Array<[string, string]> = [
-    ["WING AREA SREF", submitted ? `${formatNumber(wingAreaM2)} m²` : "—"],
-    ["POWER REQUIRED", submitted ? `${formatNumber(powerRequiredHp, 1)} hp` : "—"],
-    [
-      "PER ENGINE",
-      submitted
-        ? `${formatNumber(powerPerEngineHp, 1)} hp × ${values.engineCount}`
-        : "—",
-    ],
-  ];
+  const entries = (
+    <>
+      {section("REQUIREMENTS")}
+      <InputSection
+        open={view.openSections.includes("SENSES")}
+        onToggle={(open) => toggleSection("SENSES", open)}
+        title="Least or most allowed"
+      >
+        <p className="m-0 px-5 pb-1.5 text-small text-ink-muted">
+          Says whether each requirement is the least you accept or the most.
+        </p>
+        {SENSE_KEYS.map((key) => (
+          <Choice
+            key={key}
+            label={key === "stall" ? "Stall speed" : CONSTRAINT_LABELS[key]}
+            note={SENSE_VALUES[key](values)}
+            options={SENSE_OPTIONS}
+            value={key === "stall" ? senses.stall : senses.constraints[key]}
+            onChange={(sense) => setSense(key, sense)}
+          />
+        ))}
+        {flipped.length ? (
+          <div className="px-5 py-2">
+            {flipped.map((sense) => (
+              <p key={sense.key} className="m-0 mb-2 text-small">
+                {sense.label} is {sense.meaning}.
+              </p>
+            ))}
+            <button
+              type="button"
+              className={QUIET_BUTTON}
+              onClick={restoreConventionalSenses}
+            >
+              Go back to the usual reading
+            </button>
+          </div>
+        ) : null}
+      </InputSection>
+      {section("AERODYNAMICS")}
+      {section("WEIGHTS")}
+      {section("DESIGN POINT")}
+      <ResetButton onClick={reset}>Reset wing area entries</ResetButton>
+    </>
+  );
 
-
-  function renderCatalog() {
-    if (catalog.isPending) {
-      return (
-        <div className="border border-rule bg-field p-5 font-mono text-note text-ink-muted">
-          Loading the engine catalog…
-        </div>
-      );
-    }
-    if (catalog.isError) {
-      return (
-        <div className="border border-accent bg-accent-wash p-4 text-note text-accent-dark" role="alert">
-          {catalog.error.message}
-        </div>
-      );
-    }
+  if (submitted === null || !result || !feasibility || !region) {
+    const estimates = Object.values(SECTIONS).flatMap(({ specs }) =>
+      specs.filter((spec) => fieldStatus(spec) === "provisional")
+    ).length;
     return (
-      <EngineCatalog
-        engines={engines}
-        onSelect={selectEngine}
-        recommended={recommendedNumbers}
-        selectedNumber={selectedNumber}
-      />
+      <SheetFrame
+        title="Wing area and power"
+        attention={
+          submitted === null && !blocked ? (
+            <Attention
+              title={
+                estimates
+                  ? `${estimates} estimate${estimates === 1 ? "" : "s"} to confirm`
+                  : "Later sheets wait for this one"
+              }
+              action="Confirm wing area"
+              onAction={confirm}
+            >
+              Check the entries, then confirm them to see the wing area and the
+              power.
+            </Attention>
+          ) : null
+        }
+        results={
+          blocked
+            ? ["Wing area", "Power needed"].map((label) => ({
+                label,
+                value: null,
+              }))
+            : []
+        }
+        entries={entries}
+      >
+        {blocked ? (
+          <Blocked
+            waiting={[
+              ...(cruiseFractionReady
+                ? []
+                : [{ path: "mtow", need: "cruise fraction" }]),
+              ...Object.values(SECTIONS).flatMap(({ specs }) =>
+                specs
+                  .filter(({ field }) => errors[field])
+                  .map(({ label }) => ({ path: null, need: label }))
+              ),
+            ]}
+          />
+        ) : null}
+        {submitted !== null && query.isPending ? (
+          <p className="m-0" role="status">
+            Calculating…
+          </p>
+        ) : null}
+        {submitted !== null && query.isError ? (
+          <div
+            role="alert"
+            className="flex max-w-[80ch] flex-col items-start gap-3 rounded-lg bg-accent-wash px-5 py-4 text-accent-dark"
+          >
+            {query.error.message}
+            <button
+              type="button"
+              className={QUIET_BUTTON}
+              onClick={() => void query.refetch()}
+            >
+              Try again
+            </button>
+          </div>
+        ) : null}
+      </SheetFrame>
     );
   }
 
-  function renderConstraint() {
-    if (submitted === null) {
-      return (
-        <section
-          className="m-5 border border-accent bg-accent-wash p-5 text-accent"
-          role="status"
-        >
-          <h2 className="font-mono text-label font-medium tracking-label">
-            CALCULATION UNAVAILABLE
-          </h2>
-          {blockers.length === 0 ? (
-            <p className="mt-2 font-mono text-note">
-              Review the provisional entries, then solve and confirm.
-            </p>
-          ) : (
-            <>
-              <p className="mt-2 font-mono text-note">
-                Resolve these before the sheet can solve:
-              </p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 font-mono text-note">
-                {blockers.map((blocker) => (
-                  <li key={blocker}>{blocker}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-      );
-    }
-    if (query.isPending) {
-      return (
-            <div className="m-5 border border-rule bg-field p-8 font-mono text-note text-ink-muted">Building the matching plot…</div>
-      );
-    }
-    if (query.isError) {
-      return (
-            <div className="m-5 border border-accent bg-accent-wash p-5 text-body text-accent-dark" role="alert">
-              <div className="font-medium">Constraint solver unavailable</div>
-              <div className="mt-1 text-note">{query.error.message} Check that the Django server is running, then solve again.</div>
-            </div>
-      );
-    }
-    if (result) {
-      return (
-            <div className="grid min-w-0 items-start xl:grid-cols-[minmax(0,1fr)_330px]">
-              <section className="min-w-0 bg-paper px-[22px] pb-0 pt-[18px]">
-                <div className="mb-[10px]">
-                  <div className="font-mono text-label tracking-label text-ink-faint">SHEET 02 / SREF &amp; POWER</div>
-                  <h2 className="text-sheet">Constraint diagram — power loading vs wing loading</h2>
-                </div>
-
-                <ConstraintFigure
-                  senses={senses}
-                  onPickPoint={(ws, wp) => pickPoint(ws, wp)}
-                  picked={{
-                    powerLoading: submitted.design_point.power_loading_lb_per_hp,
-                    wingLoading: submitted.design_point.wing_loading_lb_per_ft2,
-                  }}
-                  result={result}
-                />
-
-                <details className="mt-3 border border-rule bg-panel" open>
-                  <summary className="cursor-pointer px-[14px] py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                    ENGINE SELECTION
-                  </summary>
-                  <div className="border-t border-rule-soft p-3">
-                    <p className="mb-3 text-note leading-5 text-ink-muted">
-                      Click a row to carry that engine forward. Turboprops are rated in shaft horsepower, turbofans in static thrust.
-                    </p>
-
-                    {recommendations.length > 0 ? (
-                      <div className="mb-3 border border-rule bg-field px-[14px] py-[10px]">
-                        <div className="font-mono text-label tracking-label text-ink-label">
-                          RECOMMENDED FOR {formatNumber(powerPerEngineHp, 1)} HP
-                          PER ENGINE
-                        </div>
-                        <ul className="mt-[9px] space-y-[6px] font-mono text-note">
-                          {recommendations.map(({ engine, margin }) => (
-                            <li
-                              className="flex items-baseline justify-between gap-3"
-                              key={engine.number}
-                            >
-                              <button
-                                className="min-w-0 truncate border-b border-dashed border-ink-faint text-left text-ink hover:border-accent hover:text-accent"
-                                onClick={() => selectEngine(engine.number)}
-                                type="button"
-                              >
-                                {engine.family} {engine.name}
-                              </button>
-                              <span className="shrink-0 text-ink-muted">
-                                {formatNumber(engine.hp, 0)}{" "}
-                                {engine.engine_type === "turboprop" ? "shp" : "hp"}
-                                <span className="ml-[8px] text-accent">
-                                  +{formatNumber(margin * 100, 0)}%
-                                </span>
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-
-                    {renderCatalog()}
-                  </div>
-                </details>
-
-                <div className="px-[2px] py-4 font-mono text-meta text-ink-muted">
-                  SHEET 02 OF 17 · MATCHING PLOT ·{" "}
-                  {feasibility?.feasible ? (
-                    <span className="text-accent">INSIDE THE REGION</span>
-                  ) : (
-                    <span className="text-accent-dark">OUTSIDE THE REGION</span>
-                  )}
-                </div>
-              </section>
-
-              <aside className="flex flex-col self-start bg-panel xl:border-l xl:border-rule-mid">
-                {feasibility && !feasibility.feasible ? (
-                  <div
-                    className="border-b border-rule-mid bg-accent-wash px-[18px] py-[13px]"
-                    role="alert"
-                  >
-                    <div className="font-mono text-label font-medium tracking-label text-accent-dark">
-                      POINT OUTSIDE THE REGION
-                    </div>
-                    <ul className="mt-[8px] space-y-[5px] font-mono text-note text-ink-body">
-                      {feasibility.violations.map((violation) => (
-                        <li key={violation.key}>
-                          {violation.label} needs {violation.requires}
-                        </li>
-                      ))}
-                    </ul>
-                    {feasibility.ceilingWp !== null ? (
-                      <button
-                        className="mt-[10px] w-full border border-accent px-[10px] py-[6px] font-mono text-[10.5px] tracking-band text-accent-dark transition-colors hover:bg-accent hover:text-white"
-                        onClick={() =>
-                          pickPoint(
-                            Number(values.wingLoading),
-                            feasibility.ceilingWp as number
-                          )}
-                        type="button"
-                      >
-                        KEEP W/S · DROP W/P TO{" "}
-                        {formatNumber(feasibility.ceilingWp, 2)}
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                <h2 className="px-[18px] pb-[10px] pt-4 font-mono text-label font-medium tracking-label text-ink-label">
-                  SIZED FROM POINT
-                  {feasibility && !feasibility.feasible ? (
-                    <span className="ml-[7px] font-normal text-accent-dark">
-                      · NOT ALLOWED
-                    </span>
-                  ) : null}
-                </h2>
-
-                <div className="border-t border-rule-mid bg-field shadow-carried px-[18px] py-3">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-[12.5px] leading-[1.2] text-ink-body">Wing area Sref</span>
-                    <span className="whitespace-nowrap font-mono text-value-lg font-medium text-accent">
-                      {formatNumber(wingAreaM2)} m²
-                    </span>
-                  </div>
-                  <div className="mt-[6px] font-mono text-micro text-ink-faint">
-                    FROM W/S {formatNumber(Number(values.wingLoading))} lb/ft²
-                  </div>
-                </div>
-
-                <div className="border-t border-rule-mid px-[18px] py-3">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-[12.5px] leading-[1.2] text-ink-body">Power required</span>
-                    <span className="whitespace-nowrap font-mono text-value-lg text-ink">
-                      {formatNumber(powerRequiredHp, 1)} hp
-                    </span>
-                  </div>
-                  <div className="mt-[6px] font-mono text-micro text-ink-faint">
-                    FROM W/P {formatNumber(Number(values.powerLoading))} lb/hp
-                  </div>
-                </div>
-
-                <h2 className="mt-[14px] border-t border-rule-mid px-[18px] pb-[10px] pt-[15px] font-mono text-label font-medium tracking-label text-ink-label">
-                  ALLOWED REGION
-                </h2>
-                {region?.empty ?? true ? (
-                  <p className="px-[18px] pb-[14px] text-note leading-5 text-accent-dark">
-                    The requirements contradict each other — no wing loading
-                    satisfies all of them at once. Loosen one, or flip a sense.
-                  </p>
-                ) : (
-                  <div className="px-[18px] pb-[14px]">
-                    <dl className="space-y-[9px] font-mono text-note">
-                      <div className="flex justify-between gap-3">
-                        <dt className="text-ink-label">W/S RANGE</dt>
-                        <dd className="text-ink">
-                          {formatNumber(region!.bands[0].wingLoading)} –{" "}
-                          {formatNumber(
-                            region!.bands[region!.bands.length - 1].wingLoading
-                          )}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-3">
-                        <dt className="text-ink-label">OPTIMUM W/S</dt>
-                        <dd className="text-ink">
-                          {formatNumber(region!.optimum!.wingLoading, 3)} lb/ft²
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-3">
-                        <dt className="text-ink-label">OPTIMUM W/P</dt>
-                        <dd className="text-ink">
-                          {formatNumber(region!.optimum!.powerLoading, 3)} lb/hp
-                        </dd>
-                      </div>
-                    </dl>
-                    <p className="mt-[10px] text-note leading-5 text-ink-muted">
-                      The corner of the region is the smallest wing and the
-                      least power that still meet every requirement. Take it, or
-                      click anywhere inside the clear area of the plot to choose
-                      your own.
-                    </p>
-                    <button
-                      className="mt-[9px] w-full border border-accent bg-accent px-3 py-[8px] font-mono text-[10.5px] font-medium tracking-band text-white transition-colors hover:bg-accent-dark"
-                      onClick={() =>
-                        pickPoint(
-                          region!.optimum!.wingLoading,
-                          region!.optimum!.powerLoading
-                        )}
-                      type="button"
-                    >
-                      USE THIS POINT → {formatNumber(region!.optimum!.wingLoading, 1)}{" "}
-                      / {formatNumber(region!.optimum!.powerLoading, 1)}
-                    </button>
-                    <p className="mt-[7px] font-mono text-[10px] leading-[1.5] tracking-band text-ink-faint">
-                      SREF {formatNumber(
-                        Number(values.designWeight) /
-                          region!.optimum!.wingLoading /
-                          10.76391
-                      )}{" "}
-                      m² · POWER{" "}
-                      {formatNumber(
-                        Number(values.designWeight) /
-                          region!.optimum!.powerLoading,
-                        0
-                      )}{" "}
-                      HP
-                    </p>
-                  </div>
-                )}
-
-                <h2 className="border-t border-rule-mid px-[18px] pb-[10px] pt-[15px] font-mono text-label font-medium tracking-label text-ink-label">
-                  DERIVED AT ALTITUDE
-                </h2>
-                <dl className="space-y-[9px] px-[18px] pb-[14px] font-mono text-note">
-                  <div className="flex justify-between gap-3"><dt className="text-ink-label">ρ ALTITUDE</dt><dd className="text-ink">{local.rhoAltitude.toFixed(7)} slug/ft³</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-ink-label">σ DENSITY RATIO</dt><dd className="text-ink">{local.sigma.toFixed(4)}</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-ink-label">CRUISE CL</dt><dd className="text-ink">{local.cruiseCl.toFixed(4)}</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-ink-label">STALL LIMIT W/S</dt><dd className="text-accent-dark">{formatNumber(stallLimitWingLoading)} lb/ft²</dd></div>
-                </dl>
-
-                <div className="space-y-[9px] border-t border-rule-mid px-[18px] py-[14px] font-mono text-note">
-                  <div className="flex justify-between gap-3"><span className="text-ink-label">SELECTED ENGINE</span><span className="text-accent">{selectedEngine ? selectedEngine.name : "—"}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-ink-label">TOTAL HORSEPOWER</span><span className="text-ink">{formatNumber(powerRequiredHp, 1)}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-ink-label">TO SHEET</span><span className="text-ink">03 MISSION</span></div>
-                </div>
-              </aside>
-            </div>
-      );
-    }
-    return null;
-  }
+  const { curves, stall_limit_wing_loading: stallLimit } = result;
+  const x = curves.map((point) => point.wing_loading);
+  const highest = Math.max(
+    ...curves.flatMap((point) =>
+      CONSTRAINT_KEYS.map((key) => point[CURVE_FIELDS[key]] as number)
+    )
+  );
+  const picked = {
+    wingLoading: submitted.design_point.wing_loading_lb_per_ft2,
+    powerLoading: submitted.design_point.power_loading_lb_per_hp,
+  };
+  const { optimum } = region;
+  const atOptimum =
+    optimum !== null &&
+    Math.abs(optimum.wingLoading - picked.wingLoading) < 1e-6 &&
+    Math.abs(optimum.powerLoading - picked.powerLoading) < 1e-6;
+  const { ceilingWp } = feasibility;
+  const missed = listOf(feasibility.violations.map(({ label }) => label));
+  const engineButton = (engine: SrefEngineSpec) => (
+    <button
+      type="button"
+      aria-pressed={engine.number === selectedNumber}
+      className={LINK}
+      onClick={() => selectEngine(engine.number)}
+    >
+      {engineName(engine)}
+    </button>
+  );
 
   return (
-    <main className="min-h-0 flex-1 overflow-auto bg-paper font-sans text-ink">
-      <h1 className="sr-only">Sref and power sizing</h1>
-      <div className="grid border-b border-rule-mid bg-rule-cell sm:grid-cols-3 sm:gap-px">
-        {summaryItems.map(([label, value], index) => (
-          <div
-            className={`flex flex-col gap-[7px] bg-paper px-[18px] py-[11px] ${index === 0 ? "shadow-edited" : ""}`}
-            key={label}
+    <SheetFrame
+      title={
+        feasibility.feasible
+          ? `The wing needs ${formatNumber(wingAreaM2)} m² and ${formatNumber(powerRequiredHp, 0)} hp`
+          : `This design point misses the ${missed.charAt(0).toLowerCase()}${missed.slice(1)} requirement${feasibility.violations.length === 1 ? "" : "s"}`
+      }
+      note={`At ${formatNumber(picked.wingLoading)} lb/ft² and ${formatNumber(picked.powerLoading)} lb/hp, for a takeoff weight of ${formatNumber(Number(values.designWeight), 0)} lb.`}
+      attention={
+        feasibility.feasible ? null : (
+          <Attention
+            title="The design point is not allowed"
+            action={
+              ceilingWp === null
+                ? undefined
+                : `Use ${formatNumber(ceilingWp)} lb/hp`
+            }
+            onAction={() =>
+              ceilingWp !== null &&
+              pickPoint(Number(values.wingLoading), ceilingWp)
+            }
           >
-            <span className="font-mono text-label tracking-tab text-ink-label">{label}</span>
-            <span className="font-mono text-readout font-medium leading-none text-ink">{value}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid min-h-0 xl:grid-cols-[296px_minmax(520px,1fr)_330px]">
-        <form className="bg-panel pb-0 xl:border-r xl:border-rule-mid" onSubmit={submit}>
-          <div className="px-[18px] pb-[11px] pt-[15px]">
-            <div className="font-mono text-label font-medium tracking-label text-ink-label">CONSTRAINT INPUTS</div>
-            <dl className="mt-[9px] space-y-[5px] font-mono text-[10px] tracking-band text-ink-faint">
-              <div className="flex items-center gap-[7px]">
-                <span className="h-[10px] w-[2px] bg-transparent" />
-                <span>ENTRY · TYPED HERE</span>
-              </div>
-              <div className="flex items-center gap-[7px]">
-                <span className="h-[10px] w-[2px] bg-accent" />
-                <span>CARRIED · FROM ANOTHER SHEET</span>
-              </div>
-              <div className="flex items-center gap-[7px]">
-                <span className="h-[10px] w-[2px] bg-transparent" />
-                <span className="bg-field/70 px-[3px]">DERIVED · COMPUTED HERE</span>
-              </div>
-            </dl>
-          </div>
-
-          {renderSection("REQUIREMENTS")}
-
-          <section className="border-t border-rule-soft">
-            <h2 className="px-[18px] pb-[4px] pt-4 font-mono text-label font-medium tracking-label text-ink-label">
-              REQUIREMENT SENSE
-            </h2>
-            <p className="px-[18px] pb-[10px] font-mono text-[10px] leading-[1.5] tracking-band text-ink-faint">
-              IS THE NUMBER YOU TYPED THE LEAST YOU WILL ACCEPT, OR THE MOST?
-              THIS DECIDES WHICH SIDE OF EACH CURVE IS SHADED OUT.
-            </p>
-
-            {flipped.length > 0 ? (
-              <div className="mx-[18px] mb-[10px] border-l-2 border-accent bg-accent-wash px-[11px] py-[9px]">
-                <div className="font-mono text-[10px] font-medium tracking-band text-accent-dark">
-                  {flipped.length} READ THE UNUSUAL WAY ROUND
-                </div>
-                <ul className="mt-[6px] space-y-[5px] text-note leading-5 text-ink-body">
-                  {flipped.map((sense) => (
-                    <li key={sense.key}>
-                      <span className="font-medium">{sense.label}</span>{" "}
-                      {sense.meaning}.
-                    </li>
-                  ))}
-                </ul>
+            {feasibility.violations
+              .map(({ label, requires }) => `${label} needs ${requires}.`)
+              .join(" ")}
+          </Attention>
+        )
+      }
+      results={[
+        { label: "Wing area", value: `${formatNumber(wingAreaM2)} m²` },
+        {
+          label: "Power needed",
+          value: `${formatNumber(powerRequiredHp, 1)} hp`,
+        },
+        {
+          label: "Each engine",
+          value: `${formatNumber(powerPerEngineHp, 1)} hp`,
+        },
+        ...(selectedEngine
+          ? [{ label: "Engine", value: engineName(selectedEngine) }]
+          : []),
+      ]}
+      beforeEntries={
+        <section aria-label="Allowed area" className="px-5 py-[18px]">
+          <h2 className="m-0 text-[16px] font-semibold text-ink">
+            Smallest wing and least power
+          </h2>
+          {optimum ? (
+            <>
+              <p className="m-0 mt-1">
+                {formatNumber(optimum.wingLoading)} lb/ft² and{" "}
+                {formatNumber(optimum.powerLoading)} lb/hp still meet every
+                requirement. That is{" "}
+                {formatNumber(
+                  Number(values.designWeight) / optimum.wingLoading / FT2_PER_M2
+                )}{" "}
+                m² and{" "}
+                {formatNumber(
+                  Number(values.designWeight) / optimum.powerLoading,
+                  0
+                )}{" "}
+                hp.
+              </p>
+              {atOptimum ? null : (
                 <button
-                  className="mt-[9px] border border-accent px-[9px] py-[4px] font-mono text-[10px] tracking-band text-accent-dark transition-colors hover:bg-accent hover:text-white"
-                  onClick={restoreConventionalSenses}
                   type="button"
+                  className={`${QUIET_BUTTON} mt-3`}
+                  onClick={() =>
+                    pickPoint(optimum.wingLoading, optimum.powerLoading)
+                  }
                 >
-                  READ THEM THE USUAL WAY
+                  Use this point
                 </button>
-              </div>
-            ) : null}
-            {(
-              [
-                ["stall", "Stall speed"],
-                ...CONSTRAINT_KEYS.map(
-                  (key) => [key, CONSTRAINT_LABELS[key]] as const
-                ),
-              ] as Array<[ConstraintKey | "stall", string]>
-            ).map(([key, label]) => {
-              const current =
-                key === "stall" ? senses.stall : senses.constraints[key];
-              const isFlipped = flipped.some((sense) => sense.key === key);
-              return (
-                <div
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-[18px] py-[6px] hover:bg-white/70"
-                  key={key}
-                >
-                  <span className="min-w-0 text-body leading-[1.25] text-ink-muted">
-                    {label}
-                    <span className="ml-[6px] font-mono text-micro text-ink-faint">
-                      {SENSE_VALUES[key](values)}
-                    </span>
-                    {isFlipped ? (
-                      <span className="ml-[6px] font-mono text-[9px] tracking-band text-accent-dark">
-                        UNUSUAL
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="flex shrink-0 border border-rule">
-                    {(
-                      [
-                        ["atMost", "AT MOST"],
-                        ["atLeast", "AT LEAST"],
-                      ] as Array<[Sense, string]>
-                    ).map(([sense, word]) => (
-                      <button
-                        aria-label={`${label} at ${sense === "atMost" ? "most" : "least"}`}
-                        aria-pressed={current === sense}
-                        className={`px-[8px] py-[4px] font-mono text-[10px] tracking-band ${
-                          current === sense
-                            ? "bg-ink font-medium text-panel"
-                            : "bg-transparent text-ink-faint hover:text-ink"
-                        }`}
-                        key={sense}
-                        onClick={() => setSense(key, sense)}
-                        type="button"
-                      >
-                        {word}
-                      </button>
-                    ))}
-                  </span>
-                </div>
-              );
-            })}
-          </section>
-          {renderSection("AERODYNAMICS")}
-          {renderSection("WEIGHTS")}
-          {renderSection("DESIGN POINT")}
+              )}
+            </>
+          ) : (
+            <p className="m-0 mt-1 text-accent-dark">
+              No wing loading meets every requirement at once. Relax one of
+              them.
+            </p>
+          )}
+        </section>
+      }
+      entries={entries}
+    >
+      <Figure
+        id="sref-constraints"
+        title="Power loading each requirement allows"
+        body="A higher wing loading means a smaller wing, and a higher power loading means a smaller engine. The light area meets every requirement."
+        cite="Gudmundsson §3.2"
+        aside="Click the chart to move the design point"
+      >
+        <SheetChart
+          label={`The design point is at ${formatNumber(picked.wingLoading)} pounds per square foot and ${formatNumber(picked.powerLoading)} pounds per horsepower, ${feasibility.feasible ? "inside" : "outside"} the allowed area.`}
+          x="Wing loading, lb/ft²"
+          y="Power loading, lb/hp"
+          height={440}
+          area={region.outline}
+          onPick={pickPoint}
+          lines={[
+            ...CONSTRAINT_KEYS.map((key) => ({
+              name: CONSTRAINT_LABELS[key],
+              x,
+              y: curves.map((point) => point[CURVE_FIELDS[key]] as number),
+              dash: CURVE_DASH[key],
+            })),
+            {
+              name: "Stall limit",
+              x: [stallLimit, stallLimit],
+              y: [0, highest],
+              marker: true,
+            },
+          ]}
+          points={[
+            {
+              name: "Design point",
+              x: picked.wingLoading,
+              y: picked.powerLoading,
+              main: true,
+              over: !feasibility.feasible,
+            },
+            ...(optimum && !atOptimum
+              ? [
+                  {
+                    name: "Smallest wing",
+                    x: optimum.wingLoading,
+                    y: optimum.powerLoading,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </Figure>
 
-          <div className="sticky bottom-0 mt-4 flex border-t border-rule-mid bg-panel">
-            <button
-              className="flex-1 border border-accent bg-accent px-4 py-3 font-mono text-meta font-medium tracking-tab text-white transition-colors hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:cursor-not-allowed disabled:border-rule disabled:bg-panel disabled:text-ink-faint"
-              disabled={query.isFetching || !cruiseFractionReady}
-              title={cruiseFractionReady ? undefined : blockers[0]}
-              type="submit"
-            >
-              {query.isFetching ? "SOLVING…" : "SOLVE & CONFIRM"}
-            </button>
-            <button
-              className="border border-l-0 border-rule px-4 py-3 font-mono text-meta tracking-tab text-ink-muted transition-colors hover:border-ink hover:text-ink"
-              onClick={reset}
-              type="button"
-            >
-              RESET
-            </button>
-          </div>
-        </form>
+      <Panel
+        flush
+        title={`Engines closest to ${formatNumber(powerPerEngineHp, 1)} hp`}
+      >
+        {catalog.isError ? (
+          <p role="alert" className="m-0 px-5 pb-4 text-accent-dark">
+            {catalog.error.message}
+          </p>
+        ) : null}
+        {catalog.isPending ? (
+          <p role="status" className="m-0 px-5 pb-4">
+            Loading the engines…
+          </p>
+        ) : null}
+        {catalog.data && !recommendations.length ? (
+          <p className="m-0 px-5 pb-4">
+            No engine listed here has this much power.
+          </p>
+        ) : null}
+        {recommendations.length ? (
+          <DataTable
+            columns={FIT_COLUMNS}
+            rows={recommendations.map(({ engine, margin }) => ({
+              id: String(engine.number),
+              chosen: engine.number === selectedNumber,
+              cells: {
+                engine: engineButton(engine),
+                rating: engineRating(engine),
+                spare: `${formatNumber(margin * 100, 0)}%`,
+                weight: formatNumber(engine.weight_lb, 0),
+              },
+            }))}
+          />
+        ) : null}
+      </Panel>
 
-        <div aria-live="polite" className="min-w-0 xl:col-span-2">
-          {renderConstraint()}
-        </div>
-      </div>
-    </main>
+      {engines.length ? (
+        <Folded title="All engines">
+          <DataTable
+            columns={ENGINE_COLUMNS}
+            rows={engines.map((engine) => ({
+              id: String(engine.number),
+              chosen: engine.number === selectedNumber,
+              cells: {
+                engine: engineButton(engine),
+                type:
+                  engine.engine_type.charAt(0).toUpperCase() +
+                  engine.engine_type.slice(1),
+                rating: engineRating(engine),
+                rpm: engine.rpm === 0 ? "" : formatNumber(engine.rpm, 0),
+                overhaul: formatNumber(engine.tbo_hours, 0),
+                weight: formatNumber(engine.weight_lb, 0),
+                fuel: engine.fuel_grade ?? "100LL",
+              },
+            }))}
+          />
+        </Folded>
+      ) : null}
+
+      <Panel title="At cruise altitude">
+        <dl className="m-0">
+          <ValueRow
+            id="sref-density"
+            label="Air density"
+            value={`${local.rhoAltitude.toFixed(6)} slug/ft³`}
+          />
+          <ValueRow
+            id="sref-sigma"
+            label="Density over sea level"
+            value={local.sigma.toFixed(4)}
+          />
+          <ValueRow
+            id="sref-cruise-cl"
+            label="Cruise lift coefficient"
+            value={local.cruiseCl.toFixed(4)}
+          />
+        </dl>
+      </Panel>
+    </SheetFrame>
   );
 }

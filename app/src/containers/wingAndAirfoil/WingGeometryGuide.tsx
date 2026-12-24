@@ -27,21 +27,21 @@ interface WingGeometryGuideProps {
 }
 
 const FIELD_LABELS: Record<WingGuideField, string> = {
-  wingLoading: "W/S",
-  aspectRatio: "AR",
-  wingAreaM2: "Sref",
-  spanM: "b",
-  taperRatio: "lambda",
-  rootChordM: "Cr",
-  tipChordM: "Ct",
-  meanChordM: "MAC",
-  yMgcM: "y at MAC",
-  sweepLeadingEdgeDeg: "LE sweep",
-  sweepQuarterDeg: "c/4 sweep",
-  sweepHalfDeg: "c/2 sweep",
-  dihedralDeg: "dihedral",
-  incidenceDeg: "incidence",
-  twistDeg: "twist",
+  wingLoading: "Wing loading",
+  aspectRatio: "Aspect ratio",
+  wingAreaM2: "Wing area",
+  spanM: "Span",
+  taperRatio: "Taper",
+  rootChordM: "Root",
+  tipChordM: "Tip",
+  meanChordM: "Mean chord",
+  yMgcM: "Station",
+  sweepLeadingEdgeDeg: "Sweep",
+  sweepQuarterDeg: "Quarter-chord sweep",
+  sweepHalfDeg: "Half-chord sweep",
+  dihedralDeg: "Dihedral",
+  incidenceDeg: "Incidence",
+  twistDeg: "Twist",
 };
 
 const GUIDE_ROWS: Array<{
@@ -54,18 +54,18 @@ const GUIDE_ROWS: Array<{
     field: "wingLoading",
     sref: true,
     title: "Wing loading sets area",
-    body: "For a fixed design weight, moving W/S left makes Sref larger; moving it right makes the wing smaller.",
+    body: "For a fixed design weight, a lower wing loading makes the wing larger and a higher one makes it smaller.",
   },
   {
     field: "aspectRatio",
     sref: true,
     title: "Aspect ratio sets span",
-    body: "Once Sref is known, AR fixes the span scale. It still does not choose taper, sweep, root chord or tip chord.",
+    body: "Once the wing area is known, the aspect ratio fixes the span. It still does not choose taper, sweep, root chord or tip chord.",
   },
   {
     field: "taperRatio",
     title: "Taper resolves root and tip chord",
-    body: "Taper is tip chord divided by root chord. With Sref and AR carried in, it fixes the chord split.",
+    body: "Taper is tip chord divided by root chord. With the wing area and aspect ratio known, it fixes both chords.",
   },
   {
     field: "sweepLeadingEdgeDeg",
@@ -89,7 +89,7 @@ function display(
   values: WingGeometryGuideProps["values"],
 ) {
   return values?.[field]
-    ? `${FIELD_LABELS[field]} = ${values[field]}`
+    ? `${FIELD_LABELS[field]} ${values[field]}`
     : FIELD_LABELS[field];
 }
 
@@ -100,7 +100,8 @@ function selectableProps(
 ) {
   const selected = active === field;
   return {
-    className: selected ? "text-accent" : "text-ink",
+    className:
+      "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink",
     onClick: () => onSelect?.(field),
     onKeyDown: (event: KeyboardEvent<SVGGElement>) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -165,51 +166,50 @@ export default function WingGeometryGuide({
   const srefMode = mode === "sref";
   const wingFill = active === "wingLoading" || active === "wingAreaM2";
   const solvedSizing = values.wingAreaM2
-    ? "SOLVED SIZING"
-    : "SYMBOLIC UNTIL SOLVED";
-  const status = srefMode ? solvedSizing : "CURRENT ENTRIES";
+    ? "From the current result"
+    : "No result yet";
+  const status = srefMode ? solvedSizing : "From the current entries";
 
   return (
-    <section className="rounded-none border border-rule-mid bg-field">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule-mid px-4 py-3">
-        <h3 className="font-mono text-label font-medium tracking-label text-ink-label">
-          WING GEOMETRY GUIDE
+    <section>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3">
+        <h3 className="m-0 text-[16px] font-semibold text-ink">
+          Wing dimensions
         </h3>
-        <span className="font-mono text-label tracking-band text-ink-faint">
-          {status} · NOT TO SCALE
+        <span className="text-small text-ink-muted">
+          {status}, not to scale
         </span>
       </div>
 
       <svg
         aria-label="Trapezoidal wing reference guide"
-        className="block w-full"
+        className="block w-full text-ink"
         role="img"
         viewBox="0 0 520 330"
       >
-        <rect fill="#fff" height="330" width="520" />
         <path
           d="M96 82L444 126L444 222L96 254Z"
-          fill={wingFill ? "#fdece7" : "#f4f2ee"}
-          stroke="#14171a"
+          className={wingFill ? "fill-studio-rule" : "fill-studio-fill"}
+          stroke="currentColor"
           strokeLinejoin="round"
           strokeWidth="1.4"
         />
         <path
           d="M96 82V254M96 82L444 126M96 254L444 222"
           fill="none"
-          stroke="#14171a"
+          stroke="currentColor"
           strokeDasharray="6 6"
           strokeOpacity="0.38"
         />
         <path
           d="M182 94V266"
           fill="none"
-          stroke="#14171a"
+          stroke="currentColor"
           strokeDasharray="5 5"
           strokeOpacity="0.65"
         />
-        <path d="M96 125L444 160" stroke="#14171a" strokeOpacity="0.5" />
-        <path d="M96 168L444 184" stroke="#14171a" strokeOpacity="0.35" />
+        <path d="M96 125L444 160" stroke="currentColor" strokeOpacity="0.5" />
+        <path d="M96 168L444 184" stroke="currentColor" strokeOpacity="0.35" />
 
         <Dimension
           active={active}
@@ -298,29 +298,29 @@ export default function WingGeometryGuide({
         ) : null}
       </svg>
 
-      <div className="border-t border-rule-hair px-4 py-3">
-        <p className="mb-3 text-note leading-5 text-ink-muted">
+      <div className="pt-3">
+        <p className="m-0 mb-3">
           {srefMode
-            ? "Sref sizing can confirm reference area and span scale. Taper, sweep, root chord, tip chord and MAC remain symbolic until the wing geometry entries are resolved."
-            : "This guide follows the current wing entries. Several carried quantities on this sheet are still seeded, so treat the readouts as current working geometry until their owners confirm them."}
+            ? "This sheet settles the wing area and the span. Taper, sweep and the chords are set on the Wing and airfoil sheet."
+            : "The drawing follows the current wing entries."}
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           {GUIDE_ROWS.filter((row) => !srefMode || row.sref).map((row) => (
             <button
               aria-pressed={active === row.field}
-              className={`border px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${
+              className={`rounded-md px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${
                 active === row.field
-                  ? "border-accent bg-accent-wash text-accent-dark"
-                  : "border-rule text-ink"
+                  ? "bg-studio-rule"
+                  : "bg-studio-fill hover:bg-studio-rule"
               }`}
               key={row.field}
               onClick={() => onSelect?.(row.field)}
               type="button"
             >
-              <span className="block font-mono text-label tracking-band">
+              <span className="block font-medium text-ink">
                 {row.title}
               </span>
-              <span className="mt-1 block text-note leading-5 text-ink-muted">
+              <span className="mt-0.5 block text-small text-ink-body">
                 {row.body}
               </span>
             </button>

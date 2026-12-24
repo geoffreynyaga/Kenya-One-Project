@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { Data, Layout } from "plotly.js";
 import Plotly from "plotly.js-basic-dist";
 import createPlotlyComponent from "react-plotly.js/factory";
@@ -57,10 +57,23 @@ export interface ChartLine {
   right?: boolean;
 }
 
+export interface ChartPoint {
+  name: string;
+  x: number;
+  y: number;
+  /** The design's own point, filled in. */
+  main?: boolean;
+  /** Past a limit. */
+  over?: boolean;
+}
+
 const lineColor = ({ main, limit }: ChartLine) => {
   if (limit) return colors.accent.DEFAULT;
   return main ? colors.ink.DEFAULT : colors.ink.muted;
 };
+
+const pointColor = ({ over }: ChartPoint) =>
+  over ? colors.accent.DEFAULT : colors.ink.DEFAULT;
 
 const extent = (values: number[]): [number, number] => {
   const real = values.filter(Number.isFinite);
@@ -92,6 +105,9 @@ export function SheetChart({
   y,
   right,
   lines,
+  points = [],
+  area,
+  onPick,
   height = 320,
 }: {
   /** What the chart shows, as a sentence. */
@@ -101,12 +117,23 @@ export function SheetChart({
   y: string;
   right?: string;
   lines: ChartLine[];
+  points?: ChartPoint[];
+  /** The outline of everything the lines allow. */
+  area?: { x: number; y: number }[];
+  /** Called with the values under the pointer. */
+  onPick?: (x: number, y: number) => void;
   height?: number;
 }) {
   const drawn = lines.filter(({ x: at }) => at.length > 1);
-  const left = extent(drawn.filter((l) => !l.right).flatMap((l) => l.y));
+  const left = extent([
+    ...drawn.filter((l) => !l.right).flatMap((l) => l.y),
+    ...points.map((point) => point.y),
+  ]);
   const other = extent(drawn.filter((l) => l.right).flatMap((l) => l.y));
-  const across = extent(drawn.flatMap((line) => line.x));
+  const across = extent([
+    ...drawn.flatMap((line) => line.x),
+    ...points.map((point) => point.x),
+  ]);
   const plotHeight = height - TOP - BOTTOM;
   const isUpright = (line: ChartLine) =>
     line.x[0] === line.x[line.x.length - 1];
@@ -164,34 +191,75 @@ export function SheetChart({
       font: { color: line.limit ? colors.accent.dark : colors.ink.muted },
     }));
   const longest = Math.max(0, ...ends.map(({ line }) => line.name.length));
+  const margin = { l: 64, r: right ? 64 : 16 + longest * 7.2, t: TOP, b: BOTTOM };
+
+  const pick = (event: MouseEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = (event.clientX - box.left - margin.l) / (box.width - margin.l - margin.r);
+    const up = 1 - (event.clientY - box.top - margin.t) / plotHeight;
+    if (at < 0 || at > 1 || up < 0 || up > 1) return;
+    onPick?.(
+      across[0] + at * (across[1] - across[0]),
+      left[0] + up * (left[1] - left[0])
+    );
+  };
 
   return (
-    <div role="img" aria-label={label}>
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the entries take the same values
+    <div
+      role="img"
+      aria-label={label}
+      className={onPick ? "[&_.nsewdrag]:!cursor-pointer" : undefined}
+      onClick={onPick && pick}
+    >
       <Plot
         config={PLOT_CONFIG}
-        data={drawn.map(
-          (line): Data => ({
-            x: line.x,
-            y: line.y,
-            name: line.name,
-            mode: "lines",
-            yaxis: line.right ? "y2" : "y",
-            line: {
-              color: line.marker ? colors.ink.faint : lineColor(line),
-              width: line.main ? 2.5 : line.marker ? 1 : 2,
-              dash: line.limit ? "dash" : (line.dash ?? "solid"),
-            },
-          })
-        )}
+        data={[
+          ...(area?.length
+            ? [
+                {
+                  x: area.map((corner) => corner.x),
+                  y: area.map((corner) => corner.y),
+                  mode: "lines",
+                  fill: "toself",
+                  fillcolor: colors.studio.panel,
+                  line: { width: 0 },
+                  hoverinfo: "skip",
+                } satisfies Data,
+              ]
+            : []),
+          ...drawn.map(
+            (line): Data => ({
+              x: line.x,
+              y: line.y,
+              name: line.name,
+              mode: "lines",
+              yaxis: line.right ? "y2" : "y",
+              line: {
+                color: line.marker ? colors.ink.faint : lineColor(line),
+                width: line.main ? 2.5 : line.marker ? 1 : 2,
+                dash: line.limit ? "dash" : (line.dash ?? "solid"),
+              },
+            })
+          ),
+          ...points.map(
+            (point): Data => ({
+              x: [point.x],
+              y: [point.y],
+              name: point.name,
+              mode: "markers",
+              marker: {
+                size: 11,
+                color: point.main ? pointColor(point) : colors.studio.panel,
+                line: { color: pointColor(point), width: 2 },
+              },
+            })
+          ),
+        ]}
         layout={{
           ...PLOT_BASE,
           height,
-          margin: {
-            l: 64,
-            r: right ? 64 : 16 + longest * 7.2,
-            t: TOP,
-            b: BOTTOM,
-          },
+          margin,
           xaxis: { ...PLOT_AXIS, title: { text: x, font: { size: 13 } }, range: across, showgrid: false },
           yaxis: { ...PLOT_AXIS, range: left },
           ...(right
@@ -210,6 +278,18 @@ export function SheetChart({
             ...(right ? [axisName(right, "right")] : []),
             ...names,
             ...uprights,
+            ...points.map(
+              (point): Annotation => ({
+                text: point.name,
+                x: point.x,
+                y: point.y,
+                xanchor: "right",
+                xshift: -10,
+                yshift: point.main ? 12 : -12,
+                showarrow: false,
+                font: { color: point.over ? colors.accent.dark : colors.ink.DEFAULT },
+              })
+            ),
           ],
         }}
         style={{ width: "100%", height }}
