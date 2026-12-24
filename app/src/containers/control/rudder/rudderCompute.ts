@@ -293,13 +293,11 @@ export function rudderWarnings(
       severity: "defect",
       cell: "F36",
       message:
-        "The minimum control speed is re-worked at the end of the sheet with " +
-        "an engine separation of 3.5 m typed into it, where the separation " +
-        `used everywhere else is ${inputs.engineOffsetM.toFixed(2)} m. The ` +
-        "speed goes as the square root of the yawing moment, so it comes out " +
-        `${result.achievableControlSpeedKnots.toFixed(1)} kt where the ` +
-        `aeroplane's own geometry gives ${(honestMps / 0.514444).toFixed(1)} kt. ` +
-        "It is the wrong way to be wrong: the figure flatters the design.",
+        "The slowest speed at which the rudder holds an engine failure is " +
+        "worked out with the engines 3.5 m apart, where the rest of the sheet " +
+        `uses ${inputs.engineOffsetM.toFixed(2)} m. It comes out at ` +
+        `${result.achievableControlSpeedKnots.toFixed(1)} kt and should be ` +
+        `${(honestMps / KNOT_TO_MPS).toFixed(1)} kt.`,
     });
   }
 
@@ -309,11 +307,9 @@ export function rudderWarnings(
       severity: "defect",
       cell: "K7",
       message:
-        "The fin's root chord is found by inverting the mean aerodynamic " +
-        "chord relation and feeding it the mean geometric chord, the same way " +
-        "the wing's and the tailplane's are on the other two sheets. For this " +
-        "taper it barely moves the answer, but it is the same mistake three " +
-        "times over.",
+        "The fin's root chord is worked out from the wrong kind of mean " +
+        "chord, as on the Aileron sheet. For this taper it barely " +
+        "changes the answer.",
     });
   }
 
@@ -322,10 +318,8 @@ export function rudderWarnings(
     severity: "check",
     cell: "F20",
     message:
-      "The crosswind case is two equations in two unknowns, and the sheet " +
-      "asks for crab angles to be typed into a column until one of them " +
-      "makes a total read near zero. It is solved here instead, so the answer " +
-      "follows the design rather than the last value someone typed.",
+      "The crab angle is solved, so it follows the design. Side force and " +
+      "yawing moment both have to balance, and only one angle does that.",
   });
 
   warnings.push({
@@ -333,21 +327,20 @@ export function rudderWarnings(
     severity: "check",
     cell: "E15 · G15",
     message:
-      "Two different fuselage interference factors are written down under the " +
-      "same name, one for the yaw stiffness and one for the side-force " +
-      "derivative. They are used correctly but labelled identically, which is " +
-      "how one of them ends up overwritten with the other.",
+      "The fuselage has two separate effects on the fin, one on yaw stiffness " +
+      "and one on side force. They have different values, so enter each in " +
+      "its own row.",
   });
 
   if (!result.engineOutHolds) {
     warnings.push({
       key: "engine-out-past-travel",
-      severity: "defect",
+      severity: "check",
       message:
-        `Holding the aeroplane straight with an engine out asks for ` +
-        `${Math.abs(result.engineOutRudderDeg).toFixed(1)} degrees of rudder, ` +
-        `past the ${inputs.maxDeflectionDeg.toFixed(0)} the rules allow. The ` +
-        "fin needs more area or more arm.",
+        "Holding the aircraft straight with an engine out needs " +
+        `${Math.abs(result.engineOutRudderDeg).toFixed(1)}° of rudder, and ` +
+        `${inputs.maxDeflectionDeg.toFixed(0)}° is available. The fin needs ` +
+        "more area or a longer arm.",
     });
   } else {
     const margin =
@@ -357,12 +350,11 @@ export function rudderWarnings(
         key: "engine-out-tight",
         severity: "check",
         message:
-          "The engine-out case uses " +
-          `${Math.abs(result.engineOutRudderDeg).toFixed(1)} of the ` +
-          `${inputs.maxDeflectionDeg.toFixed(0)} degrees available, leaving ` +
-          `${margin.toFixed(0)}% in hand. It is the case that sizes this fin, ` +
-          "and there is not much room in it for the thrust or the engine " +
-          "separation to grow.",
+          "An engine failure uses " +
+          `${Math.abs(result.engineOutRudderDeg).toFixed(1)}° of the ` +
+          `${inputs.maxDeflectionDeg.toFixed(0)}° available, which leaves ` +
+          `${margin.toFixed(0)}%. More thrust or engines further apart would ` +
+          "use that up.",
       });
     }
   }
@@ -370,12 +362,11 @@ export function rudderWarnings(
   if (!Number.isFinite(result.solvedCrabRad)) {
     warnings.push({
       key: "crosswind-no-solution",
-      severity: "defect",
+      severity: "check",
       message:
-        "There is no crab angle at which side force and yawing moment " +
-        "both balance in this crosswind. The aeroplane cannot be held " +
-        "straight on the approach, and no rudder angle is reported rather " +
-        "than one that closes only half the problem.",
+        "No crab angle balances both the side force and the yawing moment in " +
+        "this crosswind, so the aircraft cannot be held straight on the " +
+        "approach and no rudder angle is shown.",
     });
   }
 
