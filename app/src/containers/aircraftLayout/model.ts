@@ -1,0 +1,211 @@
+import { thickness, nacaSection, isGeneratable } from "../../domain/naca";
+import type { Finish } from "./types";
+
+import { frame, type Point, type CabinGeometry, type Body } from "./fuselage";
+export {
+  frame,
+  loftPoint,
+  type Point,
+  type Body,
+  type Person,
+} from "./fuselage";
+export interface Surface {
+  x: number;
+  y: number;
+  reach: number;
+  root: number;
+  taper: number;
+  ratio: number;
+  sweep: number;
+  incidence: number;
+  twist: number;
+  dihedral: number;
+  ribs?: number;
+  section?: string;
+  vertical?: boolean;
+}
+export interface Tank {
+  at: Point;
+  size: Point;
+}
+export interface Engine {
+  at: Point;
+  size: Point;
+  cylinders?: number;
+}
+export interface Gear {
+  main: number;
+  nose: number;
+  track: number;
+  axle: number;
+  mainLeg: number;
+  noseLeg: number;
+  diameter: number;
+  width: number;
+}
+export interface SceneData extends CabinGeometry {
+  finish: Finish | null;
+  wing?: Surface;
+  tail?: Surface;
+  fin?: Surface;
+  tanks?: Tank[];
+  engines?: Engine[];
+  prop?: { diameter: number; hub: number; blades: number };
+  gear?: Gear;
+}
+
+export const rad = (a: number) => (a * Math.PI) / 180;
+export function sectionPoints(s: Surface) {
+  if (s.section && isGeneratable(s.section)) {
+    const { coordinates: c } = nacaSection(s.section);
+    return [
+      ...c.upperX.map((x, i) => [x, c.upperY[i]]),
+      ...c.lowerX
+        .map((x, i) => [x, c.lowerY[i]])
+        .reverse()
+        .slice(1, -1),
+    ];
+  }
+  return Array.from({ length: 96 }, (_, i) => {
+    const x = (1 - Math.cos((i * Math.PI) / 48)) / 2;
+    return [x, thickness(x, s.ratio) * (i < 48 ? 1 : -1)];
+  });
+}
+// Each section pivots about its own quarter chord. Span and sweep are
+// projected onto the plan, so adding dihedral does not shorten the wing.
+export function surfacePoint(
+  s: Surface,
+  u: number,
+  v: number,
+  f: number,
+  side: number
+): Point {
+  const c = s.root * (1 + f * (s.taper - 1)),
+    r = f * s.reach;
+  const a = rad(s.incidence + s.twist * f);
+  const x =
+    s.x +
+    s.root / 4 +
+    r * Math.tan(rad(s.sweep)) +
+    c * ((u - 0.25) * Math.cos(a) + v * Math.sin(a));
+  const y = c * (v * Math.cos(a) - (u - 0.25) * Math.sin(a));
+  return s.vertical
+    ? [x, s.y + r, y]
+    : [x, s.y + r * Math.tan(rad(s.dihedral)) + y, side * r];
+}
+
+function outside(b: Body, [x, y, z]: Point) {
+  if (x <= 0 || x >= b.length) return true;
+  const f = frame(b, x / b.length);
+  return ((y - f.y) / f.ry) ** 2 + (z / f.rz) ** 2 > 1;
+}
+export function checks(scene: SceneData) {
+  const { body, people, gear, engines, prop, tanks, wing, cabin } = scene;
+  const warnings: string[] = [];
+  people?.forEach(({ at: [x, y, z], height: h, name }, i) => {
+    if (
+      cabin &&
+      (y + h > cabin.floor + cabin.height ||
+        y - 0.416 * h < cabin.floor ||
+        Math.abs(z) + 0.26 * h > cabin.width / 2)
+    )
+      warnings.push(
+        name +
+          " exceeds the cabin width, floor or ceiling. Adjust the seat position."
+      );
+    if (
+      body &&
+      [
+        [0, 1, 0],
+        [0, 0.62, 0.26],
+        [0, 0.62, -0.26],
+        [-0.59, -0.416, 0],
+      ].some(([a, b, c]) => outside(body, [x + a * h, y + b * h, z + c * h]))
+    )
+      warnings.push(
+        name + " extends outside the fuselage at the head, shoulders or feet."
+      );
+    if (
+      people
+        .slice(0, i)
+        .some(
+          (p) =>
+            Math.abs(p.at[0] - x) < 0.65 * h &&
+            Math.abs(p.at[2] - z) < 0.5 * h &&
+            Math.abs(p.at[1] - y) < h
+        )
+    )
+      warnings.push(name + " overlaps another seating envelope.");
+  });
+  if (gear && gear.main <= gear.nose)
+    warnings.push("Move the nose wheel ahead of the main wheels.");
+  if (
+    gear &&
+    prop &&
+    engines &&
+    engines[0].at[1] - prop.diameter / 2 <= gear.axle - gear.diameter / 2
+  )
+    warnings.push(
+      "The propeller disc reaches the ground. Check the shaft height and landing gear."
+    );
+  if (
+    engines?.length === 2 &&
+    prop &&
+    Math.abs(engines[0].at[2]) * 2 <= prop.diameter
+  )
+    warnings.push("The propeller discs overlap. Increase the engine spacing.");
+  if (
+    engines?.length === 2 &&
+    prop &&
+    body &&
+    engines[0].at[0] >= 0 &&
+    engines[0].at[0] <= body.length &&
+    Math.abs(engines[0].at[2]) - prop.diameter / 2 <
+      frame(body, engines[0].at[0] / body.length).rz
+  )
+    warnings.push(
+      "The propeller disc may intersect the fuselage. Check its lateral clearance."
+    );
+  tanks?.forEach(({ at: [x, y, z], size: [l, h, w] }, i) => {
+    if (tanks.slice(0, i).some((t) => Math.abs(t.at[2] - z) < w))
+      warnings.push("Tank " + (i + 1) + " overlaps another tank.");
+    if (
+      z === 0 &&
+      body &&
+      [-1, 1].some((a) =>
+        [-1, 1].some((b) =>
+          outside(body, [x + (a * l) / 2, y + (b * h) / 2, w / 2])
+        )
+      )
+    )
+      warnings.push("The centre tank extends beyond the fuselage.");
+    if (
+      z !== 0 &&
+      wing &&
+      [-1, 1].some((sign) => {
+        const f = (Math.abs(z) + (sign * w) / 2) / wing.reach;
+        if (f > 1 || f < 0) return true;
+        const edge = surfacePoint(wing, 0, 0, f, 1);
+        const a = rad(wing.incidence + wing.twist * f),
+          chord = wing.root * (1 + f * (wing.taper - 1));
+        return [-1, 1].some((i) =>
+          [-1, 1].some((j) => {
+            const dx = x + (i * l) / 2 - edge[0],
+              dy = y + (j * h) / 2 - edge[1];
+            const u = (dx * Math.cos(a) - dy * Math.sin(a)) / chord;
+            return (
+              u < 0 ||
+              u > 1 ||
+              Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) >
+                chord * thickness(u, wing.ratio)
+            );
+          })
+        );
+      })
+    )
+      warnings.push(
+        "Tank " + (i + 1) + " exceeds the symmetric wing thickness envelope."
+      );
+  });
+  return warnings;
+}
