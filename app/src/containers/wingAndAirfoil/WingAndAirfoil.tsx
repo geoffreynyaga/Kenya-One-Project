@@ -2,14 +2,22 @@
  * Sheet 06 — Wing & Airfoil. Planform, flow conditions, 3-D corrections and
  * the four span-efficiency estimates, all from aerofoilCompute.
  */
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useMemo } from "react";
 
 import {
   sectionMomentCoefficientAtom,
+  wingSectionNameAtom,
+  wingDihedralDegAtom,
+  wingTwistDegAtom,
+  wingIncidenceDegAtom,
+  sweepQuarterChordDegAtom,
+  thicknessToChordAtom,
+  resetQuantitiesAtom,
   taperRatioAtom,
   wingMaxThicknessStationAtom,
 } from "../../domain/atoms";
+import { resolvedPlanformAtom, layoutInputsAtom } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { InputSection } from "../../components/sheet/InputSection";
 import { Hint, HintSpec } from "../../components/sheet/Hint";
@@ -187,10 +195,37 @@ export default function WingAndAirfoil() {
   // The picker shows (x/c)m for the chosen section; the drag build-up needs it.
   const setMaxThicknessStation = useSetAtom(wingMaxThicknessStationAtom);
 
+  const setSectionName = useSetAtom(wingSectionNameAtom);
+  const planform = useAtomValue(resolvedPlanformAtom);
+  const { wFuselageFt } = useAtomValue(layoutInputsAtom);
+  const [dihedral, setDihedral] = useAtom(wingDihedralDegAtom);
+  const [twist, setTwist] = useAtom(wingTwistDegAtom);
+  const setIncidence = useSetAtom(wingIncidenceDegAtom);
+  const setSweep = useSetAtom(sweepQuarterChordDegAtom);
+  const setThickness = useSetAtom(thicknessToChordAtom);
+  const resetQuantities = useSetAtom(resetQuantitiesAtom);
   const inputs = useMemo<AerofoilInputs>(
-    () => ({ ...view.inputs, taperRatio, sectionMomentSlope }),
-    [sectionMomentSlope, taperRatio, view.inputs]
+    () => ({
+      ...view.inputs,
+      taperRatio,
+      sectionMomentSlope,
+      wingAreaM2: planform?.area ?? view.inputs.wingAreaM2,
+      aspectRatio: planform?.aspect ?? view.inputs.aspectRatio,
+      fuselageWidthFt: wFuselageFt ?? view.inputs.fuselageWidthFt,
+      dihedralDeg: dihedral ?? view.inputs.dihedralDeg,
+      twistDeg: twist ?? view.inputs.twistDeg,
+    }),
+    [sectionMomentSlope, taperRatio, view.inputs, dihedral, twist, planform, wFuselageFt]
   );
+
+  function publishPlanform() {
+    setSectionName(view.sectionName);
+    setDihedral(inputs.dihedralDeg);
+    setTwist(inputs.twistDeg);
+    setIncidence(inputs.incidenceDeg);
+    setSweep(inputs.sweepQuarterDeg);
+    setThickness(inputs.thicknessToChord);
+  }
 
   const result = useMemo(() => aerofoil(inputs), [inputs]);
   const warnings = useMemo(
@@ -202,6 +237,8 @@ export default function WingAndAirfoil() {
     withdraw();
     setSectionMomentSlope(selection.sectionMomentSlope);
     setMaxThicknessStation(selection.maxThicknessStation);
+    setThickness(selection.thicknessToChord);
+    setSectionName(name);
     setView((current) => ({
       ...current,
       sectionName: name,
@@ -223,10 +260,19 @@ export default function WingAndAirfoil() {
 
   const setField = (field: keyof AerofoilInputs, next: number) => {
     withdraw();
+    if (field === "dihedralDeg") return setDihedral(next);
+    if (field === "twistDeg") return setTwist(next);
+    if (field === "incidenceDeg") setIncidence(next);
+    if (field === "sweepQuarterDeg") setSweep(next);
+    if (field === "thicknessToChord") {
+      setThickness(next);
+      setSectionName(null);
+    }
     if (field === "taperRatio") return setTaperRatio(next);
     if (field === "sectionMomentSlope") return setSectionMomentSlope(next);
     setView((current) => ({
       ...current,
+      sectionName: field === "thicknessToChord" ? null : current.sectionName,
       inputs: { ...current.inputs, [field]: next },
     }));
   };
@@ -298,10 +344,17 @@ export default function WingAndAirfoil() {
           {section("planform", "ENTRY · PLANFORM", PLANFORM_FIELDS)}
           {section("section", "ENTRY · SECTION 2-D", SECTION_FIELDS)}
           {section("carried", "CARRIED · UPSTREAM", CARRIED_FIELDS)}
-          <StageCommitBar quantities={OWNED_QUANTITIES} stage="wingAndAirfoil" />
+          <StageCommitBar onConfirm={publishPlanform} quantities={OWNED_QUANTITIES} stage="wingAndAirfoil" />
           <button
             className="mt-4 w-full border border-rule bg-panel px-4 py-3 font-mono text-meta tracking-tab text-ink-faint hover:text-ink"
-            onClick={() => setView({ ...DEFAULT_VIEW })}
+            onClick={() => {
+              withdraw();
+              setDihedral(null);
+              setSectionName(null);
+              setTwist(null);
+              resetQuantities(["wingIncidenceDeg", "sweepQuarterChordDeg", "thicknessToChord"]);
+              setView({ ...DEFAULT_VIEW });
+            }}
             type="button"
           >
             RESET WING

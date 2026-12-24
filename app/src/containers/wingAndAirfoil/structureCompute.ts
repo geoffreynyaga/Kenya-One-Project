@@ -11,6 +11,8 @@
  * `spreadsheets/1. initial sizing.xlsx`.
  */
 
+import { ribCount as wingRibCount } from "../../domain/layoutInputs";
+
 const FT_PER_M = 3.28;
 const IN_PER_FT = 12;
 const FPS_PER_KNOT = 1.688;
@@ -229,7 +231,7 @@ export function wingStructure(inputs: StructureInputs): StructureResult {
     inputs.aluminiumDensityLbfIn3 *
     ((spanIn * (requiredCapAreaIn2 + requiredCapAreaTipIn2)) / 2);
 
-  const ribCount = Math.trunc(inputs.spanM / inputs.meanChordM) + 1;
+  const ribCount = wingRibCount(inputs.spanM, inputs.meanChordM);
   const ribWeightLbf =
     ribCount *
     inputs.aluminiumDensityLbfIn3 *
