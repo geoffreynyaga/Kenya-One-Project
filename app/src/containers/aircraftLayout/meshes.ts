@@ -6,7 +6,9 @@ import {
   solidSkin,
 } from "../../components/scene/studio";
 import {
+  frame,
   loftPoint,
+  type Engine,
   type Person,
   type Point,
   type SceneData,
@@ -15,6 +17,7 @@ import {
   surfacePoint,
   tankSlopes,
 } from "./model";
+import { FIREWALL_MIN_CLEARANCE_M } from "./enginePlacement";
 import type { Skin } from "./types";
 
 const tau = Math.PI * 2;
@@ -274,9 +277,41 @@ export function buildAircraft(
     rubber = paint(0x25292d),
     dark = paint(0x40505a, 0.52);
   const b = scene.body;
+  const noseEngine =
+    scene.engines?.length === 1 &&
+    (scene.engines[0].mount ?? "nose-buried") === "nose-buried"
+      ? scene.engines[0]
+      : null;
+
+  const bodyPoint = (t: number, angle: number): Point => {
+    if (!b) return [0, 0, 0];
+    const base = loftPoint(b, t, angle);
+    if (!noseEngine || internal) return base;
+    const [ex, ey] = noseEngine.at;
+    const [el, eh, ew] = noseEngine.size;
+    const xFw = Math.min(
+      b.length * 0.35,
+      Math.max(ex + el + FIREWALL_MIN_CLEARANCE_M, b.length * 0.14)
+    );
+    const x = t * b.length;
+    if (x >= xFw) return base;
+    const f = frame(b, t);
+    const u = Math.max(0, Math.min(1, x / xFw));
+    const blend = u * u * (3 - 2 * u);
+    const hubR = scene.prop ? scene.prop.hub * 0.55 : Math.min(eh, ew) * 0.2;
+    const cowlRy = Math.min(b.depth * 0.48, Math.max(hubR * 1.15, eh * 0.46));
+    const cowlRz = Math.min(b.width * 0.48, Math.max(hubR * 1.15, ew * 0.48));
+    const lip = u < 0.15 ? 0.72 + 0.28 * Math.sin((u / 0.15) * (Math.PI / 2)) : 1;
+    const cy = ey * (1 - blend) + f.y * blend;
+    const ry = Math.max(f.ry, cowlRy * lip * (1 - blend) + f.ry * blend);
+    const rz = Math.max(f.rz, cowlRz * lip * (1 - blend) + f.rz * blend);
+    const tip = t === 0 ? 0 : 1;
+    return [x, cy + ry * tip * Math.sin(angle), rz * tip * Math.cos(angle)];
+  };
+
   if (b) {
     const g = part("body");
-    if (cover) skinGrid(g, cover, 120, 64, (t, w) => loftPoint(b, t, w * tau));
+    if (cover) skinGrid(g, cover, 120, 64, (t, w) => bodyPoint(t, w * tau));
     for (const angle of [0, Math.PI, tau * 0.75, tau * 0.25]) {
       if (internal)
         line(
@@ -308,7 +343,7 @@ export function buildAircraft(
             const angle = 0.115 + w * (a < 0.2 ? 1.4 : 0.841);
             const u =
               a + (end - a) * t + (a < 0.2 ? 0.05 : 0.015) * (1 - t) * w;
-            const [x, y, z] = loftPoint(b, u, angle);
+            const [x, y, z] = bodyPoint(u, angle);
             return [
               x,
               y + 0.008 * Math.sin(angle),
@@ -330,8 +365,7 @@ export function buildAircraft(
         }
         if (!internal)
           skinGrid(g, dark, 75, 1, (t, w) => {
-            const [x, y, z] = loftPoint(
-              b,
+            const [x, y, z] = bodyPoint(
               0.09 + 0.84 * t,
               -0.065 + 0.14 * t - 0.055 * (1 - t) * w
             );
@@ -424,54 +458,288 @@ export function buildAircraft(
       );
     }
   }
-  for (const {
-    at: [x, y, z],
-    size: [l, h, w],
-    cylinders,
-  } of scene.engines ?? []) {
-    const g = part("engines");
-    if (!internal && scene.finish) {
-      const cowling = solidSkin(scene.finish);
-      skinGrid(g, cowling, 36, 48, (t, u) => {
-        const angle = u * tau;
-        const radius = 0.73 + 0.33 * Math.sin(Math.PI * t ** 0.68);
-        return [
-          x + l * t,
-          y + h * 0.54 * radius * Math.sin(angle),
-          z + w * 0.54 * radius * Math.cos(angle),
-        ];
-      });
-      oval(g, dark, [x + 0.045 * l, y, z], [l * 0.044, 0.399 * h, 0.399 * w]);
-    }
-    if (cylinders) {
-      box(g, dark, [x + l * 0.55, y, z], [l * 0.9, h, w * 0.4], h * 0.1);
-      for (const side of [-1, 1])
-        for (const t of [0.33, 0.69]) {
-          const at = x + l * (t + side * 0.038);
-          tube(g, dark, [at, y, z], [at, y, z + side * w * 0.46], l * 0.143);
-          for (let i = 0; i < 8; i++) {
-            const a = z + side * w * (0.22 + 0.028 * i);
-            tube(g, metal, [at, y, a], [at, y, a + side * w * 0.013], l * 0.17);
+  const drawEngineCore = (g: T.Group, engine: Engine) => {
+    const [x, y, z] = engine.at;
+    const [l, h, w] = engine.size;
+    const kind = engine.kind ?? "piston";
+    const mount = engine.mount ?? (z === 0 ? "nose-buried" : "wing-pod");
+
+    if (kind === "turbofan") {
+      const r = Math.min(h, w) * 0.46;
+      tube(g, dark, [x + l * 0.04, y, z], [x + l * 0.42, y, z], r, r * 0.96);
+      tube(
+        g,
+        metal,
+        [x + l * 0.42, y, z],
+        [x + l * 0.88, y, z],
+        r * 0.68,
+        r * 0.56
+      );
+      tube(
+        g,
+        dark,
+        [x + l * 0.88, y, z],
+        [x + l * 1.06, y, z],
+        r * 0.54,
+        r * 0.24
+      );
+      oval(g, metal, [x + l * 0.06, y, z], [r * 0.35, r * 0.28, r * 0.28]);
+    } else if (kind === "turboprop") {
+      const r = Math.min(h, w) * 0.44;
+      tube(g, metal, [x, y, z], [x + l * 0.24, y, z], r * 0.34, r * 0.78);
+      tube(
+        g,
+        dark,
+        [x + l * 0.24, y, z],
+        [x + l * 0.86, y, z],
+        r * 0.82,
+        r * 0.88
+      );
+      tube(
+        g,
+        metal,
+        [x + l * 0.86, y, z],
+        [x + l, y, z],
+        r * 0.84,
+        r * 0.64
+      );
+      for (const side of [-1, 1]) {
+        tube(
+          g,
+          metal,
+          [x + l * 0.34, y, z + side * r * 0.6],
+          [x + l * 0.44, y - r * 0.15, z + side * r * 1.02],
+          r * 0.16
+        );
+      }
+    } else {
+      const pairs = (engine.cylinders ?? 4) >= 6 ? 3 : 2;
+      const bankFractions = pairs === 3 ? [0.28, 0.52, 0.76] : [0.34, 0.68];
+      box(
+        g,
+        dark,
+        [x + l * 0.54, y, z],
+        [l * 0.82, h * 0.76, w * 0.38],
+        Math.min(l, h, w) * 0.08
+      );
+      const cylR = Math.min(l * (pairs === 3 ? 0.1 : 0.135), h * 0.26);
+      for (const side of [-1, 1]) {
+        for (const t of bankFractions) {
+          const at = x + l * (t + side * 0.025);
+          tube(g, dark, [at, y, z], [at, y, z + side * w * 0.43], cylR);
+          for (let i = 0; i < 6; i++) {
+            const a = z + side * w * (0.21 + 0.032 * i);
+            tube(
+              g,
+              metal,
+              [at, y, a],
+              [at, y, a + side * w * 0.014],
+              cylR * 1.16
+            );
           }
           box(
             g,
             metal,
-            [at, y, z + side * w * 0.46],
-            [l * 0.31, h * 0.46, w * 0.08],
-            0.026
+            [at, y, z + side * w * 0.44],
+            [cylR * 2.1, h * 0.42, w * 0.075],
+            Math.min(cylR, h) * 0.14
           );
         }
-      tube(g, metal, [x, y, z], [x + l * 0.19, y, z], h * 0.16);
-    } else box(g, dark, [x + l / 2, y, z], [l, h, w], 0.07);
-    if (scene.prop) {
+      }
+      tube(g, metal, [x, y, z], [x + l * 0.18, y, z], Math.min(h, w) * 0.13);
+    }
+
+    if (mount === "nose-buried" && engine.firewallX !== undefined) {
+      const fwX = engine.firewallX;
+      const fwFrame =
+        b && fwX > 0 && fwX < b.length ? frame(b, fwX / b.length) : null;
+      const fwH = fwFrame ? fwFrame.ry * 1.55 : h * 1.05;
+      const fwW = fwFrame ? fwFrame.rz * 1.55 : w * 1.05;
+      const fwY = fwFrame ? fwFrame.y : y;
+      box(
+        g,
+        metal,
+        [fwX, fwY, z],
+        [Math.max(0.014, l * 0.02), fwH, fwW],
+        0.008
+      );
+      const rearX = x + l * 0.92;
+      const strutR = Math.max(0.01, Math.min(h, w) * 0.024);
+      for (const sy of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          tube(
+            g,
+            dark,
+            [rearX, y + sy * h * 0.28, z + sz * w * 0.22],
+            [fwX, fwY + sy * fwH * 0.36, z + sz * fwW * 0.36],
+            strutR
+          );
+        }
+      }
+    }
+  };
+
+  for (const engine of scene.engines ?? []) {
+    const [x, y, z] = engine.at;
+    const [l, h, w] = engine.size;
+    const kind = engine.kind ?? "piston";
+    const mount = engine.mount ?? (z === 0 ? "nose-buried" : "wing-pod");
+    const isPodded = mount !== "nose-buried" && mount !== "rear-buried";
+    const isBuriedNose = mount === "nose-buried";
+    const g = part("engines");
+
+    if (!internal) {
+      const cowlMat = solidSkin(scene.finish ?? undefined);
+      if (isBuriedNose && b) {
+        const intakeW = Math.min(w * 0.42, b.width * 0.32);
+        const intakeH = Math.min(h * 0.16, b.depth * 0.12);
+        oval(
+          g,
+          dark,
+          [x + Math.max(0.02, l * 0.04), y - Math.min(h, b.depth) * 0.22, z],
+          [Math.max(0.02, l * 0.04), intakeH, intakeW]
+        );
+      } else if (kind === "turbofan") {
+        const rH = h * 0.56;
+        const rW = w * 0.56;
+        skinGrid(g, cowlMat, 36, 48, (t, u) => {
+          const angle = u * tau;
+          const profile =
+            t < 0.15
+              ? 0.88 + 0.12 * Math.sin((t / 0.15) * (Math.PI / 2))
+              : 1 - 0.18 * ((t - 0.15) / 0.85) ** 1.6;
+          return [
+            x + l * t,
+            y + rH * profile * Math.sin(angle),
+            z + rW * profile * Math.cos(angle),
+          ];
+        });
+        oval(g, dark, [x + l * 0.06, y, z], [l * 0.04, rH * 0.82, rW * 0.82]);
+        oval(
+          g,
+          metal,
+          [x + l * 0.09, y, z],
+          [l * 0.09, rH * 0.22, rW * 0.22]
+        );
+        tube(
+          g,
+          dark,
+          [x + l * 0.94, y, z],
+          [x + l * 1.14, y, z],
+          Math.min(rH, rW) * 0.72,
+          Math.min(rH, rW) * 0.44
+        );
+      } else {
+        const nacLen = isPodded ? l * 1.32 : l * 1.05;
+        skinGrid(g, cowlMat, 36, 48, (t, u) => {
+          const angle = u * tau;
+          const rScale =
+            t < 0.14
+              ? 0.68 + 0.36 * Math.sin((t / 0.14) * (Math.PI / 2))
+              : t < 0.72
+                ? 1.04
+                : 1.04 * Math.cos(((t - 0.72) / 0.28) * (Math.PI / 2) * 0.92);
+          return [
+            x + nacLen * t,
+            y + h * 0.56 * rScale * Math.sin(angle),
+            z + w * 0.56 * rScale * Math.cos(angle),
+          ];
+        });
+        oval(
+          g,
+          dark,
+          [x + Math.max(0.02, l * 0.04), y, z],
+          [l * 0.035, h * 0.36, w * 0.36]
+        );
+      }
+    } else {
+      drawEngineCore(g, engine);
+      if (skin === "transparent" && isPodded) {
+        const nacLen = kind === "turbofan" ? l : l * 1.3;
+        skinGrid(g, glassSkin(), 24, 32, (t, u) => {
+          const angle = u * tau;
+          const rScale =
+            kind === "turbofan"
+              ? 1 - 0.16 * t * t
+              : 0.76 + 0.28 * Math.sin(Math.PI * t ** 0.72);
+          return [
+            x + nacLen * t,
+            y + h * 0.56 * rScale * Math.sin(angle),
+            z + w * 0.56 * rScale * Math.cos(angle),
+          ];
+        });
+      }
+    }
+
+    if (isPodded) {
+      const pylonMat = internal ? dark : solidSkin(scene.finish ?? undefined);
+      const px = x + l * 0.52;
+      if (mount === "rear-fuselage-pod" && b && Math.abs(z) > 0.01) {
+        const f = frame(b, Math.max(0, Math.min(1, px / b.length)));
+        const side = Math.sign(z);
+        const innerZ = side * f.rz * 0.85;
+        const outerZ = z - side * w * 0.45;
+        if (Math.abs(outerZ - innerZ) > 0.02) {
+          box(
+            g,
+            pylonMat,
+            [px, y, (innerZ + outerZ) / 2],
+            [l * 0.55, Math.max(0.06, h * 0.18), Math.abs(outerZ - innerZ)],
+            0.02
+          );
+        }
+      } else if (mount === "over-fuselage-pod" && b) {
+        const f = frame(b, Math.max(0, Math.min(1, px / b.length)));
+        const topY = f.y + f.ry * 0.82;
+        const botY = y - h * 0.45;
+        if (botY > topY + 0.02) {
+          box(
+            g,
+            pylonMat,
+            [px, (topY + botY) / 2, z],
+            [l * 0.5, botY - topY, Math.max(0.07, w * 0.18)],
+            0.02
+          );
+        }
+      } else if (
+        (mount === "under-wing-pod" ||
+          mount === "over-wing-pod" ||
+          mount === "wing-pod") &&
+        scene.wing &&
+        Math.abs(z) <= scene.wing.reach
+      ) {
+        const spanFrac = Math.abs(z) / Math.max(scene.wing.reach, 1e-4);
+        const wingY =
+          scene.wing.y +
+          spanFrac *
+            scene.wing.reach *
+            Math.tan((scene.wing.dihedral * Math.PI) / 180);
+        const gap = Math.abs(wingY - y) - h * 0.42;
+        if (gap > 0.02) {
+          const midY = (wingY + y + Math.sign(wingY - y) * h * 0.42) / 2;
+          box(
+            g,
+            pylonMat,
+            [px, midY, z],
+            [l * 0.55, gap, Math.max(0.07, w * 0.18)],
+            0.02
+          );
+        }
+      }
+    }
+
+    if (scene.prop && kind !== "turbofan") {
       const g = part("prop"),
         r = scene.prop.diameter / 2,
         hub = scene.prop.hub / 2;
-      oval(g, metal, [x, y, z], [hub * 1.35, hub, hub]);
+      const pusher = mount === "rear-buried";
+      const propX = pusher ? x + l : x;
+      const dir = pusher ? 1 : -1;
+      oval(g, metal, [propX + dir * hub * 0.55, y, z], [hub * 1.25, hub, hub]);
       for (let i = 0; i < scene.prop.blades; i++) {
         const blade = new T.Group();
         g.add(blade);
-        blade.position.set(x, y, z);
+        blade.position.set(propX, y, z);
         blade.rotation.x = (tau * i) / scene.prop.blades + 0.55;
         const point = (t: number, a: number): Point => {
           const chord =
@@ -496,7 +764,7 @@ export function buildAircraft(
         line(
           g,
           sample(96, (t) => [
-            x,
+            propX,
             y + r * Math.cos(t * tau),
             z + r * Math.sin(t * tau),
           ]),
@@ -512,7 +780,7 @@ export function buildAircraft(
             opacity: 0.085,
             depthWrite: false,
           }),
-          [x, y, z]
+          [propX, y, z]
         );
         disc.rotation.y = Math.PI / 2;
         disc.userData.ignore = true;

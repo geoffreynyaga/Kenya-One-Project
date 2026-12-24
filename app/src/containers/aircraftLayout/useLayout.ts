@@ -11,6 +11,16 @@ import {
 } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { checks, rad, type SceneData, type Point } from "./model";
+import {
+  allowedMounts,
+  estimateEngineEnvelope,
+  estimatedFirewallX,
+  lookupEngineMetadata,
+  MOUNT_LABELS,
+  recommendedEnginePlacement,
+  type EngineMount,
+  type EngineType,
+} from "./enginePlacement";
 import { uprightSeating } from "./fuselage";
 import type { Layout, Section, Finish } from "./types";
 
@@ -87,6 +97,8 @@ function readDesign(get: Getter) {
     engines: read("engineCount", count.positive()),
     diameter: read("propellerDiameterFt"),
     hub: read("hubDiameterRatio", positive.lt(1)),
+    aircraftType: get(a.aircraftTypeAtom),
+    mtowLb: mtow,
     glider: get(a.aircraftTypeAtom).startsWith("SailPlane"),
   };
 }
@@ -378,6 +390,7 @@ export function assemble(
         s.notes.push("Below the recommended upright height.");
     }
   }
+  let selectedEngineType: EngineType = "piston";
   {
     const { s, need, field, fact, resolved } = part(
       "engines",
@@ -387,8 +400,50 @@ export function assemble(
     if (!d.engine) s.missing.push({ path: "sref", label: "engine selection" });
     else if (number === 1 || number === 2) {
       const model = d.engine.name;
+      const meta = lookupEngineMetadata(model, d.engine.ratedHp);
+      selectedEngineType = meta.engineType;
+      const rec = recommendedEnginePlacement(
+        d.aircraftType,
+        meta.engineType,
+        number,
+        d.mtowLb
+      );
+      const validMounts = allowedMounts(number, meta.engineType);
+      const chosenMount = choices.entries?.["engines.mount"] as
+        | EngineMount
+        | undefined;
+      const mount: EngineMount =
+        chosenMount && validMounts.includes(chosenMount)
+          ? chosenMount
+          : rec.mount;
+
       fact("Model", model);
-      const x = field("x", "Propeller plane", lengthHint, signed),
+      fact(
+        "Category",
+        meta.engineType === "piston"
+          ? meta.cylinders
+            ? `Opposed piston (${meta.cylinders}-cyl)`
+            : "Piston"
+          : meta.engineType === "turboprop"
+            ? "Turboprop"
+            : "Turbofan"
+      );
+      fact("Mount", MOUNT_LABELS[mount], `${rec.rule} ${rec.citation}`);
+
+      for (const alt of validMounts) {
+        if (alt !== mount)
+          s.actions?.push({
+            label: `Use ${MOUNT_LABELS[alt].toLowerCase()}`,
+            run: () => write({ "engines.mount": alt }),
+          });
+      }
+
+      const x = field(
+          "x",
+          meta.engineType === "turbofan" ? "Inlet plane" : "Propeller plane",
+          lengthHint,
+          signed
+        ),
         y = field("y", "Shaft height", heightHint, signed);
       const z =
         number === 2
@@ -399,13 +454,16 @@ export function assemble(
             )
           : 0;
       const known = model === "O-320-D2J";
+      const estimate = known ? null : estimateEngineEnvelope(meta);
       const size: Point = known
         ? [29.05 * inch, 23 * inch, 32.24 * inch]
         : (["Length", "Height", "Width"].map((key) =>
             field(
               model + key,
               key,
-              "Overall engine dimension including accessories for the selected model."
+              estimate
+                ? `Overall engine dimension including accessories. ${estimate.citation}`
+                : "Overall engine dimension including accessories for the selected model."
             )
           ) as Point);
       if (known)
@@ -414,20 +472,46 @@ export function assemble(
           "29.05 × 23 × 32.24 in",
           "Lycoming O-320 Series Operator’s Manual, Table 1, p. 1-3, D2J."
         );
+      else if (estimate) {
+        fact("Raymer estimate", estimate.summary, estimate.citation);
+        s.actions?.push({
+          label: "Apply Raymer envelope",
+          run: () =>
+            write({
+              ["engines." + model + "Length"]: estimate.lengthM.toFixed(3),
+              ["engines." + model + "Height"]: estimate.heightM.toFixed(3),
+              ["engines." + model + "Width"]: estimate.widthM.toFixed(3),
+            }),
+        });
+      }
       if (model === "O-200-A")
         s.notes.push(
-          "EASA IM.E.101 issue 3, p. 6 gives inconsistent length units for the O-200-A. Use your installation drawing."
+          "EASA IM.E.101 issue 3, p. 6 gives inconsistent length units for the O-200-A. Use your installation drawing or the Raymer statistical estimate."
         );
       if (resolved(...size, x, y, z)) {
+        const firewallX =
+          mount === "nose-buried" ? estimatedFirewallX(x, size[0]) : undefined;
         scene.engines = (number === 2 ? [-1, 1] : [0]).map((side) => ({
           at: [x, y, side * z],
           size,
-          cylinders: known || model === "O-200-A" ? 4 : undefined,
+          cylinders: meta.cylinders,
+          kind: meta.engineType,
+          mount,
+          firewallX,
         }));
         s.ready = true;
+        if (firewallX !== undefined)
+          fact(
+            "Est. firewall",
+            metres(firewallX),
+            "Gudmundsson (2013), ch. 7, Fig. 7-17, p. 212 recommends at least 6 in behind a piston engine for mounts and accessories; Raymer (6th ed., 2018), ch. 10, pp. 322–323, Fig. 10.27 places the engine roughly half its length ahead of the firewall."
+          );
       }
       s.notes.push(
-        "The envelope starts at the propeller plane. Mounts and accessory shapes are illustrative."
+        rec.rule,
+        meta.engineType === "turbofan"
+          ? "The envelope starts at the inlet lip. Nacelle and pylon contours are illustrative."
+          : "The envelope starts at the propeller plane. Mounts and accessory shapes are illustrative."
       );
     } else if (number > 2)
       s.notes.push(
@@ -436,36 +520,44 @@ export function assemble(
   }
   {
     const { s, need, field, fact, resolved } = part("prop", "Propellers");
-    const diameter =
-      need(d.diameter, "propeller diameter", "performance/take-off") * M_PER_FT;
-    const hub = need(
-      d.hub,
-      "hub diameter ratio",
-      "performance/take-off",
-      positive.lt(1)
-    );
-    const blades = field(
-      "blades",
-      "Blade count",
-      "Whole number of blades per propeller. The viewer supports up to 32.",
-      count.positive().max(32),
-      ""
-    );
-    if (!scene.engines)
-      s.missing.push({ path: "aircraft-layout", label: "engine installation" });
-    if (d.engine?.name === "O-320-D2J")
-      s.notes.push(
-        "Cessna 172P landplane, Pilot’s Operating Handbook (1981), §1. McCauley two-blade, 74–75 in diameter."
+    if (selectedEngineType === "turbofan") {
+      s.notes.push("Turbofan engine selected. Propellers do not apply.");
+    } else {
+      const diameter =
+        need(d.diameter, "propeller diameter", "performance/take-off") *
+        M_PER_FT;
+      const hub = need(
+        d.hub,
+        "hub diameter ratio",
+        "performance/take-off",
+        positive.lt(1)
       );
-    if (d.engine?.name === "O-200-A")
-      s.notes.push(
-        "Cessna 150M, Pilot’s Operating Handbook (1976), §1. Two blades, 67.5–69 in diameter."
+      const blades = field(
+        "blades",
+        "Blade count",
+        "Whole number of blades per propeller. The viewer supports up to 32.",
+        count.positive().max(32),
+        ""
       );
-    if (scene.engines && resolved(diameter, hub, blades)) {
-      scene.prop = { diameter, hub: hub * diameter, blades };
-      s.ready = true;
-      fact("Diameter", metres(diameter));
-      s.notes.push("Blade sections and pitch are illustrative.");
+      if (!scene.engines)
+        s.missing.push({
+          path: "aircraft-layout",
+          label: "engine installation",
+        });
+      if (d.engine?.name === "O-320-D2J")
+        s.notes.push(
+          "Cessna 172P landplane, Pilot’s Operating Handbook (1981), §1. McCauley two-blade, 74–75 in diameter."
+        );
+      if (d.engine?.name === "O-200-A")
+        s.notes.push(
+          "Cessna 150M, Pilot’s Operating Handbook (1976), §1. Two blades, 67.5–69 in diameter."
+        );
+      if (scene.engines && resolved(diameter, hub, blades)) {
+        scene.prop = { diameter, hub: hub * diameter, blades };
+        s.ready = true;
+        fact("Diameter", metres(diameter));
+        s.notes.push("Blade sections and pitch are illustrative.");
+      }
     }
   }
   {
@@ -576,10 +668,11 @@ export function assemble(
         );
     }
     s.notes.push(
-      "All three wheels use the tyre size from Drag. Legs are shown vertical and unloaded."
+      "All three wheels use the tyre size from Drag. Legs are shown vertical and unloaded.",
+      "Single-engine tractors commonly attach the nose gear to the firewall (Sadraey, 2012, ch. 8, Fig. 8.17, p. 450). FAR 23.925 requires at least 7 in propeller ground clearance for nose-wheel gear, 9 in for tailwheel gear, and 18 in over water."
     );
   }
-  return { scene, sections, finish, warnings: checks(scene) };
+  return { scene, sections, finish, warnings: checks(scene, d.aircraftType) };
 }
 
 export function useLayout(projectId: string): Layout {
