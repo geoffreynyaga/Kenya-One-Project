@@ -114,60 +114,54 @@ function renderValidTakeoff() {
   );
 }
 
+const result = (label: string) =>
+  screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+
+/** What the blocked result lists under one sheet. */
+const needsUnder = (sheet: string) =>
+  screen.getByText(sheet, { selector: "section dt" }).nextElementSibling;
+
 describe("TakeOff", () => {
   it("withholds every result on a fresh install", () => {
     renderFreshTakeoff();
 
-    expect(screen.getByText("CALCULATION UNAVAILABLE")).toBeInTheDocument();
-    expect(screen.queryByText("GROUND RUN · THREE METHODS")).toBeNull();
     expect(
-      screen.getByText("TAKE-OFF DISTANCE").nextElementSibling
-    ).toHaveTextContent("—");
+      screen.getByRole("heading", { name: "This result waits for:" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Ground run by three methods")).toBeNull();
+    expect(screen.queryByText("Takeoff distance")).toBeNull();
     expect(
       document.querySelector("#to-propellerDiameterFt")
     ).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("sends the reader to the stage that owns each missing quantity", () => {
+  it("sends the reader to the sheet that settles each missing quantity", () => {
     renderFreshTakeoff();
 
-    // The run efficiency is carried from Sref and starts unresolved, so the
-    // sheet has to name it and say where it is entered. Naming Take-off, where
-    // the row is read-only, is what sent readers looking on the wrong sheet.
-    expect(
-      screen.getByText("Confirm Propeller efficiency on the run in SREF & POWER")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Confirm Maximum take-off weight in MTOW & WEIGHTS")
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/in its owning stage/)).toBeNull();
+    // The run efficiency is entered on Wing area and is read-only here.
+    expect(needsUnder("Wing area")).toHaveTextContent(/efficiency on the run/i);
+    expect(needsUnder("Takeoff weight")).toHaveTextContent(/takeoff weight/i);
   });
 
-  it("marks unresolved carried inputs as provisional", () => {
+  it("never shows the value of a carried input before it is confirmed", () => {
     renderFreshTakeoff();
 
-    fireEvent.click(screen.getByText("CARRIED · UPSTREAM"));
+    fireEvent.click(screen.getByText("From other sheets"));
 
-    expect(screen.getByText("Wing area")).toBeInTheDocument();
-    expect(screen.getByText("Design weight")).toBeInTheDocument();
-    expect(screen.getByText("Installed power")).toBeInTheDocument();
-    expect(screen.getByText("ηp at cruise")).toBeInTheDocument();
-    expect(screen.getByText("ηp on the run")).toBeInTheDocument();
+    for (const label of [
+      "Wing area",
+      "Design weight",
+      "Installed power",
+      "Efficiency at cruise",
+      "Efficiency on the run",
+    ])
+      expect(screen
+          .getByText(label, { selector: "form span" })
+          .closest(".shadow-carried")).toHaveTextContent(
+        "Not confirmed"
+      );
     expect(document.querySelector("#to-propEfficiencyCruise")).toBeNull();
     expect(document.querySelector("#to-propEfficiencyTakeoff")).toBeNull();
-    expect(screen.getAllByText("PROVISIONAL").length).toBeGreaterThan(0);
-  });
-
-  it("never displays a numeric zero for take-off efficiency", () => {
-    renderFreshTakeoff();
-    fireEvent.click(screen.getByText("CARRIED · UPSTREAM"));
-
-    // Sref seeds this one, so it is a provisional estimate rather than a
-    // missing number — but it stays a dash here until Sref is confirmed.
-    const row = screen.getByText("ηp on the run").closest("div")!;
-    expect(within(row).getByText("PROVISIONAL")).toBeInTheDocument();
-    expect(within(row).getByText("—")).toBeInTheDocument();
-    expect(within(row).queryByText("0.0000")).toBeNull();
   });
 
   it("offers a selected-engine diameter estimate as provisional", () => {
@@ -175,16 +169,18 @@ describe("TakeOff", () => {
     const input = container.querySelector<HTMLInputElement>(
       "#to-propellerDiameterFt"
     )!;
-    const row = input.closest("label")!;
+    const row = input.parentElement!.parentElement!;
 
     expect(Number(input.value)).toBeCloseTo(5.86, 2);
-    expect(within(row).getByText("PROVISIONAL")).toBeInTheDocument();
+    expect(within(row).getByText("Estimate.")).toBeInTheDocument();
     expect(
       openHint(within(row).getByTestId("help-to-propellerDiameterFt"))
     ).toHaveTextContent("5.49–6.23 ft");
 
-    fireEvent.blur(input);
-    expect(within(row).queryByText("PROVISIONAL")).toBeNull();
+    fireEvent.click(
+      within(row).getByRole("button", { name: "Confirm Propeller diameter" })
+    );
+    expect(within(row).queryByText("Estimate.")).toBeNull();
   });
 
   it("shows the three ground runs, integration first", () => {
@@ -198,36 +194,30 @@ describe("TakeOff", () => {
     expect(within(rows[2]).getByText("Rapid estimation")).toBeInTheDocument();
   });
 
-  it("moves the take-off distance when the propeller grows", () => {
+  it("moves the takeoff distance when the propeller grows", () => {
     const { container } = renderValidTakeoff();
 
-    const before =
-      screen.getByText("TAKE-OFF DISTANCE").nextElementSibling?.textContent;
-
+    const before = result("Takeoff distance");
     const diameter = container.querySelector("#to-propellerDiameterFt")!;
     fireEvent.change(diameter, { target: { value: "8" } });
 
-    const after =
-      screen.getByText("TAKE-OFF DISTANCE").nextElementSibling?.textContent;
-    expect(after).not.toEqual(before);
+    expect(result("Takeoff distance")).not.toEqual(before);
   });
 
   it("tabulates every integration step, and marks the one the run is read off", () => {
     const { container } = renderValidTakeoff();
 
-    const table = container.querySelector("details table")!;
+    const table = container.querySelector("main > div details table")!;
     const rows = table.querySelectorAll("tbody tr");
     expect(rows.length).toBeGreaterThanOrEqual(37);
 
-    const marked = table.querySelectorAll("tbody tr.bg-accent-wash");
+    const marked = table.querySelectorAll("tbody tr.bg-studio-fill");
     expect(marked).toHaveLength(1);
 
     const num = (text: string | null | undefined) =>
       Number((text ?? "").replace(/[^0-9.]/g, ""));
     const distance = num(marked[0].querySelectorAll("td")[4].textContent);
-    const groundRun = num(
-      screen.getByText("GROUND RUN").nextElementSibling?.textContent
-    );
+    const groundRun = num(result("Ground run"));
     // Summary rounds to feet; the table rounds to tenths.
     expect(distance).toBeCloseTo(groundRun, 0);
   });
@@ -238,7 +228,7 @@ describe("TakeOff", () => {
     const tooltips = container.querySelectorAll('[role="tooltip"]');
     tooltips.forEach((tooltip) => tooltip.remove());
 
-    expect(container.textContent ?? "").not.toMatch(/WORKBOOK/);
+    expect(container.textContent ?? "").not.toMatch(/workbook/i);
   });
 
   it("marks missing entries and withholds results", () => {
@@ -252,18 +242,15 @@ describe("TakeOff", () => {
     expect(diameter).toHaveAttribute("aria-invalid", "true");
     expect(screen.getAllByText("Use a value greater than 0.").length).toBeGreaterThan(0);
     expect(
-      screen.getByText("CALCULATION UNAVAILABLE")
+      screen.getByRole("heading", { name: "This result waits for:" })
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("TAKE-OFF DISTANCE").nextElementSibling
-    ).toHaveTextContent("—");
-    expect(screen.queryByText("GROUND RUN · THREE METHODS")).toBeNull();
+    expect(screen.queryByText("Takeoff distance")).toBeNull();
+    expect(screen.queryByText("Ground run by three methods")).toBeNull();
   });
 
-  it("moves chart explanations into explainer tooltips", () => {
+  it("explains a chart in its tooltip", () => {
     renderValidTakeoff();
 
-    expect(screen.getAllByText("EXPLAINER")).toHaveLength(3);
     expect(
       openHint(screen.getByTestId("help-to-thrust-explainer"))
     ).toHaveTextContent("fitted propeller model");

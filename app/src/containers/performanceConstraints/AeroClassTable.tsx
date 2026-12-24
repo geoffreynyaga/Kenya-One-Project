@@ -1,42 +1,18 @@
-/*
- * Gundmundsson Table 3-1, on the sheet that needs it.
- *
- * His note (4) on p. 61 is the reason this is here: at this stage the
- * geometry that would produce CDmin, CD_TO and CL_TO does not exist yet, so
- * the designer is told to look at aircraft in the same class. This is that
- * lookup, beside the three fields it is about.
- *
- * Read-only reference. Nothing on this sheet reads a default from it — a
- * range says whether a typed number is plausible, which is not the same as
- * supplying one.
- */
-
 import { useQuery } from "@tanstack/react-query";
 
-import { aeroClassKeys, type AeroClass } from "../../api/aeroClasses";
+import { aeroClassKeys } from "../../api/aeroClasses";
 import { getCalculationClient } from "../../api/client";
+import { DataTable } from "../../components/sheet/DataTable";
 
 const range = (low: number, high: number) =>
-  `${low.toFixed(3)}–${high.toFixed(3)}`;
+  `${low.toFixed(3)} to ${high.toFixed(3)}`;
 
-function Row({ row }: { row: AeroClass }) {
-  return (
-    <tr>
-      <td className="border-b border-rule-hair px-[10px] py-[6px] text-ink-body">
-        {row.label}
-      </td>
-      <td className="whitespace-nowrap border-b border-rule-hair px-[10px] py-[6px] text-right text-ink">
-        {range(row.cd_min_low, row.cd_min_high)}
-      </td>
-      <td className="whitespace-nowrap border-b border-rule-hair px-[10px] py-[6px] text-right text-ink">
-        {range(row.cd_takeoff_low, row.cd_takeoff_high)}
-      </td>
-      <td className="whitespace-nowrap border-b border-rule-hair px-[10px] py-[6px] text-right text-ink">
-        ≈{row.cl_takeoff}
-      </td>
-    </tr>
-  );
-}
+const COLUMNS = [
+  { id: "label", header: "Class" },
+  { id: "cdMin", header: "Minimum drag" },
+  { id: "cdTakeoff", header: "Takeoff drag" },
+  { id: "clTakeoff", header: "Takeoff lift" },
+];
 
 export function AeroClassTable() {
   const classes = useQuery({
@@ -45,58 +21,39 @@ export function AeroClassTable() {
     staleTime: 24 * 60 * 60 * 1000,
   });
 
-  if (classes.isPending) {
+  if (classes.isPending)
     return (
-      <p
-        className="px-[18px] pb-3 font-mono text-[10px] tracking-band text-ink-faint"
-        role="status"
-      >
-        LOADING TABLE 3-1…
+      <p className="m-0 px-5 pb-4" role="status">
+        Loading typical values…
       </p>
     );
-  }
 
-  if (classes.isError || !classes.data) {
+  if (classes.isError || !classes.data)
     return (
-      <p className="px-[18px] pb-3 font-mono text-[10px] leading-[1.6] tracking-band text-ink-faint">
-        TABLE 3-1 UNAVAILABLE. The three take-off coefficients can still be
-        typed; only the plausibility ranges are missing.
+      <p className="m-0 px-5 pb-4">
+        Typical values could not be loaded. You can still type the takeoff
+        coefficients.
       </p>
     );
-  }
 
   return (
-    <div className="px-[18px] pb-3">
-      <div className="overflow-x-auto border border-rule-mid bg-field">
-        <table
-          aria-label="Typical aerodynamic characteristics by class"
-          className="w-full border-collapse text-left font-mono text-[10.5px]"
-        >
-          <thead className="bg-ink text-tag tracking-band text-panel">
-            <tr>
-              <th className="px-[10px] py-[6px] font-medium">CLASS</th>
-              <th className="px-[10px] py-[6px] text-right font-medium">
-                CDmin
-              </th>
-              <th className="px-[10px] py-[6px] text-right font-medium">
-                CD·TO
-              </th>
-              <th className="px-[10px] py-[6px] text-right font-medium">
-                CL·TO
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {classes.data.map((row) => (
-              <Row key={row.value} row={row} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-[7px] font-mono text-[10px] leading-[1.6] tracking-band text-ink-faint">
-        TAKE-OFF VALUES ASSUME FLAPS SET, AND ARE GROUND-ATTITUDE FIGURES · THE
-        BIPLANE ROW ASSUMES NO FLAPS
+    <>
+      <DataTable
+        columns={COLUMNS}
+        rows={classes.data.map((row) => ({
+          id: row.value,
+          cells: {
+            label: row.label,
+            cdMin: range(row.cd_min_low, row.cd_min_high),
+            cdTakeoff: range(row.cd_takeoff_low, row.cd_takeoff_high),
+            clTakeoff: `about ${row.cl_takeoff}`,
+          },
+        }))}
+      />
+      <p className="m-0 border-t border-studio-fill px-5 py-3 text-small text-ink-muted">
+        Coefficients, from Gudmundsson Table 3-1. Takeoff values are at the
+        ground attitude with flaps set. The biplane row has no flaps.
       </p>
-    </div>
+    </>
   );
 }

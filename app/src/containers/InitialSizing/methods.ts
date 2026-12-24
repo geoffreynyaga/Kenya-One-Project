@@ -8,7 +8,6 @@
  */
 
 import type { WeightMethod } from "../../components/chart/WeightChart";
-import tokens from "../../design-tokens";
 import { toNumber } from "./format";
 import type { ServerData } from "./types";
 
@@ -24,14 +23,6 @@ export interface MethodSpec {
     | "gudmundssonIntersect"
     | "roskamIntersect"
     | "sadraeyIntersect";
-  /** Guess weight at that crossing. */
-  index: "raymer_idx" | "gudmundsson_idx" | "roskam_idx" | "sadraey_idx";
-  /**
-   * How the curve reads when another method is primary. Comparison series rank
-   * by weight and dash, never by hue, so each one stays tellable apart on the
-   * figure whichever method the reader promotes.
-   */
-  compare: { color: string; dash?: "dash" };
 }
 
 export const METHODS: MethodSpec[] = [
@@ -39,29 +30,21 @@ export const METHODS: MethodSpec[] = [
     name: "Raymer",
     curve: "wtoYaxisRaymer",
     intersect: "raymerIntersect",
-    index: "raymer_idx",
-    compare: { color: tokens.colors.series.compare },
   },
   {
     name: "Gudmundsson",
     curve: "wtoYaxisGud",
     intersect: "gudmundssonIntersect",
-    index: "gudmundsson_idx",
-    compare: { color: tokens.colors.series.compare, dash: "dash" },
   },
   {
     name: "Roskam",
     curve: "wtoYaxisRoskam",
     intersect: "roskamIntersect",
-    index: "roskam_idx",
-    compare: { color: tokens.colors.series.faint },
   },
   {
     name: "Sadraey",
     curve: "wtoYaxisSadraey",
     intersect: "sadraeyIntersect",
-    index: "sadraey_idx",
-    compare: { color: tokens.colors.series.faint, dash: "dash" },
   },
 ];
 

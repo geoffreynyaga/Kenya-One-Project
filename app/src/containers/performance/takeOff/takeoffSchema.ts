@@ -41,7 +41,7 @@ export const takeoffInputsSchema = z
     clMax: positive("Maximum lift coefficient"),
     stallSpeedKcas: positive("Stall speed"),
     groundFrictionCoefficient: nonnegative("Rolling friction"),
-    cdTakeoff: nonnegative("Take-off drag coefficient"),
+    cdTakeoff: nonnegative("Takeoff drag coefficient"),
     seaLevelDensity: positive("Air density"),
   })
   .superRefine((inputs, context) => {

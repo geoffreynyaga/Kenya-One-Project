@@ -10,6 +10,7 @@
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 
+import { upstreamWaiting, type Waiting } from "../../../components/sheet/waiting";
 import {
   approachSpeedRatioAtom,
   cdTakeoffAtom,
@@ -85,7 +86,8 @@ const IDLE_FIELDS: IdleField[] = ["idlePropEfficiency", "idlePowerBhp"];
 export interface LandingSheet {
   inputs: LandingInputs;
   engine: SelectedEngine | null;
-  unresolvedUpstream: string[];
+  /** What other sheets still owe this one. */
+  waiting: Waiting[];
   quantityStatus: (key: string) => QuantityStatus;
   entryText: (field: EntryField) => string;
   entryError: (field: EntryField) => string | null;
@@ -180,7 +182,7 @@ export function useLandingSheet(): LandingSheet {
       CONFIGURATION_FIELDS.includes(field as ConfigurationField) &&
       required[field as RequiredField] === null
     ) {
-      return "Confirm or replace this provisional value.";
+      return "Confirm or replace this estimate.";
     }
     return null;
   };
@@ -199,7 +201,7 @@ export function useLandingSheet(): LandingSheet {
   };
 
   const requiredShared = [
-    ["mtowLb", "maximum take-off weight"],
+    ["mtowLb", "maximum takeoff weight"],
     ["fuelFraction", "mission fuel fraction"],
     ["approachSpeedRatio", "approach speed ratio"],
     ["propellerDiameterFt", "propeller diameter"],
@@ -209,16 +211,13 @@ export function useLandingSheet(): LandingSheet {
   return {
     inputs,
     engine,
-    unresolvedUpstream: [
-      ...(!committedStages.mtow ? ["Confirm MTOW & WEIGHTS"] : []),
-      ...(!committedStages.sref ? ["Confirm SREF & POWER"] : []),
-      ...(engine === null ? ["Select an engine in SREF & POWER"] : []),
-      ...requiredShared.flatMap(([key, label]) =>
-        sharedNumericQuantity(quantityStatuses, key, 0).status === "confirmed"
-          ? []
-          : [`Confirm ${label} in its owning stage`]
-      ),
-    ],
+    waiting: upstreamWaiting({
+      committed: committedStages,
+      engine,
+      quantities: requiredShared,
+      stages: ["mtow", "sref"],
+      statuses: quantityStatuses,
+    }),
     quantityStatus: (key) => {
       if (key === "installedPowerBhp") {
         return engine === null ? "unresolved" : "confirmed";

@@ -1041,7 +1041,6 @@ export default function SrefDesign() {
     const statuses = specs.map(fieldStatus);
     return (
       <InputSection
-        count={specs.length}
         onToggle={(open) => toggleSection(key, open)}
         open={view.openSections.includes(key)}
         provisional={statuses.filter((s) => s === "provisional").length}

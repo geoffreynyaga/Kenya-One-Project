@@ -161,7 +161,7 @@ describe("missionCompute parity with PERFORMANCE SIZING sheet", () => {
     const curves = missionCurves(inputs, deriveMission(inputs));
     const verdict = missionVerdict(curves, inputs.desiredWingLoading, 508.69565217391306);
 
-    expect(verdict.bindingLabel).toBe("RATE OF CLIMB");
+    expect(verdict.bindingLabel).toBe("Rate of climb");
     // The climb phase demands ~499.5 hp sea-level at the design point —
     // the thinnest margin over the installed 508.7 hp, which is what the
     // workbook's certification note is about.

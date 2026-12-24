@@ -1,14 +1,15 @@
 /*
- * File: app/src/containers/InitialSizing/VariantsRail.tsx
- * Project: Ostrich
- * -----
  * MIT License
  *
  * Copyright (c) 2020 KENYA ONE PROJECT
  */
 
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useStore } from "jotai";
+import { useState } from "react";
 
+import type { WeightMethod } from "../../components/chart/WeightChart";
+import { QUIET_BUTTON } from "../../components/sheet/quietButton";
+import { Attention } from "../../components/sheet/SheetFrame";
 import {
   committedStagesAtom,
   cruiseFractionAtom,
@@ -18,217 +19,175 @@ import {
   mtowLbAtom,
   passengerCountAtom,
   pilotCountAtom,
-  quantityStatusesAtom,
   propEfficiencyCruiseAtom,
+  quantityStatusesAtom,
   sharedNumericQuantity,
 } from "../../domain/atoms";
-import { formatDelta, formatValue, toNumber } from "./format";
-import { METHODS, MethodName } from "./methods";
+import type { MethodName } from "./methods";
+import type { ServerData } from "./types";
 
-interface Props {
-  data: {
-    raymerIntersect?: number | number[];
-    gudmundssonIntersect?: number | number[];
-    roskamIntersect?: number | number[];
-    sadraeyIntersect?: number | number[];
-    /** How each method split the weight it solved, keyed in lower case. */
-    emptyWeightFraction?: Record<string, number>;
-    fuelFraction?: Record<string, number>;
-    cruiseFraction?: number;
-  };
-  primary: MethodName;
-  onSelectPrimary: (method: MethodName) => void;
-  mission?: {
-    designRangeKm: number;
-    passengerCount: number;
-    pilotCount: number;
-    propEfficiencyCruise: number;
-  };
+const pounds = (value: number) =>
+  `${Math.round(value).toLocaleString("en-US")} lb`;
+
+/** Everything a chosen weight settles for later sheets. */
+const SETTLED = {
+  emptyWeightFraction: emptyWeightFractionAtom,
+  fuelFraction: fuelFractionAtom,
+  cruiseFraction: cruiseFractionAtom,
+  designRangeKm: designRangeKmAtom,
+  passengerCount: passengerCountAtom,
+  pilotCount: pilotCountAtom,
+  propEfficiencyCruise: propEfficiencyCruiseAtom,
+};
+
+type Settled = Partial<Record<keyof typeof SETTLED, number>>;
+
+export interface SizedMission {
+  designRangeKm: number;
+  passengerCount: number;
+  pilotCount: number;
+  propEfficiencyCruise: number;
 }
 
 /**
- * The spine of the sheet: every fuel-fraction method the discipline offers,
- * with its number, one marked primary, and an explicit statement of which
- * value moves to the next sheet.
- *
- * Which method is primary is the reader's call — the four disagree by design,
- * and the sheet has no standing to insist on Raymer for an airframe the reader
- * knows better. Picking a row promotes it on the figure, re-bases the deltas,
- * and is what carrying forward will write.
- *
- * "Carried forward" used to be a label and nothing more — the number stayed on
- * this page while Sheet 02 sized against a weight typed into the workbook
- * years ago. Carrying it forward now actually writes the shared quantity, and
- * the rail shows what the later sheets currently hold so a divergence is
- * visible rather than silent.
+ * Hands the chosen weight, and the fractions and mission behind it, to later
+ * sheets. Says what they use now, so a difference is never silent.
  */
-export default function VariantsRail(props: Props) {
-  const [carried, setCarried] = useAtom(mtowLbAtom);
-  const setCommitted = useSetAtom(committedStagesAtom);
-  const setEmptyWeightFraction = useSetAtom(emptyWeightFractionAtom);
-  const setFuelFraction = useSetAtom(fuelFractionAtom);
-  const setCruiseFraction = useSetAtom(cruiseFractionAtom);
-  const setDesignRange = useSetAtom(designRangeKmAtom);
-  const setCruisePropEfficiency = useSetAtom(propEfficiencyCruiseAtom);
-  const setPassengerCount = useSetAtom(passengerCountAtom);
-  const setPilotCount = useSetAtom(pilotCountAtom);
-  const quantityStatuses = useAtomValue(quantityStatusesAtom);
+export function CarryForward({
+  data,
+  methods,
+  chosen,
+  mission,
+}: {
+  data: Pick<
+    ServerData,
+    "emptyWeightFraction" | "fuelFraction" | "cruiseFraction"
+  >;
+  methods: readonly WeightMethod[];
+  chosen: MethodName;
+  mission?: SizedMission;
+}) {
+  const store = useStore();
+  const carried = useAtomValue(mtowLbAtom);
+  const statuses = useAtomValue(quantityStatusesAtom);
+  const [undo, setUndo] = useState<{ weight: number; run: () => void }>();
+  const weight = methods.find(({ name }) => name === chosen)?.weight;
+  if (weight === undefined) return null;
 
-  const methods = METHODS.map((method) => ({
-    name: method.name,
-    value: toNumber(props.data[method.intersect]),
-    primary: method.name === props.primary,
-  }));
-
-  const primaryValue = methods.find((m) => m.primary)?.value;
-
-  const solved = methods
-    .map((m) => m.value)
-    .filter((v): v is number => v !== undefined);
-
-  const mean = solved.length
-    ? solved.reduce((sum, v) => sum + v, 0) / solved.length
-    : undefined;
-
-  const spread = solved.length
-    ? Math.max(...solved) - Math.min(...solved)
-    : undefined;
-
-  const spreadPercent =
-    spread !== undefined && mean ? ((spread / mean) * 100).toFixed(1) : undefined;
-
-  // A pound either way is rounding, not a disagreement.
-  const diverged =
-    primaryValue !== undefined && Math.abs(primaryValue - carried) > 1;
-  const linkedMissionUnconfirmed = [
-    "emptyWeightFraction",
-    "fuelFraction",
-    "cruiseFraction",
-    "designRangeKm",
-    "passengerCount",
-    "pilotCount",
-    "propEfficiencyCruise",
-  ].some(
-    (key) =>
-      sharedNumericQuantity(quantityStatuses, key, 0).status !== "confirmed"
+  // A pound either way is rounding.
+  const differs = Math.abs(weight - carried) > 1;
+  const unsettled = Object.keys(SETTLED).some(
+    (key) => sharedNumericQuantity(statuses, key, 0).status !== "confirmed"
   );
 
+  const settle = () => {
+    const before = {
+      weight: carried,
+      values: Object.values(SETTLED).map((shared) => store.get(shared)),
+      statuses,
+      committed: store.get(committedStagesAtom),
+    };
+    const method = chosen.toLowerCase();
+    const settled: Settled = {
+      emptyWeightFraction: data.emptyWeightFraction?.[method],
+      fuelFraction: data.fuelFraction?.[method],
+      cruiseFraction: data.cruiseFraction,
+      ...mission,
+    };
+    store.set(mtowLbAtom, weight);
+    for (const [key, value] of Object.entries(settled))
+      if (value !== undefined)
+        store.set(SETTLED[key as keyof typeof SETTLED], value);
+    store.set(committedStagesAtom, (now) => ({ ...now, mtow: true }));
+    setUndo({
+      weight: before.weight,
+      run: () => {
+        store.set(mtowLbAtom, before.weight);
+        Object.values(SETTLED).forEach((shared, i) =>
+          store.set(shared, before.values[i])
+        );
+        // Last, because writing a value confirms it.
+        store.set(quantityStatusesAtom, before.statuses);
+        store.set(committedStagesAtom, before.committed);
+        setUndo(undefined);
+      },
+    });
+  };
+
+  if (differs || unsettled)
+    return (
+      <Attention
+        title={
+          differs
+            ? `Later sheets still use ${pounds(carried)}`
+            : "Later sheets wait for this mission"
+        }
+        action={`Use ${pounds(weight)}`}
+        onAction={settle}
+      >
+        This sheet now gives {pounds(weight)} by {chosen}.
+      </Attention>
+    );
   return (
-    <div className="flex min-h-0 flex-col border-l border-rule-mid bg-panel">
-      <div className="flex items-baseline justify-between px-[18px] pb-[10px] pt-4">
-        <span className="font-mono text-label font-medium tracking-label text-ink-label">
-          VARIANTS
-        </span>
-        <span className="font-mono text-label text-accent">
-          {methods.length} METHODS
-        </span>
-      </div>
-
-      {methods.map((method) => (
+    <div className="px-5 py-[18px]">
+      <h2 className="m-0 text-[16px] font-semibold text-ink">
+        Later sheets use {pounds(carried)}
+      </h2>
+      {undo ? (
         <button
-          aria-pressed={method.primary}
-          key={method.name}
-          className={`block w-full border-t border-rule-soft px-[18px] py-[11px] text-left transition-colors ${
-            method.primary
-              ? "bg-accent-wash shadow-carried"
-              : "hover:bg-white/70"
-          }`}
           type="button"
-          onClick={() => props.onSelectPrimary(method.name)}
+          className={`${QUIET_BUTTON} mt-3`}
+          onClick={undo.run}
         >
-          <div className="mb-[7px] flex items-baseline justify-between">
-            <span className="text-body">{method.name}</span>
-            <span
-              className={`font-mono text-value font-medium ${
-                method.primary ? "text-accent" : "text-ink"
-              }`}
-            >
-              {formatValue(method.value)}
-              {method.value !== undefined && (
-                <span className="text-ink-faint"> lbf</span>
-              )}
-            </span>
-          </div>
-          <div className="font-mono text-micro text-ink-faint">
-            {method.primary ? "PRIMARY" : formatDelta(method.value, primaryValue)}
-          </div>
+          {Math.abs(undo.weight - carried) > 1
+            ? `Go back to ${pounds(undo.weight)}`
+            : "Undo"}
         </button>
-      ))}
-
-      {/* Carrying forward sits with the methods, not at the foot of a tall
-          rail where it scrolled out of sight. */}
-      {primaryValue !== undefined && (diverged || linkedMissionUnconfirmed) ? (
-        <div className="flex flex-col gap-[9px] border-t border-rule-mid px-[18px] py-[14px]">
-          {diverged ? (
-            <p className="text-note leading-5 text-accent-dark">
-              Sheet 02 is sizing against {formatValue(carried)} lbf, not the{" "}
-              {formatValue(primaryValue)} lbf solved here.
-            </p>
-          ) : null}
-          <button
-            className="border border-accent bg-accent px-3 py-[8px] font-mono text-[10.5px] font-medium tracking-band text-white transition-colors hover:bg-accent-dark"
-            onClick={() => {
-              setCarried(primaryValue);
-              // The weight alone is half of what this method decided; the
-              // split it made is the other half, and Sheet 04 checks its
-              // component buildup against that empty weight.
-              const key = props.primary.toLowerCase();
-              const emptyFraction = props.data.emptyWeightFraction?.[key];
-              const fuel = props.data.fuelFraction?.[key];
-              if (emptyFraction !== undefined) {
-                setEmptyWeightFraction(emptyFraction);
-              }
-              if (fuel !== undefined) setFuelFraction(fuel);
-              if (props.data.cruiseFraction !== undefined) {
-                setCruiseFraction(props.data.cruiseFraction);
-              }
-              if (props.mission) {
-                setDesignRange(props.mission.designRangeKm);
-                setPassengerCount(props.mission.passengerCount);
-                setPilotCount(props.mission.pilotCount);
-                setCruisePropEfficiency(props.mission.propEfficiencyCruise);
-              }
-              setCommitted((current) => ({ ...current, mtow: true }));
-            }}
-            type="button"
-          >
-            CARRY {formatValue(primaryValue)} LBF FORWARD
-          </button>
-        </div>
       ) : null}
-
-      <div className="mt-auto flex flex-col gap-[9px] border-t border-rule-mid px-[18px] py-[14px]">
-        <div className="flex justify-between font-mono text-note text-ink-label">
-          <span>MEAN</span>
-          <span className="text-ink">
-            {mean === undefined ? "—" : `${formatValue(mean)} lbf`}
-          </span>
-        </div>
-        <div className="flex justify-between font-mono text-note text-ink-label">
-          <span>SPREAD</span>
-          <span className="text-ink">
-            {spread === undefined
-              ? "—"
-              : `${formatValue(spread)} lbf · ±${spreadPercent}%`}
-          </span>
-        </div>
-        <div className="flex justify-between font-mono text-note text-ink-label">
-          <span>CARRIED FWD</span>
-          <span className="text-accent">{props.primary.toUpperCase()}</span>
-        </div>
-        <div className="flex justify-between font-mono text-note text-ink-label">
-          <span>LATER SHEETS USE</span>
-          <span className={diverged ? "text-accent-dark" : "text-ink"}>
-            {formatValue(carried)} lbf
-          </span>
-        </div>
-
-        {primaryValue !== undefined && !diverged ? (
-          <p className="font-mono text-micro text-ink-faint">
-            SHEET 02 IS SIZING AGAINST THIS WEIGHT
-          </p>
-        ) : null}
-      </div>
     </div>
+  );
+}
+
+/** Each method's weight. Choosing one makes it the design's own. */
+export function MethodList({
+  methods,
+  chosen,
+  onChoose,
+}: {
+  methods: readonly (WeightMethod & { name: MethodName })[];
+  chosen: MethodName;
+  onChoose: (method: MethodName) => void;
+}) {
+  const own = methods.find(({ name }) => name === chosen)?.weight;
+  const difference = (weight: number) => {
+    if (!own) return null;
+    const percent = ((weight - own) / own) * 100;
+    return `${percent < 0 ? "−" : "+"}${Math.abs(percent).toFixed(1)}%`;
+  };
+  return (
+    <section aria-label="Methods" className="px-3 pb-3 pt-[18px]">
+      <h2 className="m-0 px-2 pb-1 text-[16px] font-semibold text-ink">
+        Takeoff weight
+      </h2>
+      {[...methods]
+        .sort((a, b) => a.weight - b.weight)
+        .map(({ name, weight }) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={name === chosen}
+            onClick={() => onChoose(name)}
+            className={`grid min-h-[37px] w-full grid-cols-[1fr_auto_74px] items-center gap-3 rounded-md px-2 text-left text-ink hover:bg-studio-fill focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
+              name === chosen ? "font-semibold" : ""
+            }`}
+          >
+            {name}
+            <span className="text-small font-normal text-ink-muted">
+              {name === chosen ? null : difference(weight)}
+            </span>
+            <span className="text-right font-semibold">{pounds(weight)}</span>
+          </button>
+        ))}
+    </section>
   );
 }

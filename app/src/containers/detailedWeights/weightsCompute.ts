@@ -55,13 +55,13 @@ export const METHODS: readonly MethodKey[] = [
 ];
 
 export const METHOD_LABELS: Record<MethodKey, string> = {
-  raymer: "RAYMER",
-  roskam: "ROSKAM",
+  raymer: "Raymer",
+  roskam: "Roskam",
   usaf: "USAF",
-  torenbeek: "TORENBEEK",
-  sadraey: "SADRAEY",
-  cessna: "CESSNA",
-  nicolai: "NICOLAI",
+  torenbeek: "Torenbeek",
+  sadraey: "Sadraey",
+  cessna: "Cessna",
+  nicolai: "Nicolai",
 };
 
 export const COMPONENTS: readonly ComponentKey[] = [
@@ -825,7 +825,7 @@ export function weightsWarnings(result: WeightsResult): WeightsWarning[] {
       severity: "defect",
       cell: "L34 · O34",
       message:
-        "The MTOW loading case leaves oil out of its weight but keeps the oil " +
+        "The loading case at takeoff weight leaves oil out of its weight but keeps the oil " +
         "moment in its centre of gravity, so the CG is divided by a weight " +
         "lighter than the moment it was built from. Counting oil in both puts " +
         "the gross weight at 5724.93 lb and the CG about 9 mm forward.",
@@ -877,8 +877,8 @@ export function weightsWarnings(result: WeightsResult): WeightsWarning[] {
       message:
         `The detailed empty weight is ${(result.emptyWeightError * 100).toFixed(
           1
-        )}% off what Sheet 01 assumed. ` +
-        "Carry it back and re-converge.",
+        )}% off what the takeoff weight assumed. ` +
+        "Change the empty weight fraction there and size it again.",
     });
   }
 

@@ -3,6 +3,7 @@ import { useCallback } from "react";
 
 import { committedStagesAtom, confirmQuantitiesAtom } from "../../domain/atoms";
 import { Stage, STAGE_LABELS } from "../../domain/stages";
+import { Attention } from "./SheetFrame";
 
 /** Hoisted so the default does not change identity on every render. */
 const NO_QUANTITIES: string[] = [];
@@ -47,13 +48,7 @@ export function useStageCommit(
   };
 }
 
-/**
- * The confirm action at the foot of a sheet's input rail.
- *
- * Wing & Airfoil and Drag Analysis had no such action at all, so Cruise,
- * Climb, Range and Landing all sat behind a confirmation the reader could not
- * give anywhere in the app.
- */
+/** Says whether later sheets can use this one yet, and lets them. */
 export function StageCommitBar({
   stage,
   quantities,
@@ -66,30 +61,24 @@ export function StageCommitBar({
   onConfirm?: () => void;
 }) {
   const { confirmed, confirm } = useStageCommit(stage, quantities);
-  const label = STAGE_LABELS[stage];
 
-  return (
-    <div className="mt-4 px-[18px]">
-      <button
-        aria-pressed={confirmed}
-        className={`w-full border px-4 py-3 font-mono text-meta tracking-tab ${
-          confirmed
-            ? "border-rule bg-panel text-ink-faint"
-            : "border-accent bg-accent-wash text-accent hover:bg-accent hover:text-white"
-        }`}
-        onClick={() => {
-          onConfirm?.();
-          confirm();
-        }}
-        type="button"
-      >
-        CONFIRM {label}
-      </button>
-      <p className="pt-2 font-mono text-tag leading-[1.6] tracking-band text-ink-faint">
-        {confirmed
-          ? "CONFIRMED · EDITING ANY ENTRY WITHDRAWS IT"
-          : "DOWNSTREAM SHEETS WAIT ON THIS"}
+  if (confirmed)
+    return (
+      <p className="m-0 px-5 py-4">
+        Later sheets use these values. Changing an entry holds them back until
+        you confirm again.
       </p>
-    </div>
+    );
+  return (
+    <Attention
+      title="Later sheets wait for this one"
+      action={`Confirm ${STAGE_LABELS[stage].toLowerCase()}`}
+      onAction={() => {
+        onConfirm?.();
+        confirm();
+      }}
+    >
+      Check the entries and results, then confirm them.
+    </Attention>
   );
 }

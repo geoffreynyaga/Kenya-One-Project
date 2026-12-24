@@ -1,23 +1,22 @@
-import { ReactNode, useMemo } from "react";
-import Plotly from "plotly.js-basic-dist";
-import createPlotlyComponent from "react-plotly.js/factory";
+import { useMemo } from "react";
 
-import { FigureExplainer } from "../../../components/sheet/FigureExplainer";
-import { Hint, HintSpec } from "../../../components/sheet/Hint";
+import { SheetChart } from "../../../components/chart/SheetChart";
+import { Blocked } from "../../../components/sheet/Blocked";
+import { ResetButton } from "../../../components/sheet/EntryRow";
+import type { HintSpec } from "../../../components/sheet/Hint";
 import { InputSection } from "../../../components/sheet/InputSection";
+import { Figure, Notes, Panel } from "../../../components/sheet/Panel";
+import {
+  CarriedList,
+  entryWaiting,
+  SheetEntry,
+  type EntrySpec,
+} from "../../../components/sheet/SheetEntry";
+import { SheetFrame } from "../../../components/sheet/SheetFrame";
 import { ValueRow } from "../../../components/sheet/ValueRow";
-import tokens from "../../../design-tokens";
-import { climb, climbWarnings, ClimbResult } from "./climbCompute";
+import { climb, climbWarnings, type ClimbResult } from "./climbCompute";
 import { climbInputIssues } from "./climbSchema";
 import { useClimbSheet } from "./useClimbSheet";
-
-const Plot = createPlotlyComponent(Plotly);
-const MONO = tokens.fontFamily.mono.join(", ");
-const SERIES_COLOURS = [
-  tokens.colors.series.faint,
-  tokens.colors.series.compare,
-  tokens.colors.ink.DEFAULT,
-];
 
 const nf = (value: number, digits = 2) =>
   Number.isFinite(value)
@@ -30,237 +29,141 @@ const nf = (value: number, digits = 2) =>
 const q = (value: number, unit: string, digits = 0) =>
   Number.isFinite(value) ? `${nf(value, digits)} ${unit}` : "—";
 
-const axis = (text: string) => ({
-  title: { text },
-  gridcolor: tokens.colors.rule.grid,
-  zerolinecolor: tokens.colors.rule.DEFAULT,
-});
-
-const figureLayout = (x: string, y: string, left = 62) => ({
-  autosize: true,
-  height: 290,
-  margin: { l: left, r: 14, t: 10, b: 50 },
-  paper_bgcolor: tokens.colors.field,
-  plot_bgcolor: tokens.colors.field,
-  font: { family: MONO, size: 10, color: tokens.colors.ink.label },
-  showlegend: true,
-  legend: { orientation: "h" as const, y: -0.3 },
-  xaxis: axis(x),
-  yaxis: axis(y),
-});
-
-function Figure({
-  body,
-  children,
-  id,
-  title,
-}: {
-  body: string;
-  children: ReactNode;
-  id: string;
-  title: string;
-}) {
-  return (
-    <figure className="m-0 border border-rule-mid bg-field">
-      <figcaption>
-        <FigureExplainer body={body} id={id} label={title} />
-      </figcaption>
-      <div className="p-3">{children}</div>
-    </figure>
-  );
-}
-
 interface CarriedSpec extends HintSpec {
   key: string;
   unit?: string;
   value: number;
 }
 
-function Layout({
-  children,
-  rail,
-  summary,
-}: {
-  children: ReactNode;
-  rail: ReactNode;
-  summary: Array<[string, string]>;
-}) {
-  return (
-    <main className="min-h-0 flex-1 overflow-auto bg-paper font-sans text-ink">
-      <h1 className="sr-only">Climb performance</h1>
-      <div className="grid border-b border-rule-mid bg-rule-cell sm:grid-cols-4 sm:gap-px">
-        {summary.map(([label, value], index) => (
-          <div
-            className={`flex flex-col gap-[7px] bg-paper px-[18px] py-[11px] ${
-              index === 0 ? "shadow-edited" : ""
-            }`}
-            key={label}
-          >
-            <span className="font-mono text-label tracking-tab text-ink-label">
-              {label}
-            </span>
-            <span className="font-mono text-readout font-medium leading-none text-ink">
-              {value}
-            </span>
-          </div>
-        ))}
-      </div>
-      <div className="grid min-h-0 xl:grid-cols-[296px_minmax(560px,1fr)]">
-        <form
-          className="bg-panel pb-5 xl:border-r xl:border-rule-mid"
-          onSubmit={(event) => event.preventDefault()}
-        >
-          {rail}
-        </form>
-        <div aria-live="polite" className="min-w-0 px-[22px] pb-8 pt-[18px]">
-          <div className="mb-[14px]">
-            <div className="font-mono text-label tracking-label text-ink-faint">
-              PERFORMANCE 02 / CLIMB
-            </div>
-            <h2 className="text-sheet">Rate and angle of climb</h2>
-          </div>
-          {children}
-        </div>
-      </div>
-    </main>
-  );
-}
+const STUDY_ALTITUDE: EntrySpec<"studyAltitudeFt"> = {
+  field: "studyAltitudeFt",
+  label: "Study altitude",
+  unit: "ft",
+  body: "Altitude for the power-lapse and propeller-efficiency comparison.",
+  cell: "B57",
+  typical: "Choose an altitude relevant to the mission or climb requirement.",
+};
+
+/** Names the scenarios by how the propeller compares with the one chosen. */
+const scenario = (efficiency: number, index: number) => ({
+  name: `Efficiency ${efficiency}`,
+  main: index === 1,
+  dash: index === 0 ? ("dash" as const) : undefined,
+});
 
 function Results({ result }: { result: ClimbResult }) {
-  const rateValues = [
-    ...result.rateSweepSeaLevel.map((point) => point.rateSeaLevelFpm),
-    ...result.rateSweepCruise.map((point) => point.rateCruiseFpm),
-  ];
-  const bestRateValues = result.bestRateSweep.flatMap((row) => row.ratesFpm);
-
-  const rule = (x: number, ys: number[], name: string) => ({
-    x: [x, x],
-    y: [Math.min(...ys, 0), Math.max(...ys)],
-    mode: "lines" as const,
-    line: { color: tokens.colors.accent.DEFAULT, width: 1, dash: "dash" },
-    name,
-  });
+  const rates = result.rateSweepSeaLevel.map((point) => point.rateSeaLevelFpm);
+  const compared = result.bestRateSweep.flatMap((row) => row.ratesFpm);
 
   return (
     <>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Figure
-          body="Each curve begins at its live stall boundary and ends at its own zero-excess-power solution. The dashed marker is the calculated sea-level peak."
-          id="cl-rate-envelope"
-          title="RATE OF CLIMB · AGAINST SPEED"
-        >
-          <Plot
-            config={{ displayModeBar: false, responsive: true }}
-            data={[
-              {
-                x: result.rateSweepSeaLevel.map((point) => point.speedKtas),
-                y: result.rateSweepSeaLevel.map(
-                  (point) => point.rateSeaLevelFpm
-                ),
-                mode: "lines",
-                line: { color: tokens.colors.ink.DEFAULT, width: 2 },
-                name: "SEA LEVEL",
-              },
-              {
-                x: result.rateSweepCruise.map((point) => point.speedKtas),
-                y: result.rateSweepCruise.map(
-                  (point) => point.rateCruiseFpm
-                ),
-                mode: "lines",
-                line: {
-                  color: tokens.colors.series.compare,
-                  width: 2,
-                  dash: "dot",
-                },
-                name: "CRUISE ALTITUDE",
-              },
-              rule(result.bestRateSpeedFromCurveKtas, rateValues, "CURVE PEAK"),
-            ]}
-            layout={figureLayout("AIRSPEED  [KTAS]", "RATE OF CLIMB  [FPM]")}
-            style={{ width: "100%" }}
-            useResizeHandler
-          />
-        </Figure>
+      <Figure
+        id="cl-rate-envelope"
+        title="Rate of climb against speed"
+        body="Each curve begins at its stall speed and ends where no excess power is left. The upright line is the calculated sea-level peak."
+      >
+        <SheetChart
+          label={`At sea level the climb peaks at ${q(result.bestRateSpeedFromCurveKtas, "kt", 1)}.`}
+          x="Airspeed, kt"
+          y="Rate of climb, ft/min"
+          lines={[
+            {
+              name: "Sea level",
+              x: result.rateSweepSeaLevel.map((point) => point.speedKtas),
+              y: rates,
+              main: true,
+            },
+            {
+              name: "Cruise altitude",
+              x: result.rateSweepCruise.map((point) => point.speedKtas),
+              y: result.rateSweepCruise.map((point) => point.rateCruiseFpm),
+              dash: "dash",
+            },
+            {
+              name: "Peak",
+              x: [
+                result.bestRateSpeedFromCurveKtas,
+                result.bestRateSpeedFromCurveKtas,
+              ],
+              y: [Math.min(...rates, 0), Math.max(...rates)],
+              marker: true,
+            },
+          ]}
+        />
+      </Figure>
 
-        <Figure
-          body="The constant-efficiency shaft-power model supplies the horizontal available-power line. Its intersection with required power is the high-speed end of the valid envelope."
-          id="cl-power-envelope"
-          title="POWER · REQUIRED AGAINST AVAILABLE"
-        >
-          <Plot
-            config={{ displayModeBar: false, responsive: true }}
-            data={[
-              {
-                x: result.powerCurve.map((point) => point.speedKtas),
-                y: result.powerCurve.map((point) => point.powerRequired),
-                mode: "lines",
-                line: { color: tokens.colors.ink.DEFAULT, width: 2 },
-                name: "REQUIRED",
-              },
-              {
-                x: result.powerCurve.map((point) => point.speedKtas),
-                y: result.powerCurve.map((point) => point.powerAvailable),
-                mode: "lines",
-                line: { color: tokens.colors.accent.DEFAULT, width: 2 },
-                name: "AVAILABLE",
-              },
-            ]}
-            layout={figureLayout("AIRSPEED  [KTAS]", "POWER  [FT·LBF/S]", 74)}
-            style={{ width: "100%" }}
-            useResizeHandler
-          />
-        </Figure>
+      <Figure
+        id="cl-power-envelope"
+        title="Power required against power available"
+        body="Shaft power at constant propeller efficiency gives the level line of available power. Where it meets the required power is the fastest the aircraft can fly level."
+      >
+        <SheetChart
+          label="Power required rises to meet the power available at the highest level speed."
+          x="Airspeed, kt"
+          y="Power, ft·lb/s"
+          lines={[
+            {
+              name: "Required",
+              x: result.powerCurve.map((point) => point.speedKtas),
+              y: result.powerCurve.map((point) => point.powerRequired),
+              main: true,
+            },
+            {
+              name: "Available",
+              x: result.powerCurve.map((point) => point.speedKtas),
+              y: result.powerCurve.map((point) => point.powerAvailable),
+              dash: "dash",
+            },
+          ]}
+        />
+      </Figure>
 
+      <div className="grid gap-6 2xl:grid-cols-2">
         <Figure
-          body="The comparison scenarios are generated around the selected climb efficiency: selected minus 0.10, selected, and selected plus 0.10. The speed axis is feet per second because the closed form uses those units."
           id="cl-rate-comparison"
-          title="BEST RATE · COMPARED PREDICTIONS"
+          title="Best rate at three propeller efficiencies"
+          body="The efficiency chosen for the climb, with 0.10 taken off and 0.10 added. Speed is in feet per second because the closed form uses those units."
         >
-          <Plot
-            config={{ displayModeBar: false, responsive: true }}
-            data={[
+          <SheetChart
+            label="Rate of climb against speed for three propeller efficiencies."
+            x="Speed, ft/s"
+            y="Rate of climb, ft/min"
+            lines={[
               ...result.bestRateSweepEfficiencies.map((efficiency, index) => ({
+                ...scenario(efficiency, index),
                 x: result.bestRateSweep.map((row) => row.speedFps),
                 y: result.bestRateSweep.map((row) => row.ratesFpm[index]),
-                mode: "lines" as const,
-                line: { color: SERIES_COLOURS[index], width: 2 },
-                name: `ηp ${efficiency}`,
               })),
-              rule(result.bestRateSpeedFps, bestRateValues, "VY"),
+              {
+                name: "Best-rate speed",
+                x: [result.bestRateSpeedFps, result.bestRateSpeedFps],
+                y: [Math.min(...compared, 0), Math.max(...compared)],
+                marker: true,
+              },
             ]}
-            layout={figureLayout("SPEED  [FT/S]", "RATE OF CLIMB  [FPM]")}
-            style={{ width: "100%" }}
-            useResizeHandler
           />
         </Figure>
 
         <Figure
-          body="Each selected-relative efficiency gets its own physical speed range at the study altitude, from stall to zero excess power."
           id="cl-altitude-sensitivity"
-          title="PROPELLER EFFICIENCY · SENSITIVITY AT ALTITUDE"
+          title="The same three at the study altitude"
+          body="Each efficiency gets its own speed range at the study altitude, from stall to the speed where no excess power is left."
         >
-          <Plot
-            config={{ displayModeBar: false, responsive: true }}
-            data={result.altitudeStudySeries.map((series, index) => ({
+          <SheetChart
+            label="Rate of climb at the study altitude for three propeller efficiencies."
+            x="Calibrated airspeed, kt"
+            y="Rate of climb, ft/min"
+            lines={result.altitudeStudySeries.map((series, index) => ({
+              ...scenario(series.efficiency, index),
               x: series.points.map((point) => point.speedKcas),
               y: series.points.map((point) => point.ratesFpm[0]),
-              mode: "lines" as const,
-              line: { color: SERIES_COLOURS[index], width: 2 },
-              name: `ηp ${series.efficiency}`,
             }))}
-            layout={figureLayout("AIRSPEED  [KCAS]", "RATE OF CLIMB  [FPM]")}
-            style={{ width: "100%" }}
-            useResizeHandler
           />
         </Figure>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <section className="border border-rule-mid bg-field p-4 font-mono text-note">
-          <h3 className="mb-2 text-label font-medium tracking-label text-ink-label">
-            GENERAL CLIMB · CRUISE SPEED
-          </h3>
-          <dl>
+      <div className="grid items-start gap-2 2xl:grid-cols-3">
+        <Panel title="Climb at cruise speed"><dl className="m-0">
             <ValueRow
               hint={{
                 body: "Dynamic pressure at the stated speed and sea-level density.",
@@ -288,7 +191,7 @@ function Results({ result }: { result: ClimbResult }) {
               }}
               id="cl-angle"
               label="Converged climb angle"
-              value={q(result.climbAngleDeg, "°", 2)}
+              value={`${nf(result.climbAngleDeg, 2)}°`}
             />
             <ValueRow
               hint={{
@@ -298,16 +201,11 @@ function Results({ result }: { result: ClimbResult }) {
               }}
               id="cl-general-rate"
               label="Rate at cruise speed"
-              value={q(result.rateOfClimbFpm, "fpm")}
+              value={q(result.rateOfClimbFpm, "ft/min")}
             />
-          </dl>
-        </section>
+          </dl></Panel>
 
-        <section className="border border-rule-mid bg-field p-4 font-mono text-note">
-          <h3 className="mb-2 text-label font-medium tracking-label text-ink-label">
-            BEST RATE · SIMPLIFIED MODEL
-          </h3>
-          <dl>
+        <Panel title="Best rate, simplified model"><dl className="m-0">
             <ValueRow
               hint={{
                 body: "Maximum lift-to-drag ratio for the parabolic drag polar.",
@@ -344,16 +242,11 @@ function Results({ result }: { result: ClimbResult }) {
               }}
               id="cl-best-rate"
               label="Best rate"
-              value={q(result.bestRateFpm, "fpm")}
+              value={q(result.bestRateFpm, "ft/min")}
             />
-          </dl>
-        </section>
+          </dl></Panel>
 
-        <section className="border border-rule-mid bg-field p-4 font-mono text-note">
-          <h3 className="mb-2 text-label font-medium tracking-label text-ink-label">
-            ALTITUDE STUDY
-          </h3>
-          <dl>
+        <Panel title="Altitude study"><dl className="m-0">
             <ValueRow
               hint={{
                 body: "Standard-atmosphere density at the selected study altitude.",
@@ -382,8 +275,7 @@ function Results({ result }: { result: ClimbResult }) {
               label="Shaft power"
               value={q(result.studyPowerBhp, "bhp")}
             />
-          </dl>
-        </section>
+          </dl></Panel>
       </div>
     </>
   );
@@ -395,10 +287,10 @@ export default function Climb() {
   const issues = climbInputIssues(inputs);
   const result = useMemo(
     () =>
-      issues.length === 0 && sheet.unresolvedUpstream.length === 0
+      issues.length === 0 && sheet.waiting.length === 0
         ? climb(inputs)
         : null,
-    [inputs, issues.length, sheet.unresolvedUpstream.length]
+    [inputs, issues.length, sheet.waiting.length]
   );
 
   const carried: CarriedSpec[] = [
@@ -417,7 +309,7 @@ export default function Climb() {
       value: inputs.mtowLb,
       cell: "P9",
       origin: "MTOW",
-      body: "Maximum take-off weight. Rate of climb is excess power divided by this weight.",
+      body: "Maximum takeoff weight. Rate of climb is excess power divided by this weight.",
     },
     {
       key: "cruiseSpeedKnots",
@@ -455,174 +347,70 @@ export default function Climb() {
     },
   ];
 
-  const entryError = sheet.entryError("studyAltitudeFt");
-  const rail = (
+  const entries = (
     <>
-      <div className="px-[18px] pb-[11px] pt-[15px] font-mono text-label font-medium tracking-label text-ink-label">
-        CLIMB DEFINITION
-      </div>
       <InputSection
-        count={1}
         open={sheet.openSections.climb}
-        title="ENTRY · THE STUDY"
+        title="Altitude study"
+        unresolved={sheet.entryError("studyAltitudeFt") ? 1 : 0}
         onToggle={(open) => sheet.toggleSection("climb", open)}
       >
-        <label
-          className="flex flex-wrap items-baseline gap-2 px-[18px] py-[5px]"
-          htmlFor="cl-studyAltitudeFt"
-        >
-          <span className="min-w-0 flex-1 text-note text-ink-body">
-            Study altitude
-            <span className="ml-[5px] font-mono text-label text-ink-faint">
-              [ft]
-            </span>
-          </span>
-          <Hint
-            inputId="cl-studyAltitudeFt"
-            spec={{
-              label: "Study altitude",
-              body: "Scenario altitude for the power-lapse and propeller-efficiency comparison.",
-              cell: "B57",
-              typical: "Choose an altitude relevant to the mission or climb requirement.",
-            }}
-          />
-          <input
-            aria-invalid={entryError !== null}
-            className={`w-[104px] shrink-0 border-b border-dashed bg-transparent pb-[2px] text-right font-mono text-value outline-none focus:border-solid ${
-              entryError
-                ? "border-accent text-accent"
-                : "border-rule text-ink focus:border-accent"
-            }`}
-            id="cl-studyAltitudeFt"
-            inputMode="decimal"
-            onChange={(event) =>
-              sheet.setEntry("studyAltitudeFt", event.target.value)
-            }
-            value={sheet.entryText("studyAltitudeFt")}
-          />
-          {entryError ? (
-            <span className="w-full text-right font-mono text-tag text-accent">
-              {entryError}
-            </span>
-          ) : null}
-        </label>
+        <SheetEntry prefix="cl" sheet={sheet} spec={STUDY_ALTITUDE} />
       </InputSection>
       <InputSection
-        count={carried.length}
         open={sheet.openSections.carried}
-        title="CARRIED · UPSTREAM"
+        title="From other sheets"
         onToggle={(open) => sheet.toggleSection("carried", open)}
       >
-        {carried.map((spec) => {
-          const status = sheet.quantityStatus(spec.key);
-          return (
-            <div
-              className="flex items-baseline gap-2 py-[5px] pl-[16px] pr-[18px] shadow-carried"
-              key={spec.key}
-            >
-              <span className="min-w-0 flex-1 text-note text-ink-body">
-                {spec.label}
-                {spec.unit ? (
-                  <span className="ml-[5px] font-mono text-label text-ink-faint">
-                    [{spec.unit}]
-                  </span>
-                ) : null}
-              </span>
-              <Hint inputId={`cl-carried-${spec.key}`} spec={spec} />
-              <span
-                className={`w-[104px] shrink-0 text-right font-mono ${
-                  status === "confirmed"
-                    ? "text-value text-ink-muted"
-                    : "text-tag tracking-band text-accent"
-                }`}
-              >
-                {status === "confirmed"
-                  ? nf(spec.value, 4)
-                  : status.toUpperCase()}
-              </span>
-            </div>
-          );
-        })}
+        <CarriedList
+          prefix="cl"
+          specs={carried.map((spec) => ({
+            ...spec,
+            value: nf(spec.value, 4),
+            resolved: sheet.quantityStatus(spec.key) === "confirmed",
+          }))}
+        />
       </InputSection>
-      <button
-        className="mt-4 w-full border border-rule bg-panel px-4 py-3 font-mono text-meta tracking-tab text-ink-faint hover:text-ink"
-        onClick={sheet.reset}
-        type="button"
-      >
-        RESET CLIMB
-      </button>
+      <ResetButton onClick={sheet.reset}>Reset climb entries</ResetButton>
     </>
   );
 
-  const summary: Array<[string, string]> = result?.hasClimbSolution
-    ? [
-        ["BEST RATE OF CLIMB", q(result.bestRateFpm, "fpm")],
-        ["BEST-RATE SPEED", q(result.bestRateSpeedKtas, "kt", 1)],
-        ["CLIMB ANGLE", q(result.climbAngleDeg, "°", 2)],
-        ["(L/D) MAX", nf(result.liftToDragMax, 2)],
-      ]
-    : [
-        ["BEST RATE OF CLIMB", "—"],
-        ["BEST-RATE SPEED", "—"],
-        ["CLIMB ANGLE", "—"],
-        ["(L/D) MAX", "—"],
-      ];
-
-  if (result === null || !result.hasClimbSolution) {
-    const blockers = Array.from(
-      new Set([
-        ...sheet.unresolvedUpstream,
-        ...issues.map((issue) => issue.message),
-        ...(entryError ? [`Study altitude: ${entryError}`] : []),
-        ...(result?.noSolutionReason ? [result.noSolutionReason] : []),
-      ])
-    );
+  if (result === null || !result.hasClimbSolution)
     return (
-      <Layout rail={rail} summary={summary}>
-        <section
-          className="border border-accent bg-accent-wash px-4 py-3 text-accent"
-          role="alert"
-        >
-          <h3 className="font-mono text-label font-medium tracking-label">
-            CALCULATION UNAVAILABLE
-          </h3>
-          <p className="mt-2 font-mono text-note">
-            Resolve these quantities before Climb draws figures:
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 font-mono text-note">
-            {blockers.map((blocker) => (
-              <li key={blocker}>{blocker}</li>
-            ))}
-          </ul>
-        </section>
-      </Layout>
+      <SheetFrame
+        title="Climb"
+        results={["Best rate of climb", "Best-rate speed", "Climb angle"].map(
+          (label) => ({ label, value: null })
+        )}
+        entries={entries}
+      >
+        <Blocked
+          waiting={[...sheet.waiting, ...entryWaiting(sheet, [STUDY_ALTITUDE])]}
+          problems={[
+            ...issues.map((issue) => issue.message),
+            ...(result?.noSolutionReason ? [result.noSolutionReason] : []),
+          ]}
+        />
+      </SheetFrame>
     );
-  }
 
-  const warnings = climbWarnings(inputs, result);
   return (
-    <Layout rail={rail} summary={summary}>
+    <SheetFrame
+      title={`Climbs ${q(result.bestRateFpm, "ft/min")} at ${q(
+        result.bestRateSpeedKtas,
+        "kt"
+      )}`}
+      note="Best rate at sea level and takeoff weight. Rate of climb is the power left over after drag, divided by weight."
+      results={[
+        { label: "Best rate of climb", value: q(result.bestRateFpm, "ft/min") },
+        { label: "Best-rate speed", value: q(result.bestRateSpeedKtas, "kt", 1) },
+        { label: "Climb angle", value: `${nf(result.climbAngleDeg, 2)}°` },
+        { label: "Best lift to drag", value: nf(result.liftToDragMax, 2) },
+      ]}
+      entries={entries}
+    >
       <Results result={result} />
-      <section className="mt-4 border border-rule-mid bg-field">
-        <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-          NOTES
-        </h3>
-        <ul className="px-4 py-2">
-          {warnings.map((warning) => (
-            <li
-              className="flex gap-3 border-b border-rule-hair py-[9px] last:border-b-0"
-              key={warning.key}
-            >
-              <span className="shrink-0 font-mono text-tag leading-none tracking-band text-ink-faint">
-                {warning.severity === "defect" ? "DEFECT" : "CHECK"}
-              </span>
-              <span className="font-mono text-meta leading-[1.6] text-ink-muted">
-                {warning.message}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </Layout>
+      <Notes idPrefix="cl" warnings={climbWarnings(inputs, result)} />
+    </SheetFrame>
   );
 }

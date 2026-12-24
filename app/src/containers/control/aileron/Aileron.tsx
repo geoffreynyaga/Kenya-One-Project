@@ -766,7 +766,6 @@ export default function Aileron() {
             AILERON DEFINITION
           </div>
           <InputSection
-            count={SURFACE_FIELDS.length}
             open={sheet.openSections.surface}
             title="ENTRY · THE SURFACE"
             onToggle={(open) => sheet.toggleSection("surface", open)}
@@ -774,7 +773,6 @@ export default function Aileron() {
             {SURFACE_FIELDS.map(entryRow)}
           </InputSection>
           <InputSection
-            count={ROLL_FIELDS.length}
             open={sheet.openSections.roll}
             title="ENTRY · THE ROLL REQUIREMENT"
             onToggle={(open) => sheet.toggleSection("roll", open)}
@@ -782,7 +780,6 @@ export default function Aileron() {
             {ROLL_FIELDS.map(entryRow)}
           </InputSection>
           <InputSection
-            count={carried.length}
             open={sheet.openSections.carried}
             title="CARRIED · UPSTREAM"
             onToggle={(open) => sheet.toggleSection("carried", open)}

@@ -29,7 +29,7 @@ import { Routes, Route } from "react-router-dom";
 import { useAtomValue } from "jotai";
 import { aircraftTypeAtom } from "../domain/atoms";
 import { isUnmannedType } from "../domain/projects";
-import SheetIndex from "../navigation/SheetIndex";
+import AviationShell from "../navigation/AviationShell";
 
 const SrefDesign = lazy(() => import("./sref/SrefDesign"));
 const PerformanceConstraints = lazy(
@@ -55,7 +55,7 @@ const Elevator = lazy(() => import("./control/elevator/Elevator"));
 const Rudder = lazy(() => import("./control/rudder/Rudder"));
 
 /**
- * Sheet 01 depends on what is being designed. A crewed aircraft is sized by
+ * Takeoff weight depends on what is being designed. A crewed aircraft is sized by
  * the fuel-fraction methods; an unmanned one by fixed weights and mass
  * fractions, which asks different questions and closes in one expression.
  */
@@ -145,8 +145,7 @@ const ProjectDetail = () => {
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <SheetIndex />
+    <AviationShell>
       <Suspense fallback={null}>
         <Routes>
           {routes.map((route) => (
@@ -158,7 +157,7 @@ const ProjectDetail = () => {
           ))}
         </Routes>
       </Suspense>
-    </div>
+    </AviationShell>
   );
 };
 ProjectDetail.displayName = "ProjectDetail";

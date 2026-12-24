@@ -1,8 +1,6 @@
-import { useMemo, useState } from "react";
-
 import { useAtom, useAtomValue } from "jotai";
 
-import { MtowField, MtowFieldErrors, MtowSizingRequest } from "../../api/mtowSizing";
+import type { MtowFieldErrors, MtowSizingRequest } from "../../api/mtowSizing";
 import { aircraftTypeAtom, ldMaxAtom } from "../../domain/atoms";
 import { usePersistentValue } from "../../hooks/usePersistentState";
 
@@ -73,10 +71,13 @@ function validate(values: MtowValues): MtowFieldErrors {
   return errors;
 }
 
-function toRequest(values: MtowValues, axisRange: number[], ldMax: number) {
+/** Where the search for a weight starts. The solver widens it when it must. */
+const SWEEP_LB = [3000, 6000];
+
+function toRequest(values: MtowValues, ldMax: number): MtowSizingRequest {
   return {
-    yAxisLimits: axisRange,
-    xAxisLimits: axisRange,
+    yAxisLimits: SWEEP_LB,
+    xAxisLimits: SWEEP_LB,
     aircraft_type: values.aircraft_type,
     altitude: Number(values.altitude),
     pax: Number(values.pax),
@@ -85,15 +86,14 @@ function toRequest(values: MtowValues, axisRange: number[], ldMax: number) {
     aspectRatio: Number(values.aspectRatio),
     crew: Number(values.crew),
     ldMax,
-  } satisfies MtowSizingRequest;
+  };
 }
 
 /**
- * The MTOW sheet's inputs and what they add up to. Values persist so a refresh
- * does not throw the sheet back to its defaults, and `submitted` is the request
- * the sizing query is keyed on — it only moves when the inputs pass validation.
+ * The mission entries, what is wrong with them, and the question they ask, or
+ * null while it cannot be answered. Entries persist, so a refresh keeps them.
  */
-export function useMtowSheet(axisRange: number[]) {
+export function useMtowSheet() {
   // The empty-weight model this sheet sizes against is also the classification
   // the statistical tables downstream are keyed on, so it is a shared quantity
   // rather than one of this sheet's private inputs.
@@ -114,11 +114,6 @@ export function useMtowSheet(axisRange: number[]) {
     "7.8"
   );
   const [crew, setCrew] = usePersistentValue<string>("kenya-one:mtow:crew", "2");
-  const [errors, setErrors] = useState<MtowFieldErrors>({});
-
-  // SOLVE is only worth pressing when the inputs have moved away from what the
-  // figure was drawn from. The sheet opens unsolved, so it starts pressable.
-  const [isStale, setIsStale] = useState(true);
 
   const setters: Record<keyof MtowValues, (value: string) => void> = {
     aircraft_type: setAircraftType,
@@ -140,49 +135,14 @@ export function useMtowSheet(axisRange: number[]) {
     crew,
   };
 
-  // The Sref sheet derives this from the drag polar. Sizing the weight against
-  // a hardcoded 13 while Sheet 02 uses 13.55 is how the two came to disagree.
+  // Worked out from the drag polar, so the weight and wing area agree on it.
   const ldMax = useAtomValue(ldMaxAtom);
 
-  // Range measures efficiency in passenger-miles per pound of fuel, so the
-  // passenger count has to leave this sheet. The crew count leaves for the
-  // same reason: Sheet 04 weighs the people on board and the furnishings they
-  // sit in. Both go on the commit rather than the keystroke, so a half-typed
-  // number never reaches another stage.
+  const errors = validate(values);
+  const request = Object.keys(errors).length ? null : toRequest(values, ldMax);
 
-  // The sheet solves what it loaded with, so the first request is ready before
-  // anything renders and the query needs no effect to start it.
-  const [submitted, setSubmitted] = useState<MtowSizingRequest>(() =>
-    toRequest(values, axisRange, ldMax)
-  );
-
-  // A new sweep is a new question for the same inputs.
-  const request = useMemo(
-    () => ({ ...submitted, yAxisLimits: axisRange, xAxisLimits: axisRange }),
-    [submitted, axisRange]
-  );
-
-  const setField = (field: keyof MtowValues, value: string) => {
+  const setField = (field: keyof MtowValues, value: string) =>
     setters[field](value);
-    setIsStale(true);
-    if (field === "aircraft_type") return;
-    setErrors((current) => {
-      if (!current[field as MtowField]) return current;
-      const next = { ...current };
-      delete next[field as MtowField];
-      return next;
-    });
-  };
 
-  /** Returns false, and marks the offending cells, when the inputs do not pass. */
-  const solve = () => {
-    const nextErrors = validate(values);
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return false;
-    setSubmitted(toRequest(values, axisRange, ldMax));
-    setIsStale(false);
-    return true;
-  };
-
-  return { values, setField, errors, setErrors, isStale, request, solve };
+  return { values, setField, errors, request };
 }

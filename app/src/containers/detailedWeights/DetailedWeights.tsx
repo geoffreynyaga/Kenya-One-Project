@@ -1,34 +1,29 @@
 /*
- * Sheet 04 — Detailed Weights.
- *
- * Thirteen component weights by up to seven published methods, averaged into
- * an empty weight, then moment-armed into a CG for four loading cases. The
- * arithmetic lives in weightsCompute; this file only renders it.
+ * Component weights: up to seven published methods for each component, averaged
+ * into an empty weight, then a centre of gravity for each loading case.
  */
 import { useMemo } from "react";
-import {
-  ColumnDef,
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
 
-import { usePersistentState } from "../../hooks/usePersistentState";
+import { DataTable } from "../../components/sheet/DataTable";
+import { NumberEntry, ResetButton } from "../../components/sheet/EntryRow";
+import { Folded } from "../../components/sheet/Folded";
+import type { HintSpec } from "../../components/sheet/Hint";
 import { InputSection } from "../../components/sheet/InputSection";
-import { Hint, HintSpec } from "../../components/sheet/Hint";
+import { Notes, Panel } from "../../components/sheet/Panel";
+import { CarriedList } from "../../components/sheet/SheetEntry";
+import { SheetFrame } from "../../components/sheet/SheetFrame";
 import { ValueRow } from "../../components/sheet/ValueRow";
+import { usePersistentState } from "../../hooks/usePersistentState";
+import { useWeightsInputs } from "./useWeightsInputs";
+import { BAND_SOURCE_LABEL } from "./weightsBands";
 import {
-  ComponentRow,
   METHOD_LABELS,
   METHODS,
-  MethodKey,
   weightsBreakdown,
   WeightsGeometry,
   WeightsGeometryEntry,
   weightsWarnings,
 } from "./weightsCompute";
-import { BAND_SOURCE_LABEL } from "./weightsBands";
-import { useWeightsInputs } from "./useWeightsInputs";
 import { FALLBACK_GEOMETRY } from "./weightsSeeds";
 
 const nf = (value: number, digits = 1) => {
@@ -44,7 +39,7 @@ const pct = (value: number, digits = 1) => {
   return `${(value * 100).toFixed(digits)}%`;
 };
 
-/** The geometry block, S4:S19, is the only thing typed on this sheet. */
+/** The component geometry is the only thing typed on this sheet. */
 interface GeometrySpec extends HintSpec {
   field: keyof WeightsGeometry;
   unit?: string;
@@ -68,19 +63,19 @@ const GEOMETRY_FIELDS: GeometrySpec[] = [
     label: "Fuselage length",
     unit: "m",
     cell: "S5",
-    body: "Length the weight equations use: the overall fuselage length from Sheet 07 less 0.966 m, which is the spinner and prop.",
+    body: "Length the weight equations use: the overall fuselage length from the Wing and airfoil sheet less 0.966 m, which is the spinner and prop.",
   },
   {
     field: "deltaP",
     source: "entry",
-    label: "Cabin Δp",
+    label: "Cabin pressure differential",
     cell: "S6",
-    body: "Zero for an unpressurised cabin, which drops the pressurisation term out of Raymer's fuselage weight entirely.",
+    body: "Zero for an unpressurized cabin, which drops the pressurization term out of Raymer's fuselage weight entirely.",
   },
   {
     field: "vPressurisedFt3",
     source: "entry",
-    label: "Press. volume",
+    label: "Pressurized volume",
     unit: "ft³",
     cell: "S7",
     body: "Only bites when the pressure differential is non-zero; the two are multiplied together.",
@@ -99,7 +94,7 @@ const GEOMETRY_FIELDS: GeometrySpec[] = [
     label: "Fuselage width",
     unit: "ft",
     cell: "S9",
-    body: "Maximum width. Nicolai's fuselage weight uses width plus depth, and the Aerofoil sheet's Douglas span efficiency reads it against the span.",
+    body: "Maximum width. Nicolai's fuselage weight uses width plus depth, and the Wing and airfoil sheet's Douglas span efficiency reads it against the span.",
   },
   {
     field: "dFuselageFt",
@@ -130,7 +125,7 @@ const GEOMETRY_FIELDS: GeometrySpec[] = [
     field: "wEngineLb",
     origin: "SHEET 02",
     source: "carried",
-    label: "Bare engine wt",
+    label: "Bare engine weight",
     unit: "lb",
     cell: "S13",
     body: "One engine, dry, before installation. Raymer multiplies it by 2.575 to cover mounts, cowling and accessories.",
@@ -153,10 +148,10 @@ const GEOMETRY_FIELDS: GeometrySpec[] = [
   {
     field: "leDistanceM",
     source: "entry",
-    label: "LE datum",
+    label: "Leading edge datum",
     unit: "m",
     cell: "S16",
-    body: "The datum every CG on this sheet is measured from. Move it and every %MAC figure moves with it.",
+    body: "The datum every CG on this sheet is measured from. Moving it moves every one of them.",
   },
   {
     field: "wInstrumentsLb",
@@ -164,7 +159,7 @@ const GEOMETRY_FIELDS: GeometrySpec[] = [
     label: "Instruments",
     unit: "lb",
     cell: "S17",
-    body: "Installed instruments and avionics, set at 40 + 0.008 × MTOW, which is 86.8 lb at this weight.",
+    body: "Installed instruments and avionics.",
     formula: "40 + 0.008 × MTOW",
   },
   {
@@ -172,14 +167,14 @@ const GEOMETRY_FIELDS: GeometrySpec[] = [
     source: "entry",
     label: "Integral tanks",
     cell: "S18",
-    body: "Wet-wing tanks, which carry no separate bladder. Zero here, so the integral term drops out of the fuel-system weight.",
+    body: "Wet-wing tanks, which carry no separate bladder. Zero drops the integral term out of the fuel-system weight.",
   },
   {
     field: "integralTankFraction",
     source: "entry",
     label: "Integral fraction",
     cell: "S19",
-    body: "Fraction of the fuel carried integrally. Multiplied by the tank count on S18 to give the term Raymer and Nicolai use.",
+    body: "Fraction of the fuel carried integrally. Multiplied by the number of integral tanks to give the term Raymer and Nicolai use.",
   },
 ];
 
@@ -194,182 +189,19 @@ const DEFAULT_VIEW: ViewState = {
   openSections: ["geometry"],
 };
 
-function GeometryRow({
-  spec,
-  value,
-  onChange,
-}: {
-  spec: GeometrySpec;
-  value: number;
-  onChange: (next: number) => void;
-}) {
-  const readOnly = spec.source !== "entry";
-  return (
-    <label
-      className={`flex items-baseline gap-2 py-[5px] pr-[18px] ${
-        readOnly ? "shadow-carried pl-[16px]" : "pl-[18px]"
-      }`}
-      htmlFor={`weights-${spec.field}`}
-    >
-      <span
-        className="min-w-0 flex-1 truncate text-note text-ink-body"
-        title={spec.label}
-      >
-        {spec.label}
-        {spec.unit ? (
-          <span className="ml-[5px] font-mono text-label text-ink-faint">
-            [{spec.unit}]
-          </span>
-        ) : null}
-      </span>
-      <Hint inputId={`weights-${spec.field}`} spec={spec} />
-      <input
-        className={`w-[92px] shrink-0 bg-transparent pb-[2px] text-right font-mono text-value outline-none ${
-          readOnly
-            ? "text-ink-muted"
-            : "border-b border-dashed border-rule text-ink focus:border-solid focus:border-accent"
-        }`}
-        id={`weights-${spec.field}`}
-        inputMode="decimal"
-        onChange={(event) => onChange(Number(event.target.value))}
-        readOnly={readOnly}
-        value={readOnly ? nf(value, 3) : value}
-      />
-    </label>
-  );
-}
+const WEIGHT_COLUMNS = [
+  { id: "component", header: "Component" },
+  { id: "average", header: "Average, lb" },
+  { id: "band", header: "Usual range, lb" },
+  { id: "fraction", header: "Of takeoff weight" },
+  { id: "arm", header: "Arm, m" },
+  { id: "moment", header: "Moment, lb·m" },
+];
 
-/** The estimation matrix: thirteen rows, seven methods, the band and the mean. */
-function EstimationTable({ rows }: { rows: ComponentRow[] }) {
-  const columns = useMemo<ColumnDef<ComponentRow>[]>(() => {
-    const methodColumns: ColumnDef<ComponentRow>[] = METHODS.map((method) => ({
-      id: method,
-      header: METHOD_LABELS[method],
-      accessorFn: (row) => row.methods[method as MethodKey],
-      cell: ({ getValue }) => {
-        const value = getValue<number | undefined>();
-        if (value === undefined) {
-          return <span className="text-ink-faint">·</span>;
-        }
-        return nf(value);
-      },
-    }));
-
-    return [
-      {
-        id: "component",
-        header: "Component",
-        accessorKey: "label",
-        cell: ({ getValue }) => (
-          <span className="whitespace-nowrap text-ink">
-            {getValue<string>()}
-          </span>
-        ),
-      },
-      {
-        id: "band",
-        header: "Band lb",
-        accessorFn: (row) => row.lowerLimitLb,
-        cell: ({ row }) => {
-          if (row.original.lowerLimitLb === null) {
-            return <span className="text-ink-faint">·</span>;
-          }
-          // A band is only as good as where it came from, and this sheet now
-          // draws from two places depending on the aeroplane being sized.
-          const source = row.original.bandSource;
-          return (
-            <span
-              className={
-                row.original.outsideBand ? "text-accent-dark" : "text-ink-muted"
-              }
-              title={source ? BAND_SOURCE_LABEL[source] : undefined}
-            >
-              {nf(row.original.lowerLimitLb, 0)}–
-              {nf(row.original.upperLimitLb as number, 0)}
-            </span>
-          );
-        },
-      },
-      ...methodColumns,
-      {
-        id: "average",
-        header: "Average lb",
-        accessorKey: "averageLb",
-        cell: ({ getValue }) => (
-          <span className="font-medium text-ink">{nf(getValue<number>())}</span>
-        ),
-      },
-      {
-        id: "fraction",
-        header: "of MTOW",
-        accessorKey: "fractionOfMtow",
-        cell: ({ getValue }) => pct(getValue<number>(), 2),
-      },
-      {
-        id: "arm",
-        header: "Arm m",
-        accessorKey: "armM",
-        cell: ({ getValue }) => nf(getValue<number>(), 3),
-      },
-      {
-        id: "moment",
-        header: "Moment lb·m",
-        accessorKey: "momentLbM",
-        cell: ({ getValue }) => nf(getValue<number>(), 0),
-      },
-    ];
-  }, []);
-
-  const table = useReactTable({
-    data: rows,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  });
-
-  return (
-    // The matrix is wider than any sensible column, so it scrolls inside its
-    // own box rather than pushing the page sideways.
-    <div className="overflow-x-auto border border-rule-mid bg-field">
-      <table className="w-full border-collapse text-left font-mono text-note">
-        <thead className="bg-panel">
-          {table.getHeaderGroups().map((group) => (
-            <tr key={group.id}>
-              {group.headers.map((header, index) => (
-                <th
-                  className={`whitespace-nowrap border-b border-rule-mid px-3 py-2 text-label font-medium tracking-label text-ink-label ${
-                    index === 0 ? "text-left" : "text-right"
-                  }`}
-                  key={header.id}
-                >
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        <tbody className="text-ink-body">
-          {table.getRowModel().rows.map((row) => (
-            <tr
-              className={row.original.outsideBand ? "bg-accent-wash" : ""}
-              key={row.id}
-            >
-              {row.getVisibleCells().map((cell, index) => (
-                <td
-                  className={`whitespace-nowrap border-b border-rule-hair px-3 py-[6px] ${
-                    index === 0 ? "text-left" : "text-right"
-                  }`}
-                  key={cell.id}
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+const METHOD_COLUMNS = [
+  { id: "component", header: "Component" },
+  ...METHODS.map((method) => ({ id: method, header: METHOD_LABELS[method] })),
+];
 
 export default function DetailedWeights() {
   const [view, setView] = usePersistentState<ViewState>(
@@ -379,7 +211,6 @@ export default function DetailedWeights() {
 
   const inputs = useWeightsInputs(view.geometry);
   const { geometry } = inputs;
-
   const result = weightsBreakdown(inputs);
   const warnings = useMemo(() => weightsWarnings(result), [result]);
 
@@ -388,221 +219,184 @@ export default function DetailedWeights() {
       ...current,
       geometry: { ...current.geometry, [field]: next },
     }));
+  const section = (key: string) => ({
+    open: view.openSections.includes(key),
+    onToggle: (open: boolean) =>
+      setView((current) =>
+        current.openSections.includes(key) === open
+          ? current
+          : {
+              ...current,
+              openSections: open
+                ? [...current.openSections, key]
+                : current.openSections.filter((entry) => entry !== key),
+            }
+      ),
+  });
 
-  const toggleSection = (key: string, open: boolean) =>
-    setView((current) => {
-      if (current.openSections.includes(key) === open) return current;
-      return {
-        ...current,
-        openSections: open
-          ? [...current.openSections, key]
-          : current.openSections.filter((entry) => entry !== key),
-      };
-    });
-
-  const summary: Array<[string, string]> = [
-    ["EMPTY WEIGHT", `${nf(result.emptyWeightLb, 0)} lb`],
-    ["VS SHEET 01", pct(result.emptyWeightError)],
-    ["GROSS WEIGHT", `${nf(result.grossWeightLb, 0)} lb`],
-  ];
+  const heavier = result.emptyWeightLb >= result.initialEmptyWeightLb;
+  const difference = Math.abs(result.emptyWeightLb - result.initialEmptyWeightLb);
 
   return (
-    <main className="min-h-0 flex-1 overflow-auto bg-paper font-sans text-ink">
-      <h1 className="sr-only">Detailed weights and centre of gravity</h1>
-
-      <div className="grid border-b border-rule-mid bg-rule-cell sm:grid-cols-3 sm:gap-px">
-        {summary.map(([label, value], index) => (
-          <div
-            className={`flex flex-col gap-[7px] bg-paper px-[18px] py-[11px] ${
-              index === 0 ? "shadow-edited" : ""
-            }`}
-            key={label}
-          >
-            <span className="font-mono text-label tracking-tab text-ink-label">
-              {label}
-            </span>
-            <span className="font-mono text-readout font-medium leading-none text-ink">
-              {value}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid min-h-0 xl:grid-cols-[296px_minmax(560px,1fr)]">
-        <form
-          className="bg-panel pb-5 xl:border-r xl:border-rule-mid"
-          onSubmit={(event) => event.preventDefault()}
-        >
-          <div className="px-[18px] pb-[11px] pt-[15px]">
-            <div className="font-mono text-label font-medium tracking-label text-ink-label">
-              COMPONENT GEOMETRY
-            </div>
-            <dl className="mt-[9px] space-y-[5px] font-mono text-label tracking-band text-ink-faint">
-              <div className="flex items-center gap-[7px]">
-                <span className="inline-block w-[14px] border-b border-dashed border-ink-faint" />
-                <span>ENTRY · TYPED HERE</span>
-              </div>
-              <div className="flex items-center gap-[7px]">
-                <span className="h-[10px] w-[14px] shadow-carried" />
-                <span>CARRIED OR DERIVED · READ-ONLY</span>
-              </div>
-            </dl>
-          </div>
-
+    <SheetFrame
+      title={`Empty weight comes to ${nf(result.emptyWeightLb, 0)} lb`}
+      note={`That is ${nf(difference, 0)} lb ${
+        heavier ? "more" : "less"
+      } than the ${nf(result.initialEmptyWeightLb, 0)} lb assumed for the takeoff weight.`}
+      results={[
+        {
+          label: "Loaded weight",
+          value: `${nf(result.grossWeightLb, 0)} lb`,
+          hint: {
+            body: "Empty weight from the components, plus crew, passengers, payload, fuel and oil.",
+          },
+        },
+        {
+          label: "Takeoff weight",
+          value: `${nf(result.oldMtowLb, 0)} lb`,
+          hint: { body: "The weight every estimate here was scaled from." },
+        },
+        {
+          label: "Difference",
+          value: `${nf(result.mtowErrorLb, 0)} lb`,
+          hint: {
+            body: `The difference between the two, ${pct(result.mtowError)} of the takeoff weight.`,
+          },
+        },
+      ]}
+      entries={
+        <>
+          <InputSection title="Component geometry" {...section("geometry")}>
+            {GEOMETRY_FIELDS.filter(({ source }) => source === "entry").map(
+              (spec) => (
+                <NumberEntry
+                  key={spec.field}
+                  id={`weights-${spec.field}`}
+                  spec={spec}
+                  value={geometry[spec.field]}
+                  onChange={(next) =>
+                    setGeometry(spec.field as keyof WeightsGeometryEntry, next)
+                  }
+                />
+              )
+            )}
+          </InputSection>
           <InputSection
-            count={GEOMETRY_FIELDS.length}
-            onToggle={(open) => toggleSection("geometry", open)}
-            open={view.openSections.includes("geometry")}
-            title="ENTRY · GEOMETRY"
+            title="From other sheets and formulas"
+            {...section("carried")}
           >
-            {GEOMETRY_FIELDS.map((spec) => (
-              <GeometryRow
-                key={spec.field}
-                onChange={(next) =>
-                  setGeometry(spec.field as keyof WeightsGeometryEntry, next)}
-                spec={spec}
-                value={geometry[spec.field]}
+            <CarriedList
+              prefix="weights"
+              specs={GEOMETRY_FIELDS.filter(
+                ({ source }) => source !== "entry"
+              ).map((spec) => ({
+                ...spec,
+                value: nf(geometry[spec.field], 3),
+                resolved: true,
+              }))}
+            />
+          </InputSection>
+          <ResetButton onClick={() => setView({ ...DEFAULT_VIEW })}>
+            Reset geometry
+          </ResetButton>
+        </>
+      }
+    >
+      <Panel flush title="Weight of each component">
+        <DataTable
+          columns={WEIGHT_COLUMNS}
+          rows={result.rows.map((row) => ({
+            id: row.key,
+            cells: {
+              component: row.label,
+              average: (
+                <span className="font-semibold text-ink">
+                  {nf(row.averageLb)}
+                </span>
+              ),
+              band:
+                row.lowerLimitLb === null || row.upperLimitLb === null ? (
+                  <span className="text-ink-muted">None published</span>
+                ) : (
+                  <span
+                    className={row.outsideBand ? "text-accent-dark" : ""}
+                    title={
+                      row.bandSource ? BAND_SOURCE_LABEL[row.bandSource] : undefined
+                    }
+                  >
+                    {nf(row.lowerLimitLb, 0)} to {nf(row.upperLimitLb, 0)}
+                  </span>
+                ),
+              fraction: pct(row.fractionOfMtow, 2),
+              arm: nf(row.armM, 3),
+              moment: nf(row.momentLbM, 0),
+            },
+          }))}
+        />
+      </Panel>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel title="Load carried" className="self-start">
+          <dl className="m-0">
+            {result.loads.map((load) => (
+              <ValueRow
+                key={load.key}
+                id={`load-${load.key}`}
+                label={load.label}
+                value={`${nf(load.weightLb, 0)} lb`}
+                hint={{
+                  body: `${load.label} at ${nf(load.armM, 3)} m from the leading edge datum, ${pct(load.fractionOfMtow, 2)} of the takeoff weight.`,
+                  cell: `L${{ fuel: 22, oil: 23, passengers: 24, payload: 25, crew: 26 }[load.key]}`,
+                }}
               />
             ))}
-          </InputSection>
-
-          <button
-            className="mt-4 w-full border border-rule bg-panel px-4 py-3 font-mono text-meta tracking-tab text-ink-faint hover:text-ink"
-            onClick={() => setView({ ...DEFAULT_VIEW })}
-            type="button"
-          >
-            RESET GEOMETRY
-          </button>
-        </form>
-
-        <div aria-live="polite" className="min-w-0 px-[22px] pb-8 pt-[18px]">
-          <div className="mb-[10px]">
-            <div className="font-mono text-label tracking-label text-ink-faint">
-              SHEET 04 / DETAILED WEIGHTS
-            </div>
-            <h2 className="text-sheet">Estimations by method and author</h2>
-          </div>
-
-          <EstimationTable rows={result.rows} />
-
-          <p className="px-[2px] py-3 font-mono text-meta leading-[1.6] text-ink-muted">
-            Averages include available methods only. Highlighted rows fall outside
-            the initial weight-estimate band.
-          </p>
-
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <section className="border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                DISPOSABLE LOAD
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {result.loads.map((load) => (
-                  <ValueRow
-                    hint={{
-                      body: `${load.label} at ${nf(load.armM, 3)} m from the leading-edge datum, ${pct(load.fractionOfMtow, 2)} of MTOW.`,
-                      cell: `L${{ fuel: 22, oil: 23, passengers: 24, payload: 25, crew: 26 }[load.key]}`,
-                    }}
-                    id={`load-${load.key}`}
-                    key={load.key}
-                    label={load.label}
-                    value={`${nf(load.weightLb, 0)} lb`}
-                  />
-                ))}
-              </dl>
-            </section>
-
-            <section className="border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                CENTRE OF GRAVITY
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {result.cases.map((entry) => (
-                  <ValueRow
-                    hint={{
-                      body: `${nf(entry.weightLb, 0)} lb, centre of gravity ${nf(entry.cgM, 3)} m aft of the leading-edge datum.`,
-                      cell: `N${{ crewFuel: 29, empty: 31, noPayload: 33, mtow: 35 }[entry.key as "crewFuel"]}`,
-                    }}
-                    id={`cg-${entry.key}`}
-                    key={entry.key}
-                    label={entry.label}
-                    value={
-                      <span className="text-accent-dark">
-                        {pct(entry.cgFractionMac, 1)} MAC
-                      </span>
-                    }
-                  />
-                ))}
-              </dl>
-            </section>
-          </div>
-
-          <section className="mt-4 border border-rule-mid bg-field">
-            <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-              AGAINST SHEET 01
-            </h3>
-            <div className="px-4 py-3 font-mono text-note leading-[1.7] text-ink-body">
-              This sheet builds an empty weight of{" "}
-              <span className="text-ink">{nf(result.emptyWeightLb, 0)} lb</span>{" "}
-              against the{" "}
-              <span className="text-ink">
-                {nf(result.initialEmptyWeightLb, 0)} lb
-              </span>{" "}
-              Sheet 01 assumed — a{" "}
-              <span className="text-accent-dark">
-                {pct(result.emptyWeightError)}
-              </span>{" "}
-              difference. Loaded to MTOW it reaches{" "}
-              <span className="text-ink">{nf(result.grossWeightLb, 0)} lb</span>{" "}
-              against the {nf(result.oldMtowLb, 0)} lb assumed, off by{" "}
-              <span className="text-accent-dark">
-                {nf(result.mtowErrorLb, 0)} lb ({pct(result.mtowError)})
-              </span>
-              .
-            </div>
-          </section>
-
-          {warnings.length > 0 ? (
-            <section className="mt-4 border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                NOTES
-              </h3>
-              <ul className="px-4 py-2">
-                {warnings.map((warning) => (
-                  <li
-                    className="flex gap-3 border-b border-rule-hair py-[9px] last:border-b-0"
-                    key={warning.key}
-                  >
-                    <span
-                      className={`shrink-0 font-mono text-tag leading-none tracking-band ${
-                        warning.severity === "defect"
-                          ? "text-accent"
-                          : "text-ink-faint"
-                      }`}
-                    >
-                      {warning.severity === "defect" ? "DEFECT" : "CHECK"}
-                    </span>
-                    <span className="font-mono text-meta leading-[1.6] text-ink-muted">
-                      {warning.message}
-                      {warning.cell ? (
-                        <span className="ml-2 inline-flex align-middle">
-                          <Hint
-                            inputId={`warn-${warning.key}`}
-                            spec={{
-                              label: "Where this comes from",
-                              body: warning.message,
-                              cell: warning.cell,
-                            }}
-                          />
-                        </span>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </div>
+          </dl>
+        </Panel>
+        <Panel
+          title="Centre of gravity"
+          aside="% of mean chord"
+          className="self-start"
+        >
+          <dl className="m-0">
+            {result.cases.map((entry) => (
+              <ValueRow
+                key={entry.key}
+                id={`cg-${entry.key}`}
+                label={entry.label}
+                value={pct(entry.cgFractionMac, 1)}
+                hint={{
+                  body: `${nf(entry.weightLb, 0)} lb, with the centre of gravity ${nf(entry.cgM, 3)} m behind the leading edge datum.`,
+                  cell: `N${{ crewFuel: 29, empty: 31, noPayload: 33, mtow: 35 }[entry.key as "crewFuel"]}`,
+                }}
+              />
+            ))}
+          </dl>
+        </Panel>
       </div>
-    </main>
+
+      <Folded title="Estimates by method, lb">
+        <DataTable
+          columns={METHOD_COLUMNS}
+          rows={result.rows.map((row) => ({
+            id: row.key,
+            cells: {
+              component: row.label,
+              ...Object.fromEntries(
+                Object.entries(row.methods).map(([method, value]) => [
+                  method,
+                  value === undefined ? null : nf(value),
+                ])
+              ),
+            },
+          }))}
+        />
+        <p className="m-0 border-t border-studio-fill px-5 py-3 text-small text-ink-muted">
+          A blank means that method gives no figure for the component. The
+          average uses the methods that do.
+        </p>
+      </Folded>
+
+      <Notes idPrefix="weights" warnings={warnings} />
+    </SheetFrame>
   );
 }

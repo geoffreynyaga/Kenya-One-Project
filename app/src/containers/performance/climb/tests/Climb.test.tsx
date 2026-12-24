@@ -73,8 +73,12 @@ describe("Climb", () => {
         <Climb />
       </Provider>
     );
-    expect(screen.getByText("CALCULATION UNAVAILABLE")).toBeInTheDocument();
-    expect(screen.getByText(/Confirm MTOW & WEIGHTS/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "This result waits for:" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Takeoff weight", { selector: "section dt" })
+    ).toBeInTheDocument();
     expect(container.querySelectorAll("figure")).toHaveLength(0);
   });
 
@@ -85,12 +89,12 @@ describe("Climb", () => {
       </Provider>
     );
     expect(screen.getByText("Enter an altitude.")).toBeInTheDocument();
-    expect(screen.getByText("CALCULATION UNAVAILABLE")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "This result waits for:" })).toBeInTheDocument();
   });
 
   it("carries climb efficiency from Sref instead of editing it locally", () => {
     const { container } = renderConfirmedClimb();
-    fireEvent.click(screen.getByText("CARRIED · UPSTREAM"));
+    fireEvent.click(screen.getByText("From other sheets"));
     expect(screen.getByText("Climb propeller efficiency")).toBeInTheDocument();
     expect(container.querySelector("#cl-propEfficiencyClimb")).toBeNull();
   });
@@ -101,19 +105,19 @@ describe("Climb", () => {
     expect(container.querySelectorAll("figure")).toHaveLength(4);
     expect(
       Array.from(container.querySelectorAll("figure")).map(
-        (figure) => figure.querySelector("figcaption span")?.textContent
+        (figure) => figure.querySelector("figcaption h2")?.textContent
       )
     ).toEqual([
-      "RATE OF CLIMB · AGAINST SPEED",
-      "POWER · REQUIRED AGAINST AVAILABLE",
-      "BEST RATE · COMPARED PREDICTIONS",
-      "PROPELLER EFFICIENCY · SENSITIVITY AT ALTITUDE",
+      "Rate of climb against speed",
+      "Power required against power available",
+      "Best rate at three propeller efficiencies",
+      "The same three at the study altitude",
     ]);
   });
 
   it("keeps cell references and workbook language inside tooltips", () => {
     const { container } = renderConfirmedClimb();
     container.querySelectorAll('[role="tooltip"]').forEach((node) => node.remove());
-    expect(container.textContent ?? "").not.toMatch(/WORKBOOK|\b[A-Z]{1,2}\d+\b/);
+    expect(container.textContent ?? "").not.toMatch(/workbook|\b[A-Z]{1,2}\d+\b/i);
   });
 });

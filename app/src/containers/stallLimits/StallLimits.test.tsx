@@ -24,21 +24,30 @@ interface PlotProps {
   data: Array<Record<string, unknown>>;
   layout: Record<string, unknown>;
 }
-let lastPlot: PlotProps | null = null;
+let plots: PlotProps[] = [];
 
 vi.mock("plotly.js-basic-dist", () => ({ default: {} }));
 vi.mock("react-plotly.js/factory", () => ({
   __esModule: true,
   default: () => (props: PlotProps) => {
-    lastPlot = props;
+    plots.push(props);
     return null;
   },
 }));
 
-const plot = () => {
-  if (!lastPlot) throw new Error("the figure never rendered");
-  return lastPlot;
+/** The last drawing of the chart that has a line of this name. */
+const plotWith = (name: string) => {
+  const plot = plots.filter(({ data }) =>
+    data.some((line) => line.name === name)
+  );
+  if (!plot.length) throw new Error(`no chart drew ${name}`);
+  return plot[plot.length - 1];
 };
+
+const namesIn = ({ layout }: PlotProps) =>
+  (layout.annotations as Array<{ text: string }>).map(({ text }) => text);
+
+const heading = () => screen.getByRole("heading", { level: 1 });
 
 const LIMITS: StallLimit[] = [
   {
@@ -65,7 +74,7 @@ const LIMITS: StallLimit[] = [
 
 beforeEach(() => {
   window.localStorage.clear();
-  lastPlot = null;
+  plots = [];
 });
 afterEach(() => setCalculationClient(null));
 
@@ -108,72 +117,81 @@ function renderSheet({
   );
 }
 
+const entry = (id: string) =>
+  document.querySelector<HTMLInputElement>(`#${id}`)!;
+
 describe("StallLimits", () => {
   it("reads the required CL max off the design wing loading", () => {
     renderSheet({ clMax: 1.8 });
 
-    expect(screen.getByText("③ CL MAX REQUIRED")).toBeInTheDocument();
-    // Shown twice: the read-off panel and the verdict sentence beside it.
-    expect(screen.getAllByText("1.587").length).toBeGreaterThan(0);
-    expect(screen.getByText("To stall at 61 kt")).toBeInTheDocument();
+    expect(
+      screen.getByText("CL max needed", { selector: "dt" }).nextElementSibling
+    ).toHaveTextContent("1.587");
   });
 
-  it("says the wing can deliver it when the design CL max is above", () => {
+  it("says the wing can stall at its target when the design CL max is above", () => {
     renderSheet({ clMax: 1.8 });
 
-    expect(screen.getByText("WITHIN THE DESIGN CL MAX")).toBeInTheDocument();
-    expect(screen.queryByText("EXCEEDS THE DESIGN CL MAX")).toBeNull();
+    expect(heading()).toHaveTextContent("The wing can stall at 61 kt");
   });
 
   it("flags a wing loading that cannot make its own stall speed", () => {
-    // 1.4 is under the 1.587 this wing loading asks for, which is exactly the
-    // trap Gundmundsson §3.2.2 says the constraint diagram alone cannot see.
+    // 1.4 is under the 1.587 this wing loading asks for, which Gudmundsson
+    // §3.2.2 says the constraint diagram alone cannot see.
     renderSheet({ clMax: 1.4 });
 
-    expect(screen.getByText("EXCEEDS THE DESIGN CL MAX")).toBeInTheDocument();
-    expect(screen.queryByText("WITHIN THE DESIGN CL MAX")).toBeNull();
+    expect(heading()).toHaveTextContent("The wing cannot stall at 61 kt");
   });
 
-  it("always draws both regulatory limits, whatever the design stall speed", () => {
+  it("names both regulatory limits, the scale and the target at the line ends", () => {
     renderSheet({ clMax: 1.8, stallSpeed: 72 });
 
-    expect(screen.getByText(/45 KCAS · LSA LIMIT/)).toBeInTheDocument();
-    expect(screen.getByText(/61 KCAS · FAR 23 LIMIT/)).toBeInTheDocument();
+    const names = namesIn(plotWith("Design CL max"));
+    for (const name of [
+      "45 kt, light sport limit",
+      "50 kt",
+      "55 kt",
+      "60 kt",
+      "61 kt, Part 23 limit",
+      "65 kt",
+      "70 kt",
+      "72 kt",
+      "Design CL max",
+    ])
+      expect(names).toContain(name);
   });
 
-  it("draws the book's 5-knot ladder around them", () => {
-    // Fig. 3-5 runs 45, 50, 55, 60, 61, 65, 70 so the two limits sit inside
-    // a scale rather than floating on their own.
-    renderSheet({ clMax: 1.8, stallSpeed: 72 });
-
-    for (const speed of [50, 55, 60, 65, 70]) {
-      expect(screen.getByText(`Vs = ${speed} KCAS`)).toBeInTheDocument();
-    }
-  });
-
-  it("marks the design's own stall speed when it is not one of the limits", () => {
-    renderSheet({ clMax: 1.8, stallSpeed: 72 });
-
-    expect(screen.getByText("Vs = 72 KCAS · DESIGN")).toBeInTheDocument();
-  });
-
-  it("lets the regulatory label win when the design sits on the limit", () => {
+  it("keeps the regulatory name when the target sits on the limit", () => {
     renderSheet({ clMax: 1.8 });
 
-    expect(screen.getByText(/61 KCAS · FAR 23 LIMIT/)).toBeInTheDocument();
-    expect(screen.queryByText("Vs = 61 KCAS · DESIGN")).toBeNull();
+    const names = namesIn(plotWith("Design CL max"));
+    expect(names.filter((name) => name.startsWith("61 kt"))).toEqual([
+      "61 kt, Part 23 limit",
+    ]);
+  });
+
+  it("draws power for every phase on its own chart", () => {
+    renderSheet({ clMax: 1.8 });
+
+    const names = plotWith("Power chosen").data.map(({ name }) => name);
+    expect(names).toEqual([
+      "Level turn",
+      "Rate of climb",
+      "Cruise speed",
+      "Ground run",
+      "Service ceiling",
+      "Power chosen",
+      "Chosen wing loading",
+    ]);
   });
 
   it("keeps the certification table shut until it is asked for", () => {
-    // The figure already answers the question for the book's aeroplane.
     const { container } = renderSheet({ clMax: 1.8 });
-    const band = container.querySelector("details");
 
-    expect(band).not.toBeNull();
-    expect(band).not.toHaveAttribute("open");
-    // And it says so — a band that gives no sign of opening never gets opened.
-    expect(screen.getByText("WHICH ONE IS MINE")).toBeInTheDocument();
-    expect(band?.querySelector("summary svg")).not.toBeNull();
+    expect(container.querySelector("details")).not.toHaveAttribute("open");
+    expect(
+      screen.getByText("Stall speed limits by certification basis")
+    ).toBeInTheDocument();
   });
 
   it("says which certification basis each limit belongs to", async () => {
@@ -182,7 +200,7 @@ describe("StallLimits", () => {
     expect(
       await screen.findByText("Light-sport aircraft")
     ).toBeInTheDocument();
-    expect(screen.getByText("45 KCAS")).toBeInTheDocument();
+    expect(screen.getByText("45 kt VS1")).toBeInTheDocument();
     expect(screen.getByText("14 CFR 1.1")).toBeInTheDocument();
   });
 
@@ -192,101 +210,40 @@ describe("StallLimits", () => {
     expect(
       await screen.findByText("Part 25 transport category")
     ).toBeInTheDocument();
-    expect(screen.getByText("≈107 KCAS")).toBeInTheDocument();
-    expect(screen.getByText("IMPLIED")).toBeInTheDocument();
-  });
-
-  it("names each isobar along the curve, the way Fig. 3-5 does", () => {
-    renderSheet({ clMax: 1.8, stallSpeed: 72 });
-    const annotations = plot().layout.annotations as Array<{
-      text: string;
-      x: number;
-      yref: string;
-    }>;
-
-    expect(annotations.map((note) => note.text)).toEqual([
-      "45 KCAS",
-      "50 KCAS",
-      "55 KCAS",
-      "60 KCAS",
-      "61 KCAS",
-      "65 KCAS",
-      "70 KCAS",
-      "72 KCAS",
-    ]);
-    // They read off the right-hand axis, not the power axis.
-    expect(annotations.every((note) => note.yref === "y2")).toBe(true);
-  });
-
-  it("staggers those names in slope order rather than stacking them", () => {
-    // Every isobar is labelled at the same height, so the steeper the line
-    // the further left its name lands. That is what keeps them apart.
-    renderSheet({ clMax: 1.8, stallSpeed: 72 });
-    const xs = (plot().layout.annotations as Array<{ x: number }>).map(
-      (note) => note.x
-    );
-
-    expect(xs).toEqual([...xs].sort((a, b) => a - b));
-    expect(new Set(xs).size).toBe(xs.length);
-  });
-
-  it("steps the power axis at 50 BHP so a reading can be taken off it", () => {
-    renderSheet({ clMax: 1.8 });
-
-    expect((plot().layout.yaxis as { dtick: number }).dtick).toBe(50);
-  });
-
-  it("draws the two solid requirements heavier than the rest", () => {
-    // Fig. 3-5 weights Turn and Airspeed above the dashed and dotted curves.
-    renderSheet({ clMax: 1.8 });
-    const widths = Object.fromEntries(
-      plot()
-        .data.filter((trace) => typeof trace.name === "string")
-        .map((trace) => [
-          trace.name as string,
-          (trace.line as { width: number } | undefined)?.width,
-        ])
-    );
-
-    expect(widths["LEVEL TURN"]).toBe(3);
-    expect(widths["CRUISE SPEED"]).toBe(3);
-    expect(widths["RATE OF CLIMB"]).toBeLessThan(3);
-    expect(widths["GROUND RUN"]).toBeLessThan(3);
-    expect(widths["SERVICE CEILING"]).toBeLessThan(3);
+    expect(screen.getByText("about 107 kt, implied")).toBeInTheDocument();
   });
 
   it("edits the two numbers the read depends on, and nothing else", () => {
     const { container } = renderSheet({ clMax: 1.8 });
 
     expect(container.querySelectorAll("input")).toHaveLength(2);
-    expect(screen.getByLabelText("Target stalling speed")).toBeInTheDocument();
-    expect(screen.getByLabelText("Design wing loading")).toBeInTheDocument();
-    expect(screen.getByText("EDITS THE DESIGN POINT")).toBeInTheDocument();
+    expect(entry("stallSpeed")).toBeInTheDocument();
+    expect(entry("wingLoading")).toBeInTheDocument();
   });
 
   it("writes the design wing loading to the atom Sheet 02 owns", () => {
     const store = createStore();
     renderSheet({ clMax: 1.8, store });
 
-    const field = screen.getByLabelText("Design wing loading");
+    const field = entry("wingLoading");
     fireEvent.change(field, { target: { value: "26" } });
     fireEvent.blur(field);
 
     expect(store.get(wingLoadingOverrideAtom)).toBe(26);
     // And the read-off follows it, which is the whole point of editing here.
-    expect(screen.getByText("26 lb/ft²")).toBeInTheDocument();
+    expect(screen.getByText(/^At 26 lb\/ft² it needs/)).toBeInTheDocument();
   });
 
   it("writes the stall speed to the atom Sheet 02 owns", () => {
     const store = createStore();
     renderSheet({ clMax: 1.8, store });
 
-    const field = screen.getByLabelText("Target stalling speed");
+    const field = entry("stallSpeed");
     fireEvent.change(field, { target: { value: "55" } });
     fireEvent.blur(field);
 
     expect(store.get(stallSpeedKcasAtom)).toBe(55);
-    expect(screen.getByText("To stall at 55 kt")).toBeInTheDocument();
+    expect(heading()).toHaveTextContent("stall at 55 kt");
   });
 
   it("never writes the achieved CL max — that is Sheet 07's to earn", () => {
@@ -296,7 +253,7 @@ describe("StallLimits", () => {
     const store = createStore();
     renderSheet({ clMax: 1.8, store });
 
-    const field = screen.getByLabelText("Design wing loading");
+    const field = entry("wingLoading");
     fireEvent.change(field, { target: { value: "28" } });
     fireEvent.blur(field);
 
@@ -307,10 +264,10 @@ describe("StallLimits", () => {
     const store = createStore();
     renderSheet({ clMax: 1.8, store });
 
-    const field = screen.getByLabelText("Design wing loading");
+    const field = entry("wingLoading");
     fireEvent.change(field, { target: { value: "26" } });
     fireEvent.blur(field);
-    fireEvent.click(screen.getByText(/TRACK THE STALL LIMIT/));
+    fireEvent.click(screen.getByText(/^Go back to the stall limit/));
 
     expect(store.get(wingLoadingOverrideAtom)).toBeNull();
   });
@@ -319,7 +276,7 @@ describe("StallLimits", () => {
     const store = createStore();
     renderSheet({ clMax: 1.8, store });
 
-    const field = screen.getByLabelText("Design wing loading");
+    const field = entry("wingLoading");
     fireEvent.change(field, { target: { value: "-4" } });
     fireEvent.blur(field);
 

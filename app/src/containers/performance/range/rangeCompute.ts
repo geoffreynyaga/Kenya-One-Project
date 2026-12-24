@@ -295,7 +295,7 @@ export function rangeWarnings(
       severity: "check",
       cell: "B20",
       message:
-        "Parity mode quotes best lift-to-drag speed at maximum take-off weight. Engineering mode evaluates it at mean cruise weight.",
+        "Parity mode quotes best lift-to-drag speed at maximum takeoff weight. Engineering mode evaluates it at mean cruise weight.",
     });
   }
 
@@ -361,7 +361,7 @@ export function rangeWarnings(
         `speed — lands at ${(100 * spread).toFixed(0)}% of the integrated ` +
         "range. It ignores the weight coming off as fuel burns, so it should " +
         "sit somewhat low, but not this far off. Either the power setting or " +
-        "the fuel consumption is wrong for this aeroplane.",
+        "the fuel consumption is wrong for this aircraft.",
     });
   }
 

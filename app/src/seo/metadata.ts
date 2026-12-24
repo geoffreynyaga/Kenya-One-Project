@@ -1,8 +1,4 @@
-import {
-  CONTROL_SHEETS,
-  PERFORMANCE_SHEETS,
-  SIZING_SHEETS,
-} from "../navigation/sheets";
+import { SHEETS } from "../navigation/sheets";
 import { DEFAULT_SITE_URL, toAbsoluteUrl } from "./siteUrl";
 
 export interface PageMetadata {
@@ -39,12 +35,6 @@ const SHEET_TITLES: Record<string, string> = {
   "/control/elevator": "Elevator Sizing",
   "/control/rudder": "Rudder Sizing",
 };
-
-const ALL_SHEETS = [
-  ...SIZING_SHEETS,
-  ...PERFORMANCE_SHEETS,
-  ...CONTROL_SHEETS,
-];
 
 const DRONE_STEP_LABELS: Record<string, string> = {
   mission: "Mission",
@@ -130,10 +120,9 @@ export function resolveRouteMetadata(
   const projectMatch = /^\/projects\/[^/]+(\/.*)?$/.exec(path);
   if (projectMatch) {
     const sheetPath = projectMatch[1] ?? "/mtow";
-    const sheet = ALL_SHEETS.find((entry) => entry.path === sheetPath);
+    const sheet = SHEETS.find(({ path: at }) => `/${at}` === sheetPath);
     const label =
-      SHEET_TITLES[sheetPath] ??
-      (sheet ? sheet.label.replace(/^\d+\s+/, "") : "Aircraft Project");
+      SHEET_TITLES[sheetPath] ?? sheet?.label ?? "Aircraft Project";
     return {
       title: `${label} — Ostrich`,
       description: HOME_DESCRIPTION,

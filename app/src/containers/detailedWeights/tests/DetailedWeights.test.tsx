@@ -22,16 +22,11 @@ test("the sheet reports the weight Sheet 01 carried forward", () => {
   store.set(mtowLbAtom, 4200);
   renderSheet(store);
 
-  // Everything on this sheet scales on the design gross weight, so the summary
-  // band is the quickest place to see whether the sheet is describing the
-  // aeroplane Sheet 01 solved or the workbook's.
-  const emptyWeight = screen.getByText("EMPTY WEIGHT").parentElement;
-  expect(emptyWeight).toBeTruthy();
-
-  const heading = screen.getByText("Estimations by method and author");
-  expect(heading).toBeVisible();
-  expect(screen.getByText("Wing")).toBeVisible();
-  expect(screen.getByText("Hydraulic system")).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "Weight of each component" })
+  ).toBeVisible();
+  expect(screen.getAllByText("4,200 lb").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("Hydraulic system").length).toBeGreaterThan(0);
 });
 
 test("a lighter aeroplane builds a lighter empty weight", () => {

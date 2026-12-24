@@ -132,7 +132,6 @@ export default function WingStructural() {
 
   const section = (key: string, title: string, specs: EntrySpec[]) => (
     <InputSection
-      count={specs.length}
       open={view.openSections.includes(key)}
       title={title}
       onToggle={(open) => toggle(key, open)}
