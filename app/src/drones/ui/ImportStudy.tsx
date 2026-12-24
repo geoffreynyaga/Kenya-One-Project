@@ -8,7 +8,12 @@ import { getStudyStore } from "../storage/studyStore";
 import { Button, Notice } from "./controls";
 
 /** Reads an exported study, chosen or dropped anywhere on the page, and opens it. */
-export function ImportStudy() {
+export function ImportStudy({
+  buttonClassName,
+}: {
+  /** Replaces the workspace button style on pages outside it. */
+  buttonClassName?: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const navigate = useNavigate();
@@ -58,9 +63,20 @@ export function ImportStudy() {
 
   return (
     <>
-      <Button disabled={isPending} onClick={() => input.current?.click()}>
-        Import
-      </Button>
+      {buttonClassName ? (
+        <button
+          type="button"
+          className={buttonClassName}
+          disabled={isPending}
+          onClick={() => input.current?.click()}
+        >
+          Import
+        </button>
+      ) : (
+        <Button disabled={isPending} onClick={() => input.current?.click()}>
+          Import
+        </Button>
+      )}
       <input
         ref={input}
         type="file"

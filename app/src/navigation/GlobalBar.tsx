@@ -32,8 +32,6 @@ export default function GlobalBar() {
   const { pathname } = useLocation();
   const projectName = useAtomValue(projectNameAtom);
 
-  if (pathname === "/projects/create") return null;
-
   // An open drone study has its own header and none of the project state below.
   if (pathname.startsWith("/drones/")) return null;
 
@@ -41,29 +39,29 @@ export default function GlobalBar() {
     pathname.startsWith("/projects/") && pathname !== "/projects/create";
 
   if (!inProject) {
-    const tab =
-      "flex items-center border-r border-rule-mid px-3 font-mono text-meta tracking-tab no-underline sm:px-[22px] aria-[current=page]:text-ink";
+    const link =
+      "py-2.5 text-[16px] text-ink no-underline hover:underline aria-[current=page]:font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
     return (
-      <header className="flex h-[42px] flex-none items-stretch border-b border-rule bg-paper">
-        <Link
-          to="/"
-          className="flex items-center gap-[11px] border-r border-rule-mid px-[22px] text-ink no-underline"
-        >
-          <OstrichBrand />
-        </Link>
-        <NavLink to="/" end className={`${tab} text-ink-faint hover:text-accent`}>
-          PROJECTS
-        </NavLink>
-        <a
-          href="/agents/drone-study.md"
-          title="How an agent writes a drone study file"
-          className={`${tab} text-ink-faint hover:text-accent`}
-        >
-          AGENTS
-        </a>
-        <div className="flex-1" />
-        <div className="flex items-center border-l border-rule-mid px-[22px] font-mono text-meta text-ink-faint">
-          {PROJECT.initials}
+      <header className="flex-none bg-studio-canvas">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-9 gap-y-2 px-4 py-4 sm:px-8">
+          <Link
+            to="/"
+            className="flex min-h-[44px] items-center gap-2.5 text-ink no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            <OstrichBrand />
+          </Link>
+          <nav aria-label="Main" className="flex flex-wrap gap-x-7 gap-y-1">
+            <NavLink to="/projects" end className={link}>
+              Projects
+            </NavLink>
+            <a
+              href="/agents/drone-study.md"
+              title="How an agent writes a drone study file"
+              className={link}
+            >
+              Agent guide
+            </a>
+          </nav>
         </div>
       </header>
     );

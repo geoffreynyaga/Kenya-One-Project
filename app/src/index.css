@@ -9,17 +9,28 @@
 @layer base {
   body {
     margin: 0;
-    background-color: theme(colors.paper);
+    background-color: theme(colors.studio.canvas);
     color: theme(colors.ink.DEFAULT);
     font-family: theme(fontFamily.sans);
     font-size: theme(fontSize.body[0]);
     line-height: theme(fontSize.body[1]);
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   code {
     font-family: theme(fontFamily.mono);
+  }
+}
+
+@layer components {
+  /* Fades the edges of a render into the canvas it sits on. */
+  .render-ground {
+    mask-image:
+      linear-gradient(to right, transparent, #000 4%, #000 95%, transparent),
+      linear-gradient(to bottom, transparent, #000 5%, #000 94%, transparent);
+    mask-composite: intersect;
   }
 }
 

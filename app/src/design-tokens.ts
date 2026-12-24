@@ -54,6 +54,18 @@ const colors = {
     canvas: "#f1f0ec",
     panel: "#fdfcfa",
     fill: "#eceae5",
+    // Behind segmented controls and example pickers on the canvas.
+    trough: "#e6e4df",
+    // Chart gridlines and page dividers.
+    rule: "#dcdad4",
+  },
+
+  // Waiting on the person: estimates to confirm and the one pending action.
+  attention: {
+    DEFAULT: "#f5c400",
+    hover: "#ffd52e",
+    wash: "#fff1b8",
+    line: "#8a6d00",
   },
 
   // Hairlines.
@@ -68,9 +80,9 @@ const colors = {
   },
 };
 
-// Plex Sans for language, Plex Mono for anything measurable.
+// Figtree everywhere. Plex Mono stays only on sheets that still use the old layout.
 const fontFamily = {
-  sans: ["IBM Plex Sans", "system-ui", "sans-serif"],
+  sans: ["Figtree", "system-ui", "sans-serif"],
   mono: ["IBM Plex Mono", "ui-monospace", "monospace"],
   // Words and figures in the drone workspace.
   studio: ["Figtree", "system-ui", "sans-serif"],
@@ -93,6 +105,15 @@ const fontSize = {
   small: ["12px", "1.4"],
   copy: ["13px", "1.45"],
   lead: ["18px", "1.3"],
+  // Page titles outside the workspaces.
+  display: [
+    "clamp(44px, 6vw, 88px)",
+    { lineHeight: "0.98", letterSpacing: "-0.04em", fontWeight: "600" },
+  ],
+  section: [
+    "clamp(34px, 3.6vw, 50px)",
+    { lineHeight: "1.04", letterSpacing: "-0.03em", fontWeight: "600" },
+  ],
 };
 
 const letterSpacing = {

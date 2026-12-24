@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider, createStore } from "jotai";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter } from "react-router-dom";
 
@@ -49,12 +49,12 @@ test("a newly created project appears on the projects list", async () => {
   );
 
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("PROJECT NAME"), "Kestrel Trainer");
-  await user.click(screen.getByRole("button", { name: "CONTINUE →" }));
+  await user.type(screen.getByLabelText("Name this aircraft"), "Kestrel Trainer");
+  await user.click(screen.getByRole("button", { name: "Choose a category" }));
   await user.click(
     await screen.findByRole("radio", { name: /Single engine/i })
   );
-  await user.click(screen.getByRole("button", { name: "CREATE SHEET SET →" }));
+  await user.click(screen.getByRole("button", { name: "Create aircraft" }));
   await user.click(screen.getByRole("link", { name: "PROJECTS" }));
 
   expect(
@@ -145,14 +145,16 @@ test("filters projects by name and aircraft class", async () => {
   );
 
   const user = userEvent.setup();
-  await screen.findByText("General aviation · Single engine");
-  await user.type(screen.getByLabelText("FILTER"), "sailplane");
+  await screen.findByText("General aviation, single engine");
+  await user.type(screen.getByLabelText("Find a project"), "sailplane");
 
   expect(screen.getByRole("heading", { name: "Rift Glider" })).toBeVisible();
   expect(
     screen.queryByRole("heading", { name: "Kestrel" })
   ).not.toBeInTheDocument();
-  expect(screen.getByText("1 OF 2 SHOWN · STORED LOCALLY")).toBeVisible();
+
+  await user.type(screen.getByLabelText("Find a project"), "zzz");
+  expect(screen.getByText(/No project matches/)).toBeVisible();
 });
 
 test("renders a not-found page with links back to workspaces on unknown routes", () => {
@@ -172,11 +174,11 @@ test("renders a not-found page with links back to workspaces on unknown routes",
   );
 
   expect(screen.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  expect(screen.getByRole("link", { name: "PROJECTS" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute(
     "href",
-    "/"
+    "/projects"
   );
-  expect(screen.getByRole("link", { name: "DRONE STUDIES" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Drone studies" })).toHaveAttribute(
     "href",
     "/drones"
   );
@@ -187,67 +189,66 @@ test("renders a not-found page with links back to workspaces on unknown routes",
   ).toBe("noindex, nofollow");
 });
 
-test("toggles between general aviation and drone workflows and identifies study limitations", async () => {
-  const user = userEvent.setup();
+function renderAt(path: string) {
   render(
     <Provider store={createStore()}>
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
           <LandingPage />
         </MemoryRouter>
       </QueryClientProvider>
     </Provider>
   );
+}
 
-  expect(screen.getByRole("link", { name: "Create aircraft project" }))
-    .toHaveAttribute("href", "/projects/create");
-  expect(screen.getByRole("link", { name: "Open drone studies" }))
-    .toHaveAttribute("href", "/drones");
-  expect(
-    screen.queryByRole("heading", {
-      name: "CONCEPTUAL AIRCRAFT DESIGN WORKFLOW",
-    })
-  ).not.toBeInTheDocument();
+test("the landing page starts either workflow and opens drone and aircraft examples", async () => {
+  const user = userEvent.setup();
+  renderAt("/");
 
-  // Drones is selected by default with the 20 kg VTOL screenshots and checks.
-  expect(screen.getByText("703 Wh")).toBeVisible();
-  expect(screen.getByText("3,243 Wh")).toBeVisible();
-  expect(screen.queryByText(/FULL WORKSPACE/i)).not.toBeInTheDocument();
   expect(
-    screen.queryByText(/Development build · 20 kg VTOL/i)
-  ).not.toBeInTheDocument();
+    screen.getByRole("link", { name: "Design an aircraft" })
+  ).toHaveAttribute("href", "/projects/create");
+  expect(screen.getByRole("link", { name: "Design a drone" })).toHaveAttribute(
+    "href",
+    "/drones/create"
+  );
   expect(
-    screen.getByRole("link", { name: /Open full-size Wing spar clearance/ })
-  ).toHaveAttribute("href", "/studies/bay.webp");
-  expect(
-    screen.getByRole("link", { name: /Open full-size Exposed ribs and bay/ })
-  ).toHaveAttribute("href", "/studies/bwb.webp");
-  expect(
-    screen.getByRole("link", {
-      name: /Open full-size Lift distribution and airfoil section/,
-    })
-  ).toHaveAttribute("href", "/studies/lift.webp");
-  expect(
-    screen.queryByText("OPEN-SOURCE AIRCRAFT DESIGN")
-  ).not.toBeInTheDocument();
+    screen.getByRole("heading", { name: "Start from any of 13 crewed categories" })
+  ).toBeVisible();
 
-  // Switch to General aviation and verify live MTOW sizing and workspace sheets.
-  await user.click(screen.getByRole("button", { name: /GENERAL AVIATION/i }));
-  expect(screen.getByText("2,854 lb")).toBeVisible();
-  await user.selectOptions(screen.getByLabelText("Passengers"), "1");
-  expect(screen.getByText("1,682 lb")).toBeVisible();
+  const results = () =>
+    within(
+      screen.getByRole("complementary", { name: "Results for this example" })
+    );
+  expect(screen.getByRole("img", { name: /^Blended wing/ })).toBeVisible();
+  expect(results().getByText("2.13 kg")).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: /Cargo VTOL/ }));
+  await user.click(results().getByRole("button", { name: "Hover" }));
+  expect(results().getByText("210%")).toBeVisible();
+});
+
+test("the light twin examples show live results", async () => {
+  const user = userEvent.setup();
+  renderAt("/");
+
+  await user.click(screen.getByRole("button", { name: /Weight/ }));
   expect(
-    screen.getByRole("link", { name: /Open full-size Constraint diagram/ })
-  ).toHaveAttribute("href", "/studies/area.webp");
-  expect(
-    screen.getByRole("link", { name: /Open full-size Aileron sizing/ })
-  ).toHaveAttribute("href", "/studies/aileron.webp");
-  expect(
-    screen.getByRole("link", { name: /Open full-size Break-even economics/ })
-  ).toHaveAttribute("href", "/studies/cost.webp");
-  expect(
-    screen.getByRole("link", { name: /Open full-size Manoeuvre envelope/ })
-  ).toHaveAttribute("href", "/studies/envelope.webp");
+    screen.getByRole("img", { name: /5,543 pounds for Raymer/ })
+  ).toBeVisible();
+  expect(screen.getByText("562 lb")).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: /Power/ }));
+  expect(screen.getByText("Your design, 473 hp")).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: /Envelope/ }));
+  expect(screen.getByText("Corner, 118.9 kt at 3.8 g")).toBeVisible();
+});
+
+test("the projects page opens without any projects", () => {
+  renderAt("/projects");
+  expect(screen.getByRole("heading", { name: "Projects" })).toBeVisible();
+  expect(screen.getByText(/No projects yet/)).toBeVisible();
 });
 
 test("lists aircraft projects and drone studies together with separate create buttons", async () => {
@@ -295,20 +296,20 @@ test("lists aircraft projects and drone studies together with separate create bu
     await screen.findByRole("heading", { name: "Survey VTOL" })
   ).toBeVisible();
   expect(screen.getByRole("heading", { name: "Kestrel" })).toBeVisible();
-  expect(screen.getByRole("link", { name: "CREATE AIRCRAFT +" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "New aircraft" })).toHaveAttribute(
     "href",
     "/projects/create"
   );
-  expect(screen.getByRole("link", { name: "CREATE DRONE +" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "New drone" })).toHaveAttribute(
     "href",
     "/drones/create"
   );
 
-  await user.click(screen.getByRole("button", { name: "DRONES" }));
+  await user.click(screen.getByRole("button", { name: "Drones" }));
   expect(screen.getByRole("heading", { name: "Survey VTOL" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Kestrel" })).not.toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "AIRCRAFT" }));
+  await user.click(screen.getByRole("button", { name: "Aircraft" }));
   expect(screen.getByRole("heading", { name: "Kestrel" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Survey VTOL" })).not.toBeInTheDocument();
 });

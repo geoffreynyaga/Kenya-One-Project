@@ -89,6 +89,15 @@ export function resolveRouteMetadata(
     };
   }
 
+  if (path === "/projects") {
+    return {
+      title: "Projects — Ostrich",
+      description: HOME_DESCRIPTION,
+      canonical: toAbsoluteUrl("/", siteUrl),
+      robots: "noindex, follow",
+    };
+  }
+
   if (path === "/projects/create") {
     return {
       title: "Create Aircraft Project — Ostrich",

@@ -12,7 +12,7 @@ import {
 } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
 import { EstimateNote, useEstimate } from "./Estimate";
-import { niceStep } from "./niceStep";
+import { niceStep } from "../../components/chart/niceStep";
 import { Slider } from "./Slider";
 
 /**
