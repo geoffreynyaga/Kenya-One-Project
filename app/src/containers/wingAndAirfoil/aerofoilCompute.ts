@@ -385,7 +385,7 @@ export function aerofoilWarnings(
       key: "oswald-spread",
       severity: "check",
       message:
-        `The four span-efficiency methods spread ${spread.toFixed(3)} between ` +
+        `The four span efficiency methods spread ${spread.toFixed(3)} between ` +
         "them, and that spread carries straight into the induced drag.",
     });
   }

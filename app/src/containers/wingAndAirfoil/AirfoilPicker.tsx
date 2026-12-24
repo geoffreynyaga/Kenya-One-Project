@@ -1,5 +1,5 @@
 /*
- * Section picker for the Aerofoil sheet.
+ * Airfoil picker.
  *
  * Sections are *generated*, not fetched: the 4- and 5-digit families are closed
  * form, so any valid designation works and there is no catalogue ceiling. Type
@@ -15,7 +15,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { airfoilKeys, TunnelSection } from "../../api/airfoils";
 import { getCalculationClient } from "../../api/client";
-import { Hint } from "../../components/sheet/Hint";
+import { Panel } from "../../components/sheet/Panel";
+import { QUIET_BUTTON } from "../../components/sheet/quietButton";
 import { ValueRow } from "../../components/sheet/ValueRow";
 import {
   isGeneratable,
@@ -53,38 +54,28 @@ function SectionPlot({ section }: { section: NacaSection }) {
 
   return (
     <svg
-      aria-label={`${section.name} section`}
-      className="w-full"
+      aria-label={`${section.name} outline`}
+      className="block w-full text-ink"
       role="img"
-      viewBox="-4 -20 108 40"
+      viewBox="-2 -16 104 28"
     >
-      <line
-        className="text-rule"
+      <path className="fill-studio-canvas" d={outline} stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      <path
+        className="text-ink-faint"
+        d="M 0 0 H 100"
         stroke="currentColor"
-        strokeDasharray="2 2"
-        strokeWidth="0.25"
-        x1="0"
-        x2="100"
-        y1="0"
-        y2="0"
+        vectorEffect="non-scaling-stroke"
       />
       {section.symmetric ? null : (
         <path
-          className="text-accent"
+          className="text-ink-muted"
           d={camber}
           fill="none"
           stroke="currentColor"
-          strokeDasharray="1.5 1.5"
-          strokeWidth="0.35"
+          strokeDasharray="4 4"
+          vectorEffect="non-scaling-stroke"
         />
       )}
-      <path
-        className="text-ink"
-        d={outline}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="0.6"
-      />
     </svg>
   );
 }
@@ -101,9 +92,22 @@ export interface AirfoilSelection {
 
 const DESIGNATIONS = standardDesignations();
 
+/** Why a designation cannot be drawn. */
+const reasonAgainst = (term: string) => {
+  try {
+    nacaSection(term);
+    return null;
+  } catch (error) {
+    return (error as Error).message;
+  }
+};
+
 export default function AirfoilPicker({
+  applied,
   onApply,
 }: {
+  /** Name of the airfoil the wing uses, once one was picked here. */
+  applied: string | null;
   onApply: (selection: AirfoilSelection, name: string) => void;
 }) {
   const [term, setTerm] = useState("");
@@ -172,184 +176,142 @@ export default function AirfoilPicker({
   };
 
   return (
-    <section className="border border-rule-mid bg-field">
-      <h3 className="flex items-center gap-2 border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-        <span>SECTION GENERATOR</span>
-        <Hint
-          inputId="airfoil-catalogue"
-          spec={{
-            label: "Section generator",
-            body:
-              "Sections are generated from the designation, not looked up, so any valid 4- or 5-digit designation works. Coefficients are thin-airfoil theory, which is inviscid and has no stall — it gives no CL max.",
-            cite: "Abbott & von Doenhoff, Theory of Wing Sections",
-          }}
-        />
-      </h3>
-
-      <div className="grid gap-4 p-4 lg:grid-cols-[200px_1fr]">
+    <Panel
+      id="airfoil-catalogue"
+      title="Airfoil"
+      aside={applied ? `The wing uses ${applied}` : undefined}
+      hint={{
+        body: "Airfoils are drawn from their designation, so any valid 4- or 5-digit one works. The coefficients come from thin-airfoil theory, which has no stall and so gives no CL max.",
+        cite: "Abbott & von Doenhoff, Theory of Wing Sections",
+      }}
+    >
+      <div className="grid gap-x-8 gap-y-4 pt-1 md:grid-cols-[180px_minmax(0,1fr)]">
         <div className="min-w-0">
-          <label className="block" htmlFor="airfoil-search">
-            <span className="sr-only">Search or type a designation</span>
-            <input
-              autoComplete="off"
-              className="w-full border-b border-dashed border-rule bg-transparent pb-[3px] font-mono text-note text-ink outline-none placeholder:text-ink-faint focus:border-solid focus:border-accent"
-              id="airfoil-search"
-              onChange={(event) => setTerm(event.target.value)}
-              placeholder="4412, 23012, 0018…"
-              type="search"
-              value={term}
-            />
+          <label className="sr-only" htmlFor="airfoil-search">
+            Search or type a designation
           </label>
-          <p className="mt-[6px] font-mono text-label tracking-band text-ink-faint">
-            {DESIGNATIONS.length} STANDARD · ANY VALID DESIGNATION BUILDS
-          </p>
-
-          <ul className="mt-2 max-h-[248px] overflow-y-auto border border-rule-hair">
+          <input
+            autoComplete="off"
+            className="min-h-[36px] w-full border-b border-dashed border-ink-muted bg-transparent text-copy text-ink outline-none placeholder:text-ink-muted focus-visible:border-solid focus-visible:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+            id="airfoil-search"
+            onChange={(event) => setTerm(event.target.value)}
+            placeholder="Search, or type 4412"
+            type="search"
+            value={term}
+          />
+          <ul className="m-0 mt-2 max-h-[300px] list-none overflow-y-auto p-0">
             {matches.map((designation) => (
               <li key={designation}>
                 <button
-                  className={`flex w-full items-baseline justify-between gap-2 border-b border-rule-hair px-3 py-[6px] text-left font-mono text-note last:border-b-0 hover:bg-panel ${
+                  aria-pressed={designation === chosen}
+                  className={`flex min-h-[32px] w-full items-center justify-between gap-2 rounded-md px-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${
                     designation === chosen
-                      ? "bg-accent-wash text-ink"
-                      : "text-ink-body"
+                      ? "bg-ink font-medium text-white"
+                      : "text-ink-body hover:bg-studio-fill"
                   }`}
                   onClick={() => setChosen(designation)}
                   type="button"
                 >
-                  <span>NACA {designation}</span>
+                  NACA {designation}
                   {measured.has(designation) ? (
-                    <span className="shrink-0 text-tag tracking-band text-accent">
-                      TUNNEL
-                    </span>
+                    <span className="text-small font-normal">Tested</span>
                   ) : null}
                 </button>
               </li>
             ))}
             {typedButUnbuildable ? (
-              <li className="px-3 py-[7px] font-mono text-meta leading-[1.5] text-ink-muted">
-                {(() => {
-                  try {
-                    nacaSection(term);
-                    return null;
-                  } catch (error) {
-                    return (error as Error).message;
-                  }
-                })()}
-              </li>
+              <li className="px-2.5 py-2 text-small">{reasonAgainst(term)}</li>
             ) : null}
           </ul>
         </div>
 
-        <div className="min-w-0">
-          {section === null ? (
-            <p className="font-mono text-meta text-ink-muted">
-              Pick a section from the list.
-            </p>
-          ) : (
-            <>
-              <div className="mb-2 flex items-baseline justify-between gap-3">
-                <span className="font-mono text-value text-ink">
-                  {section.name}
-                  <span className="ml-2 text-label tracking-band text-ink-faint">
-                    {section.family.toUpperCase()}
-                  </span>
-                </span>
-                <button
-                  className="shrink-0 border border-rule px-3 py-[5px] font-mono text-meta tracking-tab text-ink-muted hover:border-accent hover:text-accent"
-                  onClick={apply}
-                  type="button"
-                >
-                  USE THIS SECTION
-                </button>
-              </div>
-
-              <div className="flex items-center justify-center border border-rule-hair bg-paper px-2 py-2">
-                <div className="w-full max-w-[420px]">
-                  <SectionPlot section={section} />
-                </div>
-              </div>
-
-              <dl className="mt-2 grid gap-x-7 font-mono text-note sm:grid-cols-2 xl:grid-cols-3">
+        {section === null ? (
+          <p className="m-0">Pick an airfoil from the list.</p>
+        ) : (
+          <div className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="m-0 text-copy font-semibold text-ink">
+                {section.name}
+              </h3>
+              <button className={QUIET_BUTTON} onClick={apply} type="button">
+                Use this airfoil
+              </button>
+            </div>
+            <SectionPlot section={section} />
+            <dl className="m-0 mt-2 grid gap-x-8 xl:grid-cols-2">
+              <ValueRow
+                hint={{ body: "Maximum thickness over chord, exact from the designation." }}
+                id="af-tc"
+                label="Thickness ratio"
+                value={nf(section.thicknessToChord, 3)}
+              />
+              <ValueRow
+                hint={{ body: "Where along the chord the airfoil is thickest. The drag form factor asks for it." }}
+                id="af-xcm"
+                label="Thickest point"
+                value={nf(section.maxThicknessPosition, 3)}
+              />
+              <ValueRow
+                hint={{ body: "Maximum camber over chord, and where along the chord it sits." }}
+                id="af-camber"
+                label="Camber"
+                value={
+                  section.symmetric
+                    ? "None"
+                    : `${nf(section.maxCamber, 3)} at ${nf(section.maxCamberPosition, 2)}`
+                }
+              />
+              {section.designLiftCoefficient === null ? null : (
                 <ValueRow
-                  hint={{ body: "Maximum thickness over chord, exact from the designation." }}
-                  id="af-tc"
-                  label="t/c"
-                  value={nf(section.thicknessToChord, 3)}
+                  hint={{ body: "Design lift coefficient, from the first digit of a 5-digit designation." }}
+                  id="af-designcl"
+                  label="Design lift coefficient"
+                  value={nf(section.designLiftCoefficient, 2)}
                 />
-                <ValueRow
-                  hint={{ body: "Chordwise station of maximum thickness. The drag form factor asks for it." }}
-                  id="af-xcm"
-                  label="(x/c)m"
-                  value={nf(section.maxThicknessPosition, 3)}
-                />
-                <ValueRow
-                  hint={{ body: "Maximum camber over chord, and where along the chord it sits." }}
-                  id="af-camber"
-                  label="Camber"
-                  value={
-                    section.symmetric
-                      ? "symmetric"
-                      : `${nf(section.maxCamber, 4)} @ ${nf(section.maxCamberPosition, 2)}c`
-                  }
-                />
-                {section.designLiftCoefficient === null ? null : (
-                  <ValueRow
-                    hint={{ body: "Design lift coefficient, from the first digit of a 5-digit designation." }}
-                    id="af-designcl"
-                    label="Design cl"
-                    value={nf(section.designLiftCoefficient, 2)}
-                  />
-                )}
+              )}
+              <ValueRow
+                hint={{
+                  body: "Angle of attack at which the airfoil makes no lift, by thin-airfoil theory over the camber line.",
+                  cite: "Thin-airfoil theory, which reads slightly high",
+                }}
+                id="af-azl"
+                label="Zero-lift angle"
+                value={`${nf(section.theory.zeroLiftAlphaDeg, 2)}°`}
+              />
+              <ValueRow
+                hint={{ body: "Pitching moment about the quarter chord. The 230 mean line is near zero, which is why it was used so widely." }}
+                id="af-cm"
+                label="Pitching moment"
+                value={nf(section.theory.momentCoefficientQuarterChord, 4)}
+              />
+              <ValueRow
+                hint={{ body: "Thin-airfoil theory gives 2π per radian for every airfoil." }}
+                id="af-cla"
+                label="Lift slope"
+                value={`${nf(section.theory.liftSlopePerDeg, 4)} per degree`}
+              />
+              {tunnel?.reynolds.map((row) => (
                 <ValueRow
                   hint={{
-                    body: "Angle of attack at which the section makes no lift, by thin-airfoil theory over the analytic camber line.",
-                    cite: "Thin-airfoil theory — inviscid, over-predicts slightly",
+                    body: `Measured maximum lift at Reynolds ${nf(row.reynolds / 1e6, 0)} million. Theory cannot give this.`,
+                    cite: tunnel.source,
                   }}
-                  id="af-azl"
-                  label="α zero-lift"
-                  value={`${nf(section.theory.zeroLiftAlphaDeg, 2)}°`}
+                  id={`af-clmax-${row.reynolds}`}
+                  key={row.reynolds}
+                  label={`CL max at Reynolds ${nf(row.reynolds / 1e6, 0)} million`}
+                  value={nf(row.cl_max, 2)}
                 />
-                <ValueRow
-                  hint={{ body: "Section pitching moment about the quarter chord. The 230 mean line is near zero, which is why it was used so widely." }}
-                  id="af-cm"
-                  label="Cm c/4"
-                  value={nf(section.theory.momentCoefficientQuarterChord, 4)}
-                />
-                <ValueRow
-                  hint={{ body: "Lift-curve slope. Thin-airfoil theory gives 2π per radian for every section." }}
-                  id="af-cla"
-                  label="cl α"
-                  value={`${nf(section.theory.liftSlopePerDeg, 4)} /deg`}
-                />
-                {tunnel?.reynolds.map((row) => (
-                  <ValueRow
-                    hint={{
-                      body: `Measured maximum lift at Reynolds ${nf(row.reynolds / 1e6, 0)} million. Theory cannot give this.`,
-                      cite: tunnel.source,
-                    }}
-                    id={`af-clmax-${row.reynolds}`}
-                    key={row.reynolds}
-                    label={`cl max @ Re ${nf(row.reynolds / 1e6, 0)}M`}
-                    value={nf(row.cl_max, 2)}
-                  />
-                ))}
-              </dl>
-
-              <p className="mt-2 flex gap-2 border-t border-rule-hair pt-2 font-mono text-meta leading-[1.55] text-ink-muted">
-                <span className="shrink-0 text-tag tracking-band text-ink-faint">
-                  NOTE
-                </span>
-                <span>
-                  {tunnel
-                    ? tunnel.warnings[0] ??
-                      `Measured coefficients from ${tunnel.source}.`
-                    : "Thin-airfoil theory is inviscid and has no stall, so it gives no CL max. Read one off a tunnel report before sizing on it."}
-                </span>
-              </p>
-            </>
-          )}
-        </div>
+              ))}
+            </dl>
+            <p className="m-0 mt-2 text-small text-ink-muted">
+              {tunnel
+                ? (tunnel.warnings[0] ??
+                  `Measured coefficients from ${tunnel.source}.`)
+                : "No wind tunnel data for this airfoil, so there is no CL max. Read one from a tunnel report before sizing on it."}
+            </p>
+          </div>
+        )}
       </div>
-    </section>
+    </Panel>
   );
 }
