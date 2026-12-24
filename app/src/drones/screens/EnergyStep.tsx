@@ -1,7 +1,9 @@
 import { powerFields } from "../model/powerSystem";
+import { powerPolar } from "../model/energy";
 import { evaluate } from "../model/evaluate";
-import { ENERGY_FIELDS } from "../model/energyFields";
-import { toText } from "../model/fields";
+import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "../model/energyFields";
+import { readChoice, toText } from "../model/fields";
+import { landingOf, LAUNCH } from "../model/launchFields";
 import { durationLabel } from "../model/timeFields";
 import { useStudy } from "../state/StudyProvider";
 import { BatteryFigure } from "../ui/BatteryFigure";
@@ -10,6 +12,7 @@ import { CheckList } from "../ui/CheckList";
 import { Notice } from "../ui/controls";
 import { EntryRow } from "../ui/EntryRow";
 import { PhaseTable } from "../ui/PhaseTable";
+import { PowerPolarFigure } from "../ui/PowerPolarFigure";
 import { StepFrame } from "../ui/StepFrame";
 
 export function EnergyStep() {
@@ -17,6 +20,12 @@ export function EnergyStep() {
   const result = evaluate(draft);
   const ok = result.status === "ok" ? result.energy : null;
   const drawn = ok && Math.max(...ok.packs.map(({ drawnWh }) => drawnWh));
+  const isVtol =
+    readChoice(draft, LAUNCH) === "vtol" || landingOf(draft) === "vertical";
+  const polar =
+    result.status === "ok"
+      ? powerPolar(draft, result.loadedKg, result.stallKmh)
+      : null;
 
   return (
     <StepFrame
@@ -35,8 +44,19 @@ export function EnergyStep() {
           value: drawn === null ? null : `${Math.round(drawn)} Wh`,
         },
         { label: "Flight time", value: ok && durationLabel(ok.minutes) },
+        ...(ok && ok.hoverWh > 0
+          ? [
+              {
+                label: "Hover energy",
+                value: `${Math.round(ok.hoverWh)} Wh (${Math.round(ok.hoverW ?? 0)} W)`,
+              },
+            ]
+          : []),
       ]}
-      rail={powerFields(draft, ENERGY_FIELDS).map((field) => (
+      rail={[
+        ...powerFields(draft, ENERGY_FIELDS),
+        ...(isVtol ? VTOL_ENERGY_FIELDS : []),
+      ].map((field) => (
         <EntryRow key={field.id} field={field} />
       ))}
     >
@@ -52,6 +72,7 @@ export function EnergyStep() {
           <BatteryFigure result={ok} />
           <CheckList checks={ok.checks} />
           <PhaseTable phases={ok.packs.flatMap(({ phases }) => phases)} />
+          {polar ? <PowerPolarFigure polar={polar} /> : null}
         </div>
       ) : null}
       {result.status === "ok" ? null : <CalculationGate result={result} />}

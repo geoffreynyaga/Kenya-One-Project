@@ -56,15 +56,9 @@ function NameStep({ name, error, onNameChange, onContinue }: NameStepProps) {
         noValidate
         onSubmit={onContinue}
       >
-        <p className="mb-[14px] font-mono text-label font-medium tracking-[.18em] text-ink-faint">
-          SHEET 00 / PROJECT RECORD
-        </p>
-        <h1 className="mb-2 text-[30px] font-normal leading-[1.15]">
+        <h1 className="mb-[30px] text-[30px] font-normal leading-[1.15]">
           Name this project
         </h1>
-        <p className="mb-[30px] max-w-[420px] text-[13.5px] leading-6 text-ink-muted">
-          The project name appears in the title block of every design sheet.
-        </p>
 
         <div className="border border-rule bg-field px-6 pb-5 pt-[22px]">
           <div className="mb-[11px] flex items-baseline justify-between">

@@ -11,6 +11,22 @@ import {
 import { BODY_SECTIONS, SECTIONS_FORMAT } from "../model/bodySections";
 import { BOOM_FIELDS } from "../model/boom";
 import { COMMERCIAL_AIRCRAFT } from "../model/commercialAircraft";
+import { CONSTRAINT_FIELDS } from "../model/constraints";
+import { CONTROLS_FIELDS } from "../model/controls";
+import {
+  COST_AIRFRAME,
+  COST_ANNUAL_HOURS,
+  COST_AVIONICS,
+  COST_BATTERY,
+  COST_BATTERY_CYCLES,
+  COST_LIFE_YEARS,
+  COST_LIFT,
+  COST_MAINTENANCE_HR,
+  COST_PAYLOAD,
+  COST_PROPULSION,
+} from "../model/cost";
+import { DRAG_FIELDS } from "../model/dragBuildup";
+import { ENVELOPE_FIELDS } from "../model/envelope";
 import {
   BODY,
   BREAK_CHORD,
@@ -29,7 +45,13 @@ import {
   TIP_CHORD,
 } from "../model/designFields";
 import { DESIGNS, type ExistingDesign } from "../model/designs";
-import { ENERGY_FIELDS, PACK_POWER } from "../model/energyFields";
+import {
+  ENERGY_FIELDS,
+  HOVER_FM,
+  HOVER_TIME_S,
+  PACK_POWER,
+  VTOL_ENERGY_FIELDS,
+} from "../model/energyFields";
 import { OPTIONAL_PARTS } from "../model/equipment";
 import { LAUNCH_SPEED, MAX_LIFT } from "../model/evidenceFields";
 import type { FieldSpec, NumberField } from "../model/fields";
@@ -144,7 +166,22 @@ export const WHEN: Record<string, string> = {
     [RIB_GAP_BODY, RIB_GAP_TIP, RIB_THICKNESS].map(({ id }) => id),
     "ribMaterial is not none"
   ),
+  ...each([HOVER_TIME_S.id, HOVER_FM.id], "launch is vtol"),
+  [COST_LIFT.id]: "lift is separate",
 };
+
+const ALL_COST_FIELDS = [
+  COST_AIRFRAME,
+  COST_PROPULSION,
+  COST_LIFT,
+  COST_AVIONICS,
+  COST_PAYLOAD,
+  COST_BATTERY,
+  COST_BATTERY_CYCLES,
+  COST_MAINTENANCE_HR,
+  COST_ANNUAL_HOURS,
+  COST_LIFE_YEARS,
+];
 
 const OPTIONAL = new Set([
   ALTITUDE_UNIT.id,
@@ -153,6 +190,12 @@ const OPTIONAL = new Set([
   METHOD.id,
   REACH.id,
   SEED.id,
+  ...CONTROLS_FIELDS.map(({ id }) => id),
+  ...DRAG_FIELDS.map(({ id }) => id),
+  ...CONSTRAINT_FIELDS.map(({ id }) => id),
+  ...VTOL_ENERGY_FIELDS.map(({ id }) => id),
+  ...ENVELOPE_FIELDS.map(({ id }) => id),
+  ...ALL_COST_FIELDS.map(({ id }) => id),
 ]);
 
 /** The hard limits a number has to meet, read off the check the app runs. */
@@ -381,9 +424,17 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       other("cgAftMm", ["Rearmost balance point allowed, in the same way."], "mm"),
     ],
   },
+  { title: "Control surfaces", entries: CONTROLS_FIELDS.map(entryOf) },
   { title: "Flight, mass and efficiency", entries: SIZING_FIELDS.map(entryOf) },
-  { title: "Energy", entries: ENERGY_FIELDS.map(entryOf) },
+  { title: "Component drag", entries: DRAG_FIELDS.map(entryOf) },
+  { title: "Performance constraints", entries: CONSTRAINT_FIELDS.map(entryOf) },
+  {
+    title: "Energy",
+    entries: [...ENERGY_FIELDS, ...VTOL_ENERGY_FIELDS].map(entryOf),
+  },
+  { title: "Flight envelope", entries: ENVELOPE_FIELDS.map(entryOf) },
   { title: "Evidence", entries: [MAX_LIFT, LAUNCH_SPEED].map(entryOf) },
+  { title: "Cost", entries: ALL_COST_FIELDS.map(entryOf) },
   {
     title: "Limits, priorities and search",
     entries: [
@@ -546,7 +597,9 @@ const PLAIN: [RegExp, string][] = [
   [/×/g, "x"],
   [/²/g, "^2"],
   [/³/g, "^3"],
-  [/[·–—]/g, "-"],
+  [/[·–—−]/g, "-"],
+  [/§/g, "section "],
+  [/φ/g, "phi"],
   [/ó/g, "o"],
 ];
 

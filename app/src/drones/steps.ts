@@ -24,13 +24,17 @@ export const STEP_GROUPS: { title: string; steps: Step[] }[] = [
       { path: "design", label: "Design" },
       { path: "fuselage", label: "Fuselage" },
       { path: "equipment", label: "Equipment" },
+      { path: "controls", label: "Controls" },
     ],
   },
   {
     title: "Analysis",
     steps: [
       { path: "sizing", label: "Sizing" },
+      { path: "drag", label: "Drag" },
+      { path: "constraints", label: "Constraints" },
       { path: "energy", label: "Energy" },
+      { path: "envelope", label: "Envelope" },
       { path: "evidence", label: "Evidence" },
     ],
   },
@@ -48,6 +52,7 @@ export const STEPS = STEP_GROUPS.flatMap(({ steps }) => steps);
 
 /** Pages about the study as a whole, outside the design order. */
 export const TOOLS: Step[] = [
+  { path: "cost", label: "Cost" },
   { path: "revisions", label: "Revisions" },
   { path: "compare", label: "Compare" },
   { path: "export", label: "Export" },

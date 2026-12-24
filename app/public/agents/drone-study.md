@@ -355,6 +355,28 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Rearmost balance point allowed, in the same way.
         // "cgAftMm": "mm",
 
+        // ----- Control surfaces -----
+        // Aileron inner span, % (above 0, below 100). Optional. Inboard start of the aileron or elevon as a percentage of half-span. Leave blank for 60%.
+        //   Usual: 55 to 70% of half-span.
+        //   Source: Sadraey, Aircraft Design, section 12.3.
+        // "ctrlAileronInnerPct": "%",
+        // Aileron outer span, % (above 0, up to 100). Optional. Outboard end of the aileron or elevon as a percentage of half-span. Leave blank for 95%.
+        //   Usual: 90 to 98% of half-span.
+        //   Source: Sadraey, Aircraft Design, section 12.3.
+        // "ctrlAileronOuterPct": "%",
+        // Aileron chord ratio, % (5 or more, up to 50). Optional. Hinged surface chord over local wing chord. Leave blank for 25%.
+        //   Usual: 20 to 30% of local chord.
+        //   Source: Sadraey, Aircraft Design, Table 12.1.
+        // "ctrlAileronChordPct": "%",
+        // Max aileron deflection, degrees (above 0, up to 45). Optional. Maximum upward/downward aileron deflection angle. Leave blank for 20degrees.
+        //   Usual: 15 to 25degrees.
+        //   Source: Sadraey, Aircraft Design, section 12.3.
+        // "ctrlAileronMaxDeg": "degrees",
+        // Elevator chord ratio, % (10 or more, up to 100). Optional. Hinged elevator or foreplane chord over surface chord (100% for all-moving). Leave blank for 35%.
+        //   Usual: 30 to 45% (or 100% all-moving).
+        //   Source: Sadraey, Aircraft Design, section 12.4.
+        // "ctrlElevatorChordPct": "%",
+
         // ----- Flight, mass and efficiency -----
         // Cruise airspeed, km/h (above 0). True airspeed held in level flight, on every phase. In still air it is also the speed over the ground.
         "cruiseSpeed": "90",
@@ -403,6 +425,30 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   Source: Raymer, Aircraft Design, 6th ed., p. 756.
         "propellerEfficiency": "80",
 
+        // ----- Component drag -----
+        // Wing laminar share, % (0 or more, up to 100). Optional. Share of wing chord with laminar boundary layer before transition. Leave blank for 25% (smooth composite UAV wing).
+        //   Usual: 15 to 40% for smooth composite or foam UAV wings at Re 100k-500k.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 12.5.3; Gundlach, section 5.4.
+        // "dragWingLaminar": "%",
+        // Body laminar share, % (0 or more, up to 100). Optional. Share of fuselage length with laminar flow. Leave blank for 10%.
+        //   Usual: 5 to 15% for smooth drone fuselages.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 12.5.3.
+        // "dragBodyLaminar": "%",
+        // Leakage and misc, % (0 or more, up to 100). Optional. Allowance for control horns, gaps, antennae, and fasteners on top of component drag. Leave blank for 5%.
+        //   Usual: 5 to 10% for fixed-wing UAVs.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 12.5.9.
+        // "dragExcrescence": "%",
+
+        // ----- Performance constraints -----
+        // Sustained turn load, g (1 or more). Optional. Sustained bank load factor at cruise speed (1 / cos phi). Leave blank for 1.4 g (~45degrees bank).
+        //   Usual: 1.15 (30degrees bank) to 1.41 (45degrees bank).
+        //   Source: Gudmundsson, General Aviation Aircraft Design, Eq. 3-1.
+        // "constraintTurnG": "g",
+        // Ceiling climb rate, m/s (above 0). Optional. Minimum rate of climb still available at the mission ceiling altitude. Leave blank for 0.5 m/s (~100 fpm).
+        //   Usual: 0.5 m/s (100 fpm).
+        //   Source: Gudmundsson, General Aviation Aircraft Design, Eq. 3-6.
+        // "constraintCeilingRoc": "m/s",
+
         // ----- Energy -----
         // Climb rate, m/s (above 0). Vertical speed held in every climb, flown at the cruise airspeed. A faster climb needs more power for less time.
         "climbRate": "5",
@@ -414,12 +460,64 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "reserveShare": "10",
         // Battery power limit, W/kg (above 0). Needed when hardwareId is left out. The most power the pack can give continuously, per kilogram of pack. From the cell maker: rated continuous current times voltage, over pack mass.
         "packPower": "600",
+        // Hover time, s (0 or more). Needed when launch is vtol. Total vertical take-off and landing hover duration per battery charge. Leave blank to exclude hover from the energy budget.
+        //   Usual: 60 to 180 s for vertical take-off and landing.
+        //   Source: Gudmundsson, General Aviation Aircraft Design, Eqs. 14-54 and 14-61.
+        // "hoverTimeS": "s",
+        // Hover figure of merit, % (above 0, up to 100). Needed when launch is vtol. Ratio of ideal momentum-theory hover power to actual rotor shaft power. Used with Hover time and the chosen lift rotors.
+        //   Usual: 55 to 75% for small multirotor lift propellers.
+        //   Source: Gudmundsson, General Aviation Aircraft Design, section 14.4.
+        // "hoverFm": "%",
+
+        // ----- Flight envelope -----
+        // Positive manoeuvre limit, g (1 or more). Optional. Maximum positive manoeuvre load factor. Leave blank for 3.8 g (FAR 23 normal / STANAG 4671 baseline).
+        //   Usual: 3.8 to 4.4 g for small fixed-wing UAVs.
+        //   Source: Keane et al., section 11.3; 14 CFR section 23.337.
+        // "envLimitG": "g",
+        // Negative manoeuvre limit, g (below 0). Optional. Maximum negative manoeuvre load factor. Leave blank for -0.4 x positive limit.
+        //   Usual: -1.5 to -2.0 g.
+        //   Source: 14 CFR section 23.337(b).
+        // "envNegG": "g",
+        // Dive speed ratio VD / VC (1.1 or more). Optional. Ratio of design dive speed to cruise speed. Leave blank for 1.25 (typical UAV) or use 1.40 (FAR 23).
+        //   Usual: 1.25 to 1.40.
+        //   Source: Raymer, Aircraft Design, 6th ed., section 14.3; 14 CFR section 23.335.
+        // "envDiveRatio": "number",
+        // Cruise gust speed Ude, m/s (0 or more). Optional. Derived sharp-edged vertical gust velocity at cruise speed VC. Leave blank for 15.24 m/s (50 ft/s, FAR 23.333).
+        //   Usual: 10 to 15.24 m/s.
+        //   Source: Raymer, 6th ed., section 14.3; 14 CFR section 23.333 & section 23.341.
+        // "envGustVc": "m/s",
+        // Dive gust speed Ude, m/s (0 or more). Optional. Derived vertical gust velocity at dive speed VD. Leave blank for 7.62 m/s (25 ft/s, FAR 23.333).
+        //   Usual: 5 to 7.62 m/s.
+        //   Source: Raymer, 6th ed., section 14.3; 14 CFR section 23.333 & section 23.341.
+        // "envGustVd": "m/s",
 
         // ----- Evidence -----
         // Maximum lift coefficient (above 0). The most lift the whole wing gives before it stalls, per unit of wing area and dynamic pressure. The area of a canard counts its foreplane too. Take it from tests of your section at this size. A finite wing gives less than its section does.
         "maxLift": "1.3",
         // Launch airspeed, km/h (above 0). Needed when launch is not vtol. Airspeed as the aircraft leaves the hand, the rail or the ground. It has to be safely above the stalling speed.
         // "launchSpeed": "km/h",
+
+        // ----- Cost -----
+        // Airframe and materials, USD (0 or more). Optional. Composites, foam, printed parts, spars, fasteners, and fabrication labour for one airframe.
+        // "costAirframeUsd": "USD",
+        // Forward propulsion, USD (0 or more). Optional. Cruise motors, speed controllers, and propellers.
+        // "costPropulsionUsd": "USD",
+        // VTOL lift system, USD (0 or more). Needed when lift is separate. All four lift motors, controllers, propellers, and booms.
+        // "costLiftUsd": "USD",
+        // Avionics and links, USD (0 or more). Optional. Autopilot, GPS, telemetry radio, RC receiver, servos, and wiring.
+        // "costAvionicsUsd": "USD",
+        // Payload / sensor, USD (0 or more). Optional. Camera, lidar, gimbal, or delivery mechanism.
+        // "costPayloadUsd": "USD",
+        // Battery pack, USD (0 or more). Optional. Replacement price of one flight battery pack.
+        // "costBatteryUsd": "USD",
+        // Battery cycle life, cycles (above 0). Optional. Useful charge cycles before pack capacity falls below mission reserve (typically 200-400 for LiPo).
+        // "costBatteryCycles": "cycles",
+        // Maintenance and spares, USD/h (0 or more). Optional. Routine inspection, propeller replacement, and airframe upkeep per flight hour.
+        // "costMaintenanceUsdHr": "USD/h",
+        // Flight hours per year, h/yr (above 0). Optional. Planned annual utilization used to amortize the airframe over its service life.
+        // "costAnnualHours": "h/yr",
+        // Airframe life, yr (above 0). Optional. Expected operational service life in years.
+        // "costLifeYears": "yr",
 
         // ----- Limits, priorities and search -----
         // Widest span allowed, m (above 0). Needed because the mass model charges nothing for a longer wing. Set it from the launcher, transport or storage.

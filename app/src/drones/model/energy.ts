@@ -1,5 +1,6 @@
 import { installedPower, motorCount } from "./powerSystem";
 import { hardwareChecks } from "./hardware";
+import { LIFT_ROTORS, selectedLift } from "./liftSystem";
 import {
   densityAt,
   GRAVITY_MPS2,
@@ -13,10 +14,12 @@ import {
   AUXILIARY_POWER,
   CLIMB_RATE,
   HEADWIND,
+  HOVER_FM,
+  HOVER_TIME_S,
   PACK_POWER,
   RESERVE_SHARE,
 } from "./energyFields";
-import { readChoice } from "./fields";
+import { readChoice, readNumber } from "./fields";
 import { need, needGeometry, needShare, type Failed } from "./inputs";
 import { landingOf, LAUNCH } from "./launchFields";
 import type { PhaseId } from "./missionFields";
@@ -82,9 +85,31 @@ export interface EnergyResult {
   usableWh: number;
   reserveWh: number;
   minutes: number;
+  /** Electrical hover energy budgeted per charge when hover time and rotors are set. */
+  hoverWh: number;
+  /** Electrical bus power in hover, electronics included, when budgeted. */
+  hoverW: number | null;
   checks: Check[];
   /** Parts of the flight no method here covers. */
   gaps: string[];
+}
+
+export interface PowerPolarPoint {
+  speedKmh: number;
+  propulsionW: number;
+  totalW: number;
+  whPerKm: number;
+}
+
+export interface PowerPolar {
+  stallKmh: number;
+  cruiseKmh: number;
+  minPowerKmh: number;
+  minDragKmh: number;
+  bestRangeKmh: number;
+  cruiseW: number;
+  minPowerW: number;
+  points: PowerPolarPoint[];
 }
 
 interface Leg {
@@ -203,11 +228,33 @@ export function flightModel(draft: Draft): FlightModel | Failed {
     (installed?.whPerKg ?? need(draft, SPECIFIC_ENERGY)) *
     needShare(draft, USABLE_SHARE);
   const time = timeRequirement(draft);
+  const hoverTime = readNumber(draft, HOVER_TIME_S);
+  const hoverFm = readNumber(draft, HOVER_FM);
+  const lift = selectedLift(draft);
+  const isVtol =
+    readChoice(draft, LAUNCH) === "vtol" || landingOf(draft) === "vertical";
+  const hasHoverBudget =
+    isVtol &&
+    lift !== null &&
+    hoverTime.status === "ok" &&
+    hoverTime.value > 0 &&
+    hoverFm.status === "ok";
+  const hoverAreaM2 = lift
+    ? LIFT_ROTORS * Math.PI * (lift.propDiameterMm / 2000) ** 2
+    : 0;
+  const hoverDriveEfficiency =
+    needShare(draft, MOTOR_EFFICIENCY) * needShare(draft, CONTROLLER_EFFICIENCY);
+  const launchDensity = densityKgM3(flight.elevationM);
+
   const gaps: string[] = [];
-  if (readChoice(draft, LAUNCH) === "vtol")
-    gaps.push("Vertical take-off and the transition to cruise");
-  if (landingOf(draft) === "vertical")
-    gaps.push("Transition from cruise and the vertical landing");
+  if (hasHoverBudget) {
+    gaps.push("Transition between hover and wing-borne cruise");
+  } else {
+    if (readChoice(draft, LAUNCH) === "vtol")
+      gaps.push("Vertical take-off and the transition to cruise");
+    if (landingOf(draft) === "vertical")
+      gaps.push("Transition from cruise and the vertical landing");
+  }
   if (readChoice(draft, LAUNCH) === "wheels") gaps.push("Take-off run");
 
   const phaseOf = (leg: Leg, unloadedKg: number): PhaseEnergy => {
@@ -244,19 +291,49 @@ export function flightModel(draft: Draft): FlightModel | Failed {
   };
 
   return (unloadedKg, batteryKg) => {
+    const hoverFor = (legs: Leg[]) => {
+      if (!hasHoverBudget || hoverTime.status !== "ok" || hoverFm.status !== "ok")
+        return { hoverW: null as number | null, hoverWh: 0 };
+      const heaviestKg = Math.max(
+        ...legs.map((leg) => unloadedKg + leg.payloadKg)
+      );
+      const weightN = heaviestKg * GRAVITY_MPS2;
+      const vDisc = Math.sqrt(weightN / (2 * launchDensity * hoverAreaM2));
+      const shaftW = (weightN * vDisc) / (hoverFm.value / 100);
+      const busW = shaftW / hoverDriveEfficiency + auxiliaryW;
+      const wh = (busW * (hoverTime.value / SECONDS_PER_HOUR)) / packEfficiency;
+      return { hoverW: busW, hoverWh: wh };
+    };
+
+    let peakHoverW: number | null = null;
+    let maxHoverWh = 0;
     const packs = flight.packs.map((legs): PackUse => {
       const phases = legs.map((leg) => phaseOf(leg, unloadedKg));
+      const hover = hoverFor(legs);
+      if (hover.hoverW !== null) {
+        peakHoverW =
+          peakHoverW === null ? hover.hoverW : Math.max(peakHoverW, hover.hoverW);
+      }
+      maxHoverWh = Math.max(maxHoverWh, hover.hoverWh);
       return {
         phases,
-        drawnWh: phases.reduce((sum, { totalWh }) => sum + totalWh, 0),
+        drawnWh:
+          phases.reduce((sum, { totalWh }) => sum + totalWh, 0) + hover.hoverWh,
       };
     });
     const phases = packs.flatMap((pack) => pack.phases);
     const usableWh = batteryKg * usableWhPerKg;
     const reserveWh = usableWh * reserveShare;
     const mostDrawn = Math.max(...packs.map(({ drawnWh }) => drawnWh));
-    const minutes = phases.reduce((sum, phase) => sum + phase.minutes, 0);
-    const peakW = Math.max(...phases.map((phase) => phase.peakW));
+    const hoverMinutes =
+      hasHoverBudget && hoverTime.status === "ok"
+        ? (hoverTime.value / 60) * packs.length
+        : 0;
+    const minutes =
+      phases.reduce((sum, phase) => sum + phase.minutes, 0) + hoverMinutes;
+    const cruisePeakW = Math.max(...phases.map((phase) => phase.peakW));
+    const peakW =
+      peakHoverW !== null ? Math.max(cruisePeakW, peakHoverW) : cruisePeakW;
     const limitW = batteryKg * packPower;
     const left = usableWh - mostDrawn;
     const round = (value: number) => Math.round(value).toLocaleString("en-GB");
@@ -279,7 +356,12 @@ export function flightModel(draft: Draft): FlightModel | Failed {
     ];
     if (installed)
       checks.push(
-        ...hardwareChecks(installed.kit, motorCount(draft), peakW, auxiliaryW)
+        ...hardwareChecks(
+          installed.kit,
+          motorCount(draft),
+          cruisePeakW,
+          auxiliaryW
+        )
       );
     if (time.measure === "deadline" && time.requiredMin !== null)
       checks.push({
@@ -289,6 +371,85 @@ export function flightModel(draft: Draft): FlightModel | Failed {
         detail: `${round(minutes)} min flown, ${round(time.requiredMin)} min allowed`,
       });
 
-    return { status: "ok", packs, usableWh, reserveWh, minutes, checks, gaps };
+    return {
+      status: "ok",
+      packs,
+      usableWh,
+      reserveWh,
+      minutes,
+      hoverWh: maxHoverWh,
+      hoverW: peakHoverW,
+      checks,
+      gaps,
+    };
+  };
+}
+
+/**
+ * Level-flight electrical power curve across design-derived airspeeds at the
+ * cruise altitude and loaded mass. Reports V_Pmin (best endurance), V_Dmin
+ * (minimum aerodynamic drag), and actual best-range speed including electronics.
+ */
+export function powerPolar(
+  draft: Draft,
+  massKg: number,
+  stallKmh: number
+): PowerPolar | null {
+  const { elevationM, phases } = altitudeProfile(draft);
+  const { wingAreaM2, wettedM2, aspectRatio } = needGeometry(draft);
+  const cruiseKmh = need(draft, CRUISE_SPEED);
+  const cd0 = zeroLiftDrag(need(draft, FRICTION), wettedM2, wingAreaM2);
+  const k = inducedFactor(aspectRatio, need(draft, SPAN_EFFICIENCY));
+  const auxiliaryW = need(draft, AUXILIARY_POWER);
+  const toThrust =
+    needShare(draft, PROPELLER_EFFICIENCY) *
+    needShare(draft, MOTOR_EFFICIENCY) *
+    needShare(draft, CONTROLLER_EFFICIENCY);
+  const cruiseAltM =
+    (elevationM ?? 0) + Math.max(0, ...phases.map((p) => p.heightM ?? 0));
+  if (cruiseAltM > TROPOSPHERE_M || massKg <= 0 || cd0 <= 0 || k <= 0) {
+    return null;
+  }
+
+  const rho = densityKgM3(cruiseAltM);
+  const weightN = massKg * GRAVITY_MPS2;
+  const minDragMps = Math.sqrt(
+    ((2 * weightN) / (rho * wingAreaM2)) * Math.sqrt(k / cd0)
+  );
+  const minPowerMps = Math.sqrt(
+    ((2 * weightN) / (rho * wingAreaM2)) * Math.sqrt(k / (3 * cd0))
+  );
+  const minDragKmh = minDragMps * 3.6;
+  const minPowerKmh = minPowerMps * 3.6;
+
+  const evalAt = (speedKmh: number): PowerPolarPoint => {
+    const v = speedKmh / 3.6;
+    const qS = 0.5 * rho * v * v * wingAreaM2;
+    const cl = weightN / qS;
+    const cd = cd0 + k * cl * cl;
+    const propulsionW = (qS * cd * v) / toThrust;
+    const totalW = propulsionW + auxiliaryW;
+    return { speedKmh, propulsionW, totalW, whPerKm: totalW / speedKmh };
+  };
+
+  const lowKmh = Math.max(5, Math.min(stallKmh * 0.9, minPowerKmh * 0.85));
+  const highKmh = Math.max(cruiseKmh * 1.5, minDragKmh * 1.6, lowKmh + 20);
+  const count = 41;
+  const points = Array.from({ length: count }, (_, i) =>
+    evalAt(lowKmh + ((highKmh - lowKmh) * i) / (count - 1))
+  );
+  const bestRange = points
+    .filter((p) => p.speedKmh >= stallKmh)
+    .reduce((best, point) => (point.whPerKm < best.whPerKm ? point : best), points[points.length - 1]);
+
+  return {
+    stallKmh,
+    cruiseKmh,
+    minPowerKmh,
+    minDragKmh,
+    bestRangeKmh: bestRange.speedKmh,
+    cruiseW: evalAt(cruiseKmh).totalW,
+    minPowerW: evalAt(minPowerKmh).totalW,
+    points,
   };
 }

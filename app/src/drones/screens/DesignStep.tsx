@@ -7,6 +7,7 @@ import { hasChanges, revisionLabel, revisionOf } from "../model/revisions";
 import { openStarts } from "../model/starts";
 import { useStudy } from "../state/StudyProvider";
 import { AirframeDimensions } from "../ui/AirframeDimensions";
+import { AirfoilPanel } from "../ui/AirfoilPanel";
 import { ChordGraph } from "../ui/ChordGraph";
 import { CruiseLift, useCruiseLift } from "../ui/CruiseLift";
 import { ButtonLink } from "../ui/controls";
@@ -128,6 +129,7 @@ export function DesignStep() {
               </PanelSection>
             ) : null}
             <CruiseLift cruise={cruise} />
+            <AirfoilPanel geometry={geometry} />
             <PanelSection title="Outside dimensions">
               <AirframeDimensions hasBody={Boolean(drawn.body)} />
             </PanelSection>

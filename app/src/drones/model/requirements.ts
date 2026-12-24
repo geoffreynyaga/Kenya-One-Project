@@ -1,4 +1,9 @@
 import { BOOM_FIELDS } from "./boom";
+import { CONSTRAINT_FIELDS } from "./constraints";
+import { CONTROLS_FIELDS } from "./controls";
+import { costFieldsFor } from "./cost";
+import { DRAG_FIELDS } from "./dragBuildup";
+import { ENVELOPE_FIELDS } from "./envelope";
 import { powerFields } from "./powerSystem";
 import {
   ALTITUDE_UNIT,
@@ -13,10 +18,10 @@ import {
 import { sectionsProblem } from "./bodySections";
 import { configurationConflicts, type Conflict } from "./components";
 import { designFields } from "./designFields";
-import { ENERGY_FIELDS } from "./energyFields";
+import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
 import { evidenceFields } from "./evidenceFields";
 import { optionLabel, readChoice, readNumber, type FieldSpec } from "./fields";
-import { landingField, LAUNCH } from "./launchFields";
+import { landingField, landingOf, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT } from "./layoutFields";
 import { hasLiftRotors } from "./liftSystem";
 import { LIMITS } from "./limitFields";
@@ -33,7 +38,8 @@ import {
   payloadPlan,
 } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
-import { SIZING_FIELDS } from "./sizingFields";
+import { sizingFieldsFor } from "./sizingFields";
+import { installedPower } from "./powerSystem";
 import { ribFields } from "./ribs";
 import { sparFields } from "./spar";
 import type { Draft } from "./study";
@@ -134,10 +140,18 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...(hasLiftRotors(draft) ? BOOM_FIELDS : []),
   ...sparFields(draft),
   ...ribFields(draft),
-  ...powerFields(draft, SIZING_FIELDS),
+  ...CONTROLS_FIELDS,
+  ...powerFields(draft, sizingFieldsFor(draft, Boolean(installedPower(draft)))),
+  ...DRAG_FIELDS,
+  ...CONSTRAINT_FIELDS,
   ...powerFields(draft, ENERGY_FIELDS),
+  ...(readChoice(draft, LAUNCH) === "vtol" || landingOf(draft) === "vertical"
+    ? VTOL_ENERGY_FIELDS
+    : []),
+  ...ENVELOPE_FIELDS,
   ...evidenceFields(draft),
   ...LIMITS,
+  ...costFieldsFor(draft),
 ];
 
 /** Steps with something still to enter or a contradiction to settle. */

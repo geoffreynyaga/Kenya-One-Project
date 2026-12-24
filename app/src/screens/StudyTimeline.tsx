@@ -14,7 +14,7 @@ interface PlateCard {
 }
 
 const focus =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c99700]";
 
 const aviationLeft: PlateCard[] = [
   {
@@ -95,6 +95,14 @@ const droneLeft: PlateCard[] = [
     alt: "Swept blended wing with exposed ribs and a central equipment compartment",
     surface: "studio",
   },
+  {
+    code: "08 · LIFT AND AIRFOIL",
+    title: "Lift distribution and airfoil section",
+    preview: "lift",
+    full: "lift",
+    alt: "Flying wing showing vortex-lattice lift distribution, neutral point, NACA airfoil profile, and cruise Reynolds numbers",
+    surface: "studio",
+  },
 ];
 
 const droneRightTop: PlateCard = {
@@ -104,7 +112,6 @@ const droneRightTop: PlateCard = {
   full: "fuselage",
   alt: "Side, top and cross-section drawings of the VTOL fuselage with the wing root marked",
   surface: "studio",
-  note: "20 kg VTOL study · failed endurance and hover checks",
 };
 
 const droneRightBottom: PlateCard[] = [
@@ -115,7 +122,6 @@ const droneRightBottom: PlateCard[] = [
     full: "bay",
     alt: "Close view of equipment packed inside the transparent fuselage beneath the wing",
     surface: "studio",
-    note: "20 kg VTOL study · failed endurance and hover checks",
   },
   {
     code: "07 · TAIL-SITTER",
@@ -148,24 +154,20 @@ const comparisons = [
 function Plate({ card }: { card: PlateCard }) {
   const href = `/studies/${card.full}.webp`;
   return (
-    <figure
-      className={`m-0 border border-rule ${
-        card.surface === "studio" ? "bg-studio-canvas" : "bg-field"
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule-soft bg-paper px-4 py-2 font-mono text-micro tracking-tab">
+    <figure className="m-0">
+      <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2 font-mono text-micro tracking-tab">
         <span className="text-ink-label">{card.code}</span>
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={`Open full-size ${card.title} image in a new tab`}
-          className={`text-ink-muted no-underline hover:text-accent ${focus}`}
-        >
-          {card.full !== card.preview ? "FULL WORKSPACE ↗" : "FULL SIZE ↗"}
-        </a>
-      </div>
-      <a href={href} target="_blank" rel="noreferrer" className={`block ${focus}`}>
+        <span className="text-ink-muted">{card.title}</span>
+      </figcaption>
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Open full-size ${card.title} image in a new tab`}
+        className={`block overflow-hidden rounded-lg ${
+          card.surface === "studio" ? "bg-studio-canvas" : "bg-field"
+        } shadow-panel ${focus}`}
+      >
         <img
           src={`/studies/${card.preview}.webp`}
           alt={card.alt}
@@ -173,51 +175,47 @@ function Plate({ card }: { card: PlateCard }) {
           className="block w-full"
         />
       </a>
-      {card.note ? (
-        <figcaption className="border-t border-rule-soft bg-paper px-4 py-2 font-mono text-micro text-accent-dark">
-          {card.note}
-        </figcaption>
-      ) : null}
     </figure>
   );
 }
 
 function MissionChecksCard() {
   return (
-    <figure className="m-0 border border-rule bg-field">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule-soft bg-paper px-4 py-2 font-mono text-micro tracking-tab">
+    <figure className="m-0">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 font-mono text-micro tracking-tab">
         <span className="text-ink-label">04 · MISSION CHECKS</span>
-        <span className="text-accent-dark">FAILED ENDURANCE &amp; HOVER</span>
+        <span className="text-[#947200]">FAILED ENDURANCE &amp; HOVER</span>
       </div>
-      <div className="grid gap-6 p-4 sm:p-5">
-        {comparisons.map((chart) => (
-          <div key={chart.title}>
-            <div className="text-[15px] font-medium text-ink">
-              {chart.title}
-            </div>
-            {[chart.available, chart.required].map((label, i) => (
-              <div key={label} className="mt-3">
-                <div className="mb-1 flex items-end justify-between gap-3 text-[13px]">
-                  <span className="text-ink-body">{label}</span>
-                  <span className="whitespace-nowrap font-mono text-value font-medium text-ink">
-                    {chart.values[i]}
-                  </span>
-                </div>
-                <div aria-hidden="true" className="h-2.5 bg-panel">
-                  <div
-                    className={i ? "h-full bg-ink-muted" : "h-full bg-accent"}
-                    style={{ width: i ? "100%" : `${chart.ratio * 100}%` }}
-                  />
-                </div>
+      <div className="rounded-lg bg-studio-panel p-5 shadow-panel">
+        <div className="grid gap-6">
+          {comparisons.map((chart) => (
+            <div key={chart.title}>
+              <div className="text-[15px] font-medium text-ink">
+                {chart.title}
               </div>
-            ))}
-          </div>
-        ))}
+              {[chart.available, chart.required].map((label, i) => (
+                <div key={label} className="mt-3">
+                  <div className="mb-1 flex items-end justify-between gap-3 text-[13px]">
+                    <span className="text-ink-body">{label}</span>
+                    <span className="whitespace-nowrap font-mono text-value font-medium text-ink">
+                      {chart.values[i]}
+                    </span>
+                  </div>
+                  <div aria-hidden="true" className="h-2.5 bg-panel">
+                    <div
+                      className={i ? "h-full bg-ink-muted" : "h-full bg-[#f5c400]"}
+                      style={{ width: i ? "100%" : `${chart.ratio * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <figcaption className="mt-5 font-mono text-micro text-ink-muted">
+          Example 20 kg VTOL feasibility check · hover and transition excluded
+        </figcaption>
       </div>
-      <figcaption className="border-t border-rule-soft bg-paper px-4 py-2 font-mono text-micro text-ink-muted">
-        20 kg VTOL packaging study · Development build · Excludes hover and
-        transition energy
-      </figcaption>
     </figure>
   );
 }
@@ -233,27 +231,27 @@ export default function StudyTimeline({
 
   return (
     <section aria-label="Aircraft design screenshots" className="bg-paper">
-      <div className="border-b border-rule bg-panel/60">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-8 lg:px-12">
+      <div className="bg-paper">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 pb-2 pt-7 sm:px-8 lg:px-12">
           <div
             role="group"
             aria-label="Aircraft workflow"
-            className="inline-grid grid-cols-2 border border-rule bg-panel p-0.5"
+            className="inline-grid grid-cols-2 rounded-md bg-panel p-0.5"
           >
             <button
               type="button"
               aria-pressed={!isAviation}
               onClick={() => onModeChange("drones")}
-              className={`flex items-center gap-2 px-4 py-2 font-mono text-meta font-medium tracking-tab transition-colors sm:px-5 ${focus} ${
+              className={`flex items-center gap-2 rounded px-4 py-2 font-mono text-meta font-medium tracking-tab transition-colors sm:px-5 ${focus} ${
                 !isAviation
-                  ? "bg-field text-ink shadow-edited"
+                  ? "bg-field text-ink shadow-[inset_0_-2px_0_#f5c400]"
                   : "bg-transparent text-ink-muted hover:text-ink"
               }`}
             >
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${
-                  !isAviation ? "bg-accent" : "bg-rule"
+                  !isAviation ? "bg-[#f5c400]" : "bg-rule"
                 }`}
               />
               DRONES
@@ -263,54 +261,48 @@ export default function StudyTimeline({
               type="button"
               aria-pressed={isAviation}
               onClick={() => onModeChange("aviation")}
-              className={`flex items-center gap-2 px-4 py-2 font-mono text-meta font-medium tracking-tab transition-colors sm:px-5 ${focus} ${
+              className={`flex items-center gap-2 rounded px-4 py-2 font-mono text-meta font-medium tracking-tab transition-colors sm:px-5 ${focus} ${
                 isAviation
-                  ? "bg-field text-ink shadow-edited"
+                  ? "bg-field text-ink shadow-[inset_0_-2px_0_#f5c400]"
                   : "bg-transparent text-ink-muted hover:text-ink"
               }`}
             >
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${
-                  isAviation ? "bg-accent" : "bg-rule"
+                  isAviation ? "bg-[#f5c400]" : "bg-rule"
                 }`}
               />
               GENERAL AVIATION
             </button>
           </div>
-
-          <span className="font-mono text-micro text-ink-muted">
-            {isAviation
-              ? "Live MTOW solver + workspace sheets"
-              : "Development build · 20 kg VTOL failed endurance and hover checks"}
-          </span>
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
+      <div className="mx-auto max-w-[1440px] px-5 py-9 sm:px-8 lg:px-12 lg:py-11">
         {isAviation ? (
           <div key="aviation">
-            <div className="grid items-start gap-5 lg:grid-cols-2">
-              <div className="grid gap-5">
+            <div className="grid items-start gap-8 lg:grid-cols-2">
+              <div className="grid gap-8">
                 <RangeStudy />
                 {aviationLeft.map((card) => (
                   <Plate key={card.code} card={card} />
                 ))}
               </div>
-              <div className="grid gap-5">
+              <div className="grid gap-8">
                 {aviationRight.map((card) => (
                   <Plate key={card.code} card={card} />
                 ))}
               </div>
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border border-rule bg-panel px-5 py-3.5">
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-[#f1efee] px-6 py-4">
               <span className="font-mono text-micro tracking-tab text-ink-muted">
                 GENERAL AVIATION WORKSPACE · ALL CALCULATIONS RUN LOCALLY
               </span>
               <Link
                 to="/projects/create"
-                className={`border border-accent bg-accent px-5 py-2 font-mono text-meta font-medium tracking-label text-white no-underline hover:bg-accent-dark ${focus}`}
+                className={`border border-[#e0b200] bg-[#f5c400] px-5 py-2 font-mono text-meta font-medium tracking-label text-ink no-underline hover:bg-[#e0b200] ${focus}`}
               >
                 CREATE AIRCRAFT PROJECT →
               </Link>
@@ -318,13 +310,13 @@ export default function StudyTimeline({
           </div>
         ) : (
           <div key="drones">
-            <div className="grid items-start gap-5 lg:grid-cols-2">
-              <div className="grid gap-5">
+            <div className="grid items-start gap-8 lg:grid-cols-2">
+              <div className="grid gap-8">
                 {droneLeft.map((card) => (
                   <Plate key={card.code} card={card} />
                 ))}
               </div>
-              <div className="grid gap-5">
+              <div className="grid gap-8">
                 <Plate card={droneRightTop} />
                 <MissionChecksCard />
                 {droneRightBottom.map((card) => (
@@ -333,13 +325,13 @@ export default function StudyTimeline({
               </div>
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border border-rule bg-panel px-5 py-3.5">
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-[#f1efee] px-6 py-4">
               <span className="font-mono text-micro tracking-tab text-ink-muted">
                 DRONE WORKSPACE · FIXED-WING &amp; VTOL STUDIES
               </span>
               <Link
                 to="/drones"
-                className={`border border-accent bg-accent px-5 py-2 font-mono text-meta font-medium tracking-label text-white no-underline hover:bg-accent-dark ${focus}`}
+                className={`border border-[#e0b200] bg-[#f5c400] px-5 py-2 font-mono text-meta font-medium tracking-label text-ink no-underline hover:bg-[#e0b200] ${focus}`}
               >
                 OPEN DRONE STUDIES →
               </Link>

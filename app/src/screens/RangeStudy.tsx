@@ -21,12 +21,12 @@ export default function RangeStudy() {
   );
 
   return (
-    <figure className="m-0 break-inside-avoid border border-rule bg-field">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule-soft bg-paper px-4 py-2 font-mono text-micro tracking-tab text-ink-label">
+    <figure className="m-0 break-inside-avoid">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 font-mono text-micro tracking-tab text-ink-label">
         <span>01 · LIVE MTOW SIZING</span>
         <span className="text-ink-faint">GA SINGLE · 1 PILOT</span>
       </div>
-      <div className="p-4 sm:p-5">
+      <div className="rounded-lg bg-studio-panel p-5 shadow-panel">
         <figcaption className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[15px] font-medium text-ink">
             Takeoff weight vs. range
@@ -35,7 +35,7 @@ export default function RangeStudy() {
             PASSENGERS
             <select
               aria-label="Passengers"
-              className="border border-rule bg-paper px-2.5 py-1 font-mono text-value text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="border border-rule bg-paper px-2.5 py-1 font-mono text-value text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c99700]"
               value={passengers}
               onChange={(e) => setPassengers(Number(e.target.value))}
             >
@@ -63,7 +63,7 @@ export default function RangeStudy() {
                 </span>
                 <div className="h-3 bg-panel">
                   <div
-                    className="h-full bg-accent transition-[width] duration-150"
+                    className="h-full bg-[#f5c400] transition-[width] duration-150"
                     style={{ width: `${(100 * (weight ?? 0)) / 3500}%` }}
                   />
                 </div>

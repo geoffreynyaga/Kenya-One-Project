@@ -7,7 +7,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useAtomValue, useSetAtom } from "jotai";
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, Route, Routes, useSearchParams } from "react-router-dom";
 
 import { aircraftTypeKeys, AircraftType } from "../api/aircraftTypes";
 import { getCalculationClient } from "../api/client";
@@ -18,7 +18,14 @@ import {
   projectNameAtom,
   projectsAtom,
 } from "../domain/atoms";
-import { aircraftTypeLabel, ProjectRecord } from "../domain/projects";
+import { aircraftTypeLabel, isUnmannedType } from "../domain/projects";
+import { optionLabel, readChoice } from "../drones/model/fields";
+import { LAUNCH } from "../drones/model/launchFields";
+import { LAYOUT } from "../drones/model/layoutFields";
+import type { StudyRecord } from "../drones/model/study";
+import { studyKeys } from "../drones/state/studyKeys";
+import { getStudyStore } from "../drones/storage/studyStore";
+import { ImportStudy } from "../drones/ui/ImportStudy";
 import AircraftSketch from "./AircraftSketch";
 import CreateProject from "./CreateProject";
 import DesignOverview from "./DesignOverview";
@@ -28,12 +35,22 @@ import { RouteMetadata } from "../seo/RouteMetadata";
 const DroneWorkspace = lazy(() => import("../drones/DroneWorkspace"));
 const ProjectDetail = lazy(() => import("../containers/projectDetail"));
 
-interface ProjectRow extends ProjectRecord {
+type ProjectTrack = "all" | "aircraft" | "drone";
+
+interface UnifiedProjectRow {
+  key: string;
+  id: string;
+  kind: "aircraft" | "drone";
+  name: string;
+  subtitle: string;
   classLabel: string;
+  sketchType: string;
+  to: string;
+  timestamp: string;
 }
 
-function projectDate(createdAt: string): string {
-  const date = new Date(createdAt);
+function projectDate(iso: string): string {
+  const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "DATE UNAVAILABLE";
 
   const elapsedMs = Date.now() - date.getTime();
@@ -67,17 +84,48 @@ function categoryLabel(
   return `${match.group} · ${match.label}`;
 }
 
+function droneClassLabel(study: StudyRecord): string {
+  const parts = [LAUNCH, LAYOUT]
+    .map((field) => ({ field, value: readChoice(study.draft, field) }))
+    .filter(({ value }) => value)
+    .map(({ field, value }) => optionLabel(field, value));
+  return parts.length ? `Drone · ${parts.join(" · ")}` : "Drone study";
+}
+
+function droneSketchType(study: StudyRecord): string {
+  const layout = readChoice(study.draft, LAYOUT);
+  if (layout === "flying-wing" || layout === "bwb") {
+    return "UAV_Tac_Recce_or_UCAV";
+  }
+  return "UAV_Small";
+}
+
+function parseTrack(raw: string | null): ProjectTrack {
+  if (raw === "aircraft" || raw === "drone") return raw;
+  if (raw === "drones") return "drone";
+  return "all";
+}
+
 function ProjectsIndex() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const projects = useAtomValue(projectsAtom);
   const projectName = useAtomValue(projectNameAtom);
   const aircraftType = useAtomValue(aircraftTypeAtom);
   const createProject = useSetAtom(createProjectAtom);
   const activateProject = useSetAtom(activateProjectAtom);
   const [filter, setFilter] = useState("");
+  const track = parseTrack(searchParams.get("track"));
+
   const aircraftTypes = useQuery({
     queryKey: aircraftTypeKeys.catalog,
     queryFn: () => getCalculationClient().aircraftTypes(),
     staleTime: 24 * 60 * 60 * 1000,
+  });
+
+  const droneStudies = useQuery({
+    queryKey: studyKeys.list,
+    queryFn: () => getStudyStore().list(),
+    staleTime: 0,
   });
 
   // Recover a project created before the catalogue existed. Both values were
@@ -88,27 +136,55 @@ function ProjectsIndex() {
     }
   }, [aircraftType, createProject, projectName, projects.length]);
 
-  const rows = useMemo<ProjectRow[]>(() => {
-    const query = filter.trim().toLowerCase();
-    return [...projects]
-      .sort(
-        (left, right) =>
-          new Date(right.createdAt).getTime() -
-          new Date(left.createdAt).getTime()
-      )
-      .map((project) => ({
-        ...project,
-        classLabel: categoryLabel(project.aircraftType, aircraftTypes.data),
-      }))
-      .filter(
-        ({ name, classLabel }) =>
-          !query ||
-          name.toLowerCase().includes(query) ||
-          classLabel.toLowerCase().includes(query)
-      );
-  }, [aircraftTypes.data, filter, projects]);
+  const allRows = useMemo<UnifiedProjectRow[]>(() => {
+    const aircraftRows: UnifiedProjectRow[] = projects.map((project) => ({
+      key: `aircraft:${project.id}`,
+      id: project.id,
+      kind: "aircraft",
+      name: project.name,
+      subtitle: isUnmannedType(project.aircraftType)
+        ? "LEGACY UAV SHEETS"
+        : "AIRCRAFT PROJECT",
+      classLabel: categoryLabel(project.aircraftType, aircraftTypes.data),
+      sketchType: project.aircraftType,
+      to: `/projects/${project.id}/mtow`,
+      timestamp: project.createdAt,
+    }));
 
-  const columns = useMemo<ColumnDef<ProjectRow>[]>(
+    const studyRows: UnifiedProjectRow[] = (
+      droneStudies.data?.studies ?? []
+    ).map((study) => ({
+      key: `drone:${study.id}`,
+      id: study.id,
+      kind: "drone",
+      name: study.name,
+      subtitle: "DRONE STUDY",
+      classLabel: droneClassLabel(study),
+      sketchType: droneSketchType(study),
+      to: `/drones/${study.id}/design`,
+      timestamp: study.updatedAt,
+    }));
+
+    return [...aircraftRows, ...studyRows].sort(
+      (left, right) =>
+        new Date(right.timestamp).getTime() - new Date(left.timestamp).getTime()
+    );
+  }, [aircraftTypes.data, droneStudies.data?.studies, projects]);
+
+  const rows = useMemo<UnifiedProjectRow[]>(() => {
+    const query = filter.trim().toLowerCase();
+    return allRows.filter((row) => {
+      if (track !== "all" && row.kind !== track) return false;
+      if (!query) return true;
+      return (
+        row.name.toLowerCase().includes(query) ||
+        row.classLabel.toLowerCase().includes(query) ||
+        row.subtitle.toLowerCase().includes(query)
+      );
+    });
+  }, [allRows, filter, track]);
+
+  const columns = useMemo<ColumnDef<UnifiedProjectRow>[]>(
     () => [
       {
         id: "plan",
@@ -116,7 +192,7 @@ function ProjectsIndex() {
         cell: ({ row }) => (
           <div className="m-2.5 border border-rule-soft bg-paper px-1">
             <AircraftSketch
-              type={row.original.aircraftType}
+              type={row.original.sketchType}
               className="block h-[42px] w-[78px]"
             />
           </div>
@@ -128,8 +204,12 @@ function ProjectsIndex() {
         cell: ({ row }) => (
           <div className="flex flex-col gap-1.5 px-[14px] py-3">
             <Link
-              to={`/projects/${row.original.id}/mtow`}
-              onClick={() => activateProject(row.original.id)}
+              to={row.original.to}
+              onClick={() => {
+                if (row.original.kind === "aircraft") {
+                  activateProject(row.original.id);
+                }
+              }}
               className="w-fit text-ink no-underline hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <h2 className="m-0 text-[15px] font-normal leading-[1.2]">
@@ -137,7 +217,7 @@ function ProjectsIndex() {
               </h2>
             </Link>
             <span className="font-mono text-micro text-ink-faint">
-              PROJECT RECORD
+              {row.original.subtitle}
             </span>
           </div>
         ),
@@ -152,8 +232,8 @@ function ProjectsIndex() {
         ),
       },
       {
-        accessorKey: "createdAt",
-        header: "CREATED",
+        accessorKey: "timestamp",
+        header: "UPDATED",
         cell: ({ getValue, row }) => (
           <time
             dateTime={getValue<string>()}
@@ -171,8 +251,12 @@ function ProjectsIndex() {
         cell: ({ row }) => (
           <Link
             aria-label={`Open ${row.original.name}`}
-            to={`/projects/${row.original.id}/mtow`}
-            onClick={() => activateProject(row.original.id)}
+            to={row.original.to}
+            onClick={() => {
+              if (row.original.kind === "aircraft") {
+                activateProject(row.original.id);
+              }
+            }}
             className="block px-[14px] py-3 text-right font-mono text-value text-series-compare no-underline hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
           >
             →
@@ -189,7 +273,9 @@ function ProjectsIndex() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  if (!projects.length && !projectName.trim()) {
+  const studyCount = droneStudies.data?.studies.length ?? 0;
+
+  if (!projects.length && !studyCount && !projectName.trim()) {
     return (
       <main className="bg-paper">
         <DesignOverview />
@@ -197,22 +283,38 @@ function ProjectsIndex() {
     );
   }
 
+  const selectTrack = (next: ProjectTrack) => {
+    if (next === "all") setSearchParams({});
+    else setSearchParams({ track: next });
+  };
+
   return (
     <main className="flex flex-1 flex-col items-center bg-panel bg-draft bg-grid-32 px-5 pb-11 pt-9 sm:px-[34px]">
       <div className="flex w-full max-w-[1080px] flex-col">
-        <header className="mb-[22px] flex flex-wrap items-end justify-between gap-6">
+        <header className="mb-[22px] flex flex-wrap items-end justify-between gap-4">
           <h1 className="m-0 text-[26px] font-normal leading-[1.15]">
             Projects
           </h1>
-          <Link
-            to="/projects/create"
-            className="border border-accent bg-accent px-6 py-3 font-mono text-meta font-medium tracking-label text-white no-underline hover:bg-accent-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            CREATE PROJECT +
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="studio flex items-center">
+              <ImportStudy />
+            </div>
+            <Link
+              to="/projects/create"
+              className="border border-accent bg-accent px-5 py-3 font-mono text-meta font-medium tracking-label text-white no-underline hover:bg-accent-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              CREATE AIRCRAFT +
+            </Link>
+            <Link
+              to="/drones/create"
+              className="border border-ink bg-ink px-5 py-3 font-mono text-meta font-medium tracking-label text-white no-underline hover:bg-ink-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              CREATE DRONE +
+            </Link>
+          </div>
         </header>
 
-        <div className="mb-[18px] flex items-center gap-4 border border-rule bg-field px-4 py-2.5">
+        <div className="mb-[18px] flex flex-wrap items-center gap-4 border border-rule bg-field px-4 py-2.5">
           <label
             htmlFor="project-filter"
             className="font-mono text-label tracking-tab text-series-compare"
@@ -224,10 +326,37 @@ function ProjectsIndex() {
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             placeholder="project name or class"
-            className="min-w-0 flex-1 border-b border-dashed border-[#d5d1c8] bg-transparent px-0.5 pb-1 text-value text-ink outline-none placeholder:text-[#b8bcc2] focus:border-accent"
+            className="min-w-[180px] flex-1 border-b border-dashed border-[#d5d1c8] bg-transparent px-0.5 pb-1 text-value text-ink outline-none placeholder:text-[#b8bcc2] focus:border-accent"
           />
-          <span className="hidden font-mono text-micro text-ink-faint sm:block">
-            SORTED BY CREATED
+          <div
+            role="group"
+            aria-label="Project type filter"
+            className="flex items-center gap-1"
+          >
+            {(
+              [
+                ["all", "ALL"],
+                ["aircraft", "AIRCRAFT"],
+                ["drone", "DRONES"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={track === value}
+                onClick={() => selectTrack(value)}
+                className={`border px-2.5 py-1 font-mono text-micro tracking-tab transition-colors ${
+                  track === value
+                    ? "border-ink bg-ink text-white"
+                    : "border-rule bg-paper text-ink-muted hover:border-ink hover:text-ink"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="hidden font-mono text-micro text-ink-faint md:block">
+            SORTED BY RECENT
           </span>
         </div>
 
@@ -239,7 +368,7 @@ function ProjectsIndex() {
             <colgroup>
               <col className="w-[104px]" />
               <col />
-              <col className="w-[220px]" />
+              <col className="w-[240px]" />
               <col className="w-[150px]" />
               <col className="w-11" />
             </colgroup>
@@ -285,7 +414,7 @@ function ProjectsIndex() {
                     colSpan={columns.length}
                     className="px-4 py-10 text-center font-mono text-meta tracking-tab text-ink-faint"
                   >
-                    {projects.length === 0
+                    {allRows.length === 0
                       ? "NO PROJECTS YET"
                       : "NO PROJECTS MATCH THIS FILTER"}
                   </td>
@@ -294,17 +423,26 @@ function ProjectsIndex() {
             </tbody>
           </table>
 
-          <Link
-            to="/projects/create"
-            className="flex items-center gap-3 px-4 py-[14px] font-mono text-meta font-medium tracking-tab text-ink-faint no-underline hover:bg-paper hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
-          >
-            <span className="w-20 border-b border-dashed border-[#d5d1c8]" />
-            NEW PROJECT
-          </Link>
+          <div className="flex flex-wrap items-center gap-6 px-4 py-[14px]">
+            <Link
+              to="/projects/create"
+              className="flex items-center gap-3 font-mono text-meta font-medium tracking-tab text-ink-faint no-underline hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <span className="w-12 border-b border-dashed border-[#d5d1c8]" />
+              NEW AIRCRAFT
+            </Link>
+            <Link
+              to="/drones/create"
+              className="flex items-center gap-3 font-mono text-meta font-medium tracking-tab text-ink-faint no-underline hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <span className="w-12 border-b border-dashed border-[#d5d1c8]" />
+              NEW DRONE
+            </Link>
+          </div>
         </section>
 
         <p className="m-0 px-0.5 pt-[14px] font-mono text-meta text-ink-faint">
-          {rows.length} OF {projects.length} SHOWN · STORED LOCALLY
+          {rows.length} OF {allRows.length} SHOWN · STORED LOCALLY
         </p>
       </div>
     </main>

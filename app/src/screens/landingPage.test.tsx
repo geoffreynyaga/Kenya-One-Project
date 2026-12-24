@@ -11,9 +11,15 @@ import {
   projectNameAtom,
   projectsAtom,
 } from "../domain/atoms";
+import { createStudy } from "../drones/model/study";
+import { setStudyStore } from "../drones/storage/studyStore";
+import { memoryStudyStore } from "../drones/tests/memoryStudyStore";
 import LandingPage from "./landingPage";
 
-afterEach(() => setCalculationClient(null));
+afterEach(() => {
+  setCalculationClient(null);
+  setStudyStore(null);
+});
 
 test("a newly created project appears on the projects list", async () => {
   setCalculationClient({
@@ -206,15 +212,24 @@ test("toggles between general aviation and drone workflows and identifies study 
   // Drones is selected by default with the 20 kg VTOL screenshots and checks.
   expect(screen.getByText("703 Wh")).toBeVisible();
   expect(screen.getByText("3,243 Wh")).toBeVisible();
+  expect(screen.queryByText(/FULL WORKSPACE/i)).not.toBeInTheDocument();
   expect(
-    screen.getAllByText(/failed endurance and hover checks/i).length
-  ).toBeGreaterThan(0);
+    screen.queryByText(/Development build · 20 kg VTOL/i)
+  ).not.toBeInTheDocument();
   expect(
     screen.getByRole("link", { name: /Open full-size Wing spar clearance/ })
   ).toHaveAttribute("href", "/studies/bay.webp");
   expect(
     screen.getByRole("link", { name: /Open full-size Exposed ribs and bay/ })
   ).toHaveAttribute("href", "/studies/bwb.webp");
+  expect(
+    screen.getByRole("link", {
+      name: /Open full-size Lift distribution and airfoil section/,
+    })
+  ).toHaveAttribute("href", "/studies/lift.webp");
+  expect(
+    screen.queryByText("OPEN-SOURCE AIRCRAFT DESIGN")
+  ).not.toBeInTheDocument();
 
   // Switch to General aviation and verify live MTOW sizing and workspace sheets.
   await user.click(screen.getByRole("button", { name: /GENERAL AVIATION/i }));
@@ -233,4 +248,67 @@ test("toggles between general aviation and drone workflows and identifies study 
   expect(
     screen.getByRole("link", { name: /Open full-size Manoeuvre envelope/ })
   ).toHaveAttribute("href", "/studies/envelope.webp");
+});
+
+test("lists aircraft projects and drone studies together with separate create buttons", async () => {
+  setCalculationClient({
+    ...localCalculationClient,
+    aircraftTypes: async () => [
+      {
+        value: "GA_Single",
+        group: "General aviation",
+        label: "Single engine",
+      },
+    ],
+  });
+  const study = {
+    ...createStudy("Survey VTOL", { launch: "vtol", layout: "conventional" }),
+    updatedAt: "2026-09-02T10:00:00.000Z",
+  };
+  setStudyStore(memoryStudyStore([study]).store);
+
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const store = createStore();
+  store.set(projectsAtom, [
+    {
+      id: "kestrel",
+      name: "Kestrel",
+      aircraftType: "GA_Single",
+      createdAt: "2026-08-31T10:00:00.000Z",
+    },
+  ]);
+
+  render(
+    <Provider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <LandingPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </Provider>
+  );
+
+  const user = userEvent.setup();
+  expect(
+    await screen.findByRole("heading", { name: "Survey VTOL" })
+  ).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Kestrel" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "CREATE AIRCRAFT +" })).toHaveAttribute(
+    "href",
+    "/projects/create"
+  );
+  expect(screen.getByRole("link", { name: "CREATE DRONE +" })).toHaveAttribute(
+    "href",
+    "/drones/create"
+  );
+
+  await user.click(screen.getByRole("button", { name: "DRONES" }));
+  expect(screen.getByRole("heading", { name: "Survey VTOL" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Kestrel" })).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "AIRCRAFT" }));
+  expect(screen.getByRole("heading", { name: "Kestrel" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Survey VTOL" })).not.toBeInTheDocument();
 });

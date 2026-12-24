@@ -28,7 +28,12 @@ import { EquipmentStep } from "./EquipmentStep";
 import { ExportStep } from "./ExportStep";
 import { RevisionsStep } from "./RevisionsStep";
 import { SizingStep } from "./SizingStep";
+import { DragStep } from "./DragStep";
+import { ConstraintsStep } from "./ConstraintsStep";
 import { EnergyStep } from "./EnergyStep";
+import { EnvelopeStep } from "./EnvelopeStep";
+import { ControlsStep } from "./ControlsStep";
+import { CostStep } from "./CostStep";
 import { EvidenceStep } from "./EvidenceStep";
 import { ObjectivesStep } from "./ObjectivesStep";
 import { SearchStep } from "./SearchStep";
@@ -97,11 +102,16 @@ function StudyScreens() {
         <Route path="design" element={<DesignStep />} />
         <Route path="fuselage" element={<FuselageStep />} />
         <Route path="equipment" element={<EquipmentStep />} />
+        <Route path="controls" element={<ControlsStep />} />
         <Route path="compare" element={<CompareStep />} />
+        <Route path="cost" element={<CostStep />} />
         <Route path="export" element={<ExportStep />} />
         <Route path="revisions" element={<RevisionsStep />} />
         <Route path="sizing" element={<SizingStep />} />
+        <Route path="drag" element={<DragStep />} />
+        <Route path="constraints" element={<ConstraintsStep />} />
         <Route path="energy" element={<EnergyStep />} />
+        <Route path="envelope" element={<EnvelopeStep />} />
         <Route path="evidence" element={<EvidenceStep />} />
         <Route path="objectives" element={<ObjectivesStep />} />
         <Route path="search" element={<SearchStep />} />
