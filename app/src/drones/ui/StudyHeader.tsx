@@ -3,13 +3,13 @@ import { Link } from "react-router-dom";
 
 import mark from "../../../../brand/ostrich-header.svg?inline";
 
-/** The way back to every study, beside what is open now. */
+/** The way back to every project and study, beside what is open now. */
 export function StudyHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="flex gap-2">
       <Link
-        to="/drones"
-        aria-label="All drone studies"
+        to="/"
+        aria-label="All projects"
         className="studio-panel grid h-11 w-11 shrink-0 place-items-center hover:bg-studio-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
       >
         <span

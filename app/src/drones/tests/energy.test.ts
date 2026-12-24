@@ -1,4 +1,4 @@
-import { flightModel, type EnergyResult } from "../model/energy";
+import { flightModel, powerPolar, type EnergyResult } from "../model/energy";
 import { FLYING_WING } from "./fixtures";
 import { testStudy } from "./renderDrones";
 
@@ -90,4 +90,39 @@ test("vertical flight is reported as missing rather than free", () => {
   expect(
     flown({ launch: "vtol", lift: "separate", landing: "vertical" }).gaps
   ).toHaveLength(2);
+});
+
+test("vtol hover energy is added when hover time, figure of merit, and lift rotors are set", () => {
+  const withoutHover = flown({
+    launch: "vtol",
+    lift: "separate",
+    landing: "vertical",
+    liftSystemId: "mn601-170-21-12s",
+  });
+  const withHover = flown({
+    launch: "vtol",
+    lift: "separate",
+    landing: "vertical",
+    liftSystemId: "mn601-170-21-12s",
+    hoverTimeS: "120",
+    hoverFm: "65",
+  });
+  expect(withHover.hoverWh).toBeGreaterThan(0);
+  expect(withHover.hoverW).toBeGreaterThan(0);
+  expect(withHover.packs[0].drawnWh).toBeCloseTo(
+    withoutHover.packs[0].drawnWh + withHover.hoverWh,
+    6
+  );
+  expect(withHover.gaps).toEqual([
+    "Transition between hover and wing-borne cruise",
+  ]);
+});
+
+test("power polar identifies best endurance and minimum drag speeds", () => {
+  const { draft } = testStudy(FLYING_WING);
+  const polar = powerPolar(draft, 15, 45);
+  expect(polar).not.toBeNull();
+  expect(polar!.minPowerKmh).toBeLessThan(polar!.minDragKmh);
+  expect(polar!.bestRangeKmh).toBeGreaterThanOrEqual(polar!.minDragKmh * 0.9);
+  expect(polar!.points.length).toBe(41);
 });

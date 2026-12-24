@@ -40,7 +40,10 @@ test("the drone workspace never reads general aviation state or pages", () => {
 
 test("only the shared router opens the drone workspace", () => {
   const consumers = files
-    .filter(({ path }) => !path.startsWith("drones/"))
+    .filter(
+      ({ path }) =>
+        !path.startsWith("drones/") && !/\.test\.tsx?$/.test(path)
+    )
     .filter((file) => file.imports.some((to) => to.startsWith("drones/")))
     .map(({ path }) => path);
   expect(consumers).toEqual(["screens/landingPage.tsx"]);

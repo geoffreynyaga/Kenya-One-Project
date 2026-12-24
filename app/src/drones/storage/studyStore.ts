@@ -85,6 +85,9 @@ function readStudy(raw: unknown): StudyRecord {
 /** Drone studies in their own IndexedDB database, apart from project state. */
 export const indexedDbStudyStore: StudyStore = {
   async list() {
+    if (typeof indexedDB === "undefined") {
+      return { studies: [], unreadable: [] };
+    }
     const rows = await transact<unknown[]>("readonly", (tx, done) => {
       const request = tx.objectStore(STUDIES).getAll();
       request.onsuccess = () => done(request.result);

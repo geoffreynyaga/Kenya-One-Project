@@ -13,7 +13,10 @@ const size = (changes: Record<string, string> = {}) =>
   firstEstimate(testStudy({ ...FLYING_WING, ...changes }).draft);
 const solved = (changes: Record<string, string> = {}) => {
   const result = size(changes);
-  if (result.status !== "ok") throw new Error(result.status);
+  if (result.status !== "ok")
+    throw new Error(
+      result.status === "failed" ? result.message : result.status
+    );
   return result;
 };
 
@@ -73,4 +76,32 @@ test("an estimate stays provisional until it is confirmed", async () => {
   );
   expect(screen.queryByText("PROVISIONAL")).toBeNull();
   expect(screen.getByText("Where the mass goes")).toBeVisible();
+});
+
+test("supports piston and jet Breguet sizing, P/W propulsion sizing, sweep curve, and Raymer check", () => {
+  const piston = solved({
+    propulsionType: "reciprocating",
+    bsfcGKwh: "304.14",
+    propulsionSizing: "ratio",
+    aircraftPowerToWeight: "100",
+    powerplantSpecificPower: "1500",
+    raymerUasClass: "UAV_Small",
+  });
+  expect(piston.energyLabel).toBe("Fuel");
+  expect(piston.propulsionType).toBe("reciprocating");
+  expect(piston.requiredPowerW).toBeCloseTo(piston.loadedKg * 100, 3);
+  expect(piston.sweep.length).toBe(101);
+  expect(piston.emptyWeightCheck?.category).toBe("UAV_Small");
+
+  const jet = solved({
+    propulsionType: "jet",
+    tsfcPerH: "1.2",
+    propulsionSizing: "ratio",
+    aircraftThrustToWeight: "0.35",
+    powerplantThrustToWeight: "5",
+    raymerUasClass: "UAV_Tac_Recce_or_UCAV",
+  });
+  expect(jet.energyLabel).toBe("Fuel");
+  expect(jet.requiredThrustN).toBeGreaterThan(0);
+  expect(jet.emptyWeightCheck?.category).toBe("UAV_Tac_Recce_or_UCAV");
 });

@@ -24,12 +24,13 @@ export interface Failed {
 /** Everything that stops `draft` from being calculated, or null. */
 export function blockedBy(
   draft: Draft,
-  extra: FieldSpec[] = []
+  extra: FieldSpec[] = [],
+  sizingFields: FieldSpec[] = SIZING_FIELDS
 ): Blocked | null {
   const missing = powerFields(draft, [
     ...requiredFields(draft),
     ...designFields(draft),
-    ...SIZING_FIELDS,
+    ...sizingFields,
     ...extra,
   ]).filter((field) => problemWith(draft, field));
   const conflicts = missionConflicts(draft);

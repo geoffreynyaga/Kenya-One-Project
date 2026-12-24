@@ -58,6 +58,33 @@ export const PACK_POWER = field(
   positive,
   "The most power the pack can give continuously, per kilogram of pack. From the cell maker: rated continuous current times voltage, over pack mass."
 );
+export const HOVER_TIME_S: NumberField = {
+  id: "hoverTimeS",
+  kind: "number",
+  label: "Hover time",
+  unit: "s",
+  step: "energy",
+  optional: true,
+  schema: z.number().nonnegative("Enter 0 or more."),
+  hint: "Total vertical take-off and landing hover duration per battery charge. Leave blank to exclude hover from the energy budget.",
+  typical: "60 to 180 s for vertical take-off and landing",
+  cite: "Gudmundsson, General Aviation Aircraft Design, Eqs. 14-54 and 14-61",
+};
+export const HOVER_FM: NumberField = {
+  id: "hoverFm",
+  kind: "number",
+  label: "Hover figure of merit",
+  unit: "%",
+  step: "energy",
+  optional: true,
+  schema: z
+    .number()
+    .positive("Enter a figure of merit above 0.")
+    .max(100, "Figure of merit cannot pass 100."),
+  hint: "Ratio of ideal momentum-theory hover power to actual rotor shaft power. Used with Hover time and the chosen lift rotors.",
+  typical: "55 to 75% for small multirotor lift propellers",
+  cite: "Gudmundsson, General Aviation Aircraft Design, §14.4",
+};
 
 export const ENERGY_FIELDS = [
   CLIMB_RATE,
@@ -66,3 +93,5 @@ export const ENERGY_FIELDS = [
   RESERVE_SHARE,
   PACK_POWER,
 ];
+
+export const VTOL_ENERGY_FIELDS = [HOVER_TIME_S, HOVER_FM];
