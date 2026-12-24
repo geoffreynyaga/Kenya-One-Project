@@ -145,7 +145,7 @@ export function flightEnvelope(draft: Draft): FlightEnvelope | EnvelopeBlocked {
     return {
       status: "blocked",
       message:
-        "Complete Sizing, Energy, and Evidence so take-off mass and CL max are known.",
+        "Complete Sizing, Energy, and Evidence so takeoff mass and CL max are known.",
     };
   }
 
@@ -215,7 +215,7 @@ export function flightEnvelope(draft: Draft): FlightEnvelope | EnvelopeBlocked {
   }
   if (gustGoverns) {
     warnings.push(
-      `Gust loads (${governingLimitG.toFixed(2)} g) exceed the ${nLimitPos.toFixed(1)} g manoeuvre limit — typical for low wing-loading drones (${ws.toFixed(1)} kg/m²).`
+      `Gust loads (${governingLimitG.toFixed(2)} g) exceed the ${nLimitPos.toFixed(1)} g manoeuvre limit. This is typical at a low wing loading, here ${ws.toFixed(1)} kg/m².`
     );
   }
 

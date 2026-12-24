@@ -37,7 +37,7 @@ export function LiftPicker({
           </option>
           {LIFT_SYSTEMS.map(({ id, name, test }) => (
             <option key={id} value={id}>
-              {name} · {toText(test.thrustKg, 2)} kg each
+              {name}, {toText(test.thrustKg, 2)} kg each
             </option>
           ))}
         </select>
@@ -48,7 +48,7 @@ export function LiftPicker({
             <p className="mb-0 mt-1">
               {LIFT_ROTORS} rotors give{" "}
               {toText(thrustToWeight(lift, result.takeoffKg), 2)} times the
-              take-off weight at full throttle on the bench.
+              takeoff weight at full throttle on the bench.
             </p>
           ) : null}
           <details className="mt-1 text-ink-muted">

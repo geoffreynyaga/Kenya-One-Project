@@ -31,7 +31,7 @@ export function OriginSearch() {
     search("");
   };
   return (
-    <div className="px-[18px] py-2">
+    <div className="px-5 py-2">
       <label htmlFor="origin-city" className="text-copy">
         Map start point
       </label>
@@ -80,7 +80,7 @@ export function OriginSearch() {
           data?.map((place) => (
             <button
               type="button"
-              className="block w-full border-t border-rule-soft py-2 text-left hover:text-accent-dark"
+              className="block w-full border-t border-studio-fill py-2 text-left hover:text-accent-dark"
               key={place.latitude + "," + place.longitude + place.name}
               onClick={() => choose(place)}
             >

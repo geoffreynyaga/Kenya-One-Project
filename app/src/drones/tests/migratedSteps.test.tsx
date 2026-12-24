@@ -100,17 +100,19 @@ test("new vertical steps render cleanly in the drone workspace", async () => {
 
   renderDrones("/drag", study);
   expect(
-    await screen.findByText("Component parasite drag build-up")
+    await screen.findByText("Drag without lift, by component")
   ).toBeVisible();
 
   renderDrones("/envelope", study);
   expect(
-    await screen.findByText("Manoeuvre and gust V–n envelope")
+    await screen.findByRole("img", { name: /^Load factor against airspeed/ })
   ).toBeVisible();
 
   renderDrones("/constraints", study);
   expect(
-    await screen.findByText("Power-to-mass against wing loading")
+    await screen.findByRole("img", {
+      name: /^Power needed against wing loading/,
+    })
   ).toBeVisible();
 
   renderDrones("/controls", study);
@@ -120,6 +122,6 @@ test("new vertical steps render cleanly in the drone workspace", async () => {
 
   renderDrones("/cost", study);
   expect(
-    await screen.findByText("Drone bill of materials and direct operating cost")
+    await screen.findByText(/^Enter part quotes to add up the unit cost/)
   ).toBeVisible();
 });

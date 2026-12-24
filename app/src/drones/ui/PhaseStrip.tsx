@@ -25,7 +25,7 @@ export function PhaseStrip() {
             <span aria-hidden="true" className="mx-3 w-8 border-t border-ink" />
           ) : null}
           {label === "Not chosen" ? (
-            <span className="text-accent-dark">
+            <span className="text-attention-line">
               {id === "launch" ? "Launch" : "Landing"} not chosen
             </span>
           ) : (

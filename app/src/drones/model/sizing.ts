@@ -306,7 +306,7 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
     return {
       status: "failed",
       message: error.message.includes("scaling mass fractions")
-        ? "No take-off mass closes. The energy, structure, subsystems and propulsion shares add up to the whole aircraft, with nothing left for payload and avionics. Shorten the mission, improve the energy system or reduce a share."
+        ? "No takeoff mass closes. The energy, structure, subsystems and propulsion shares add up to the whole aircraft, with nothing left for payload and avionics. Shorten the mission, improve the energy system or reduce a share."
         : error.message,
     };
   }

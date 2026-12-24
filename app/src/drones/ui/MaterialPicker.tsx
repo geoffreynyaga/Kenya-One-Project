@@ -15,7 +15,7 @@ export function MaterialPicker() {
       ? MATERIALS
       : [material, ...MATERIALS];
   return (
-    <div className="flex flex-col gap-1.5 px-[18px] py-2">
+    <div className="flex flex-col gap-1.5 px-5 py-2">
       <span className="flex items-center gap-2">
         <label htmlFor={MATERIAL_ID}>Airframe material</label>
         <Hint

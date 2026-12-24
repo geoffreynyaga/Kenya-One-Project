@@ -39,7 +39,7 @@ import { assemblyAtom, flightDraftAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
-import { ButtonLink, SELECT, Todo } from "../ui/controls";
+import { ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
 import { HoverBalance } from "../ui/HoverBalance";
@@ -201,7 +201,7 @@ export function EquipmentStep() {
     );
   if (parts.some((part) => part.invalid))
     alerts.push(
-      <Todo key="invalid">Enter a number for each invalid position.</Todo>
+      <Notice key="invalid">Enter a number for each invalid position.</Notice>
     );
   else if (!known)
     alerts.push(
@@ -227,7 +227,7 @@ export function EquipmentStep() {
           })
         }
       >
-        Part positions and mass proportions are PROVISIONAL
+        Part positions and mass proportions are estimates.
       </Todo>
     );
   if (Object.keys(referenceSizes).length > 0)
@@ -238,19 +238,19 @@ export function EquipmentStep() {
         onAction={() => write(referenceSizes)}
       >
         {confirmable.length === 1
-          ? "1 part has a PROVISIONAL size"
-          : `${confirmable.length} parts have a PROVISIONAL size`}
+          ? "1 part has an estimated size."
+          : `${confirmable.length} parts have estimated sizes.`}
       </Todo>
     );
   if (hits.length > 0)
     alerts.push(
-      <Todo key="clearance">
+      <Notice key="clearance">
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {hits.map(({ message }) => (
             <li key={message}>{message}</li>
           ))}
         </ul>
-      </Todo>
+      </Notice>
     );
   if (result.status !== "ok")
     alerts.push(
@@ -274,6 +274,7 @@ export function EquipmentStep() {
   return (
     <StepFrame
       step="equipment"
+      stacked
       title="Equipment"
       bleed={Boolean(selected && geometry.wing) && geometry.thickness !== null}
       alerts={alerts.length ? alerts : null}
@@ -427,14 +428,14 @@ export function EquipmentStep() {
               tag={
                 selected.kg === null
                   ? selected.name
-                  : `${selected.name} · ${massLabel(selected.kg)}`
+                  : `${selected.name}, ${massLabel(selected.kg)}`
               }
               cg={cg}
               rail={rail}
               onSelect={select}
               onMove={(name, point) => write(placement(name, point))}
               fallback={
-                <div className="flex h-full items-center px-4 lg:pl-[244px] lg:pr-[340px]">
+                <div className="flex h-full items-center px-4 lg:pl-[252px] lg:pr-[352px]">
                   <Unavailable>
                     This browser cannot draw in 3D. Choose a part in the list
                     to place it by number.

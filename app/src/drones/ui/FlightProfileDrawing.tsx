@@ -4,7 +4,7 @@ function Aircraft({ x, y, angle = 0 }: { x: number; y: number; angle?: number })
   return (
     <g transform={`translate(${x} ${y}) rotate(${angle})`}>
       <path
-        fill="#e8452b"
+        fill="#fdfcfa"
         stroke="#14171a"
         strokeWidth="1.6"
         d="M23 0Q21 -4 10 -4H5L-4 -23H-10L-6 -4L-16 -3L-20 -10H-24L-22 0L-24 10H-20L-16 3L-6 4L-10 23H-4L5 4H10Q21 4 23 0Z"
@@ -81,8 +81,8 @@ export function FlightProfileDrawing({ profile }: { profile: string }) {
       viewBox="0 -6 300 118"
       className="mb-2 block w-full max-h-28 self-center"
       fill="none"
-      stroke="#b7361f"
-      strokeWidth="2.3"
+      stroke="#14171a"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
     >

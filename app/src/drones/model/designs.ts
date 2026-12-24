@@ -44,7 +44,7 @@ function fromCommercial(aircraft: CommercialAircraft): ExistingDesign {
     ["Span (m)", spanM],
     ["Length (m)", lengthM],
     ["Wing area (m²)", wingAreaM2],
-    ["Take-off mass (kg)", takeoffKg],
+    ["Takeoff mass (kg)", takeoffKg],
     ["Mass without battery (kg)", emptyKg],
     ["Heaviest payload (kg)", payloadKg],
     ["Cruise speed (m/s)", cruiseMps && range(cruiseMps)],
@@ -65,12 +65,12 @@ function fromCommercial(aircraft: CommercialAircraft): ExistingDesign {
     name: aircraft.name,
     figures: [
       `${spanM} m span`,
-      `${takeoffKg} kg take-off`,
+      `${takeoffKg} kg takeoff`,
       payloadKg && `${payloadKg} kg payload`,
       aircraft.endurance,
     ]
       .filter(Boolean)
-      .join(" · "),
+      .join(", "),
     facts,
     note: [
       `The ${list(published)} ${published.length > 1 ? "are published. They start as estimates" : "is published. It starts as an estimate"} to confirm, like the rest.`,
@@ -102,21 +102,21 @@ export const DESIGNS: ExistingDesign[] = [
   {
     id: "vtol-survey",
     name: "Standard VTOL survey",
-    figures: "2.95 m span · 1 kg payload · 15 km each way, 20 min on station",
+    figures: "2.95 m span, 1 kg payload, 15 km each way, 20 min on station",
     note: COMPLETE,
     choices: vtol,
   },
   {
     id: "tail-sitter-inspection",
     name: "Tail-sitter inspection",
-    figures: "2 m span · 0.5 kg payload · 8 km each way, 10 min on station",
+    figures: "2 m span, 0.5 kg payload, 8 km each way, 10 min on station",
     note: COMPLETE,
     choices: tailSitter,
   },
   {
     id: "hand-launched-survey",
     name: "Hand-launched survey",
-    figures: "2.26 m span · 0.45 kg payload · 45 min near launch",
+    figures: "2.26 m span, 0.45 kg payload, 45 min near launch",
     note: COMPLETE,
     choices: handLaunched,
   },

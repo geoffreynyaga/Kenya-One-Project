@@ -18,7 +18,7 @@ export function ReferencePicker() {
     ({ frame }) => frame.id === selected?.id
   )?.reasons;
   return (
-    <div className="px-[18px] py-2">
+    <div className="px-5 py-2">
       <label className="flex flex-col gap-1.5">
         Starting geometry
         <select
@@ -35,13 +35,13 @@ export function ReferencePicker() {
         >
           {craft ? (
             <option value={craft.id}>
-              {craft.name} · {craft.spanM.toFixed(2)} m span
+              {craft.name}, {craft.spanM.toFixed(2)} m span
             </option>
           ) : null}
           {options.map(({ frame: a, reasons }) => (
             <option key={a.id} value={a.id}>
-              {a.name} · {a.span.toFixed(2)} m span
-              {reasons.length ? " · outside limits" : ""}
+              {a.name}, {a.span.toFixed(2)} m span
+              {reasons.length ? ", outside limits" : ""}
             </option>
           ))}
           <option value="mission">Estimate from mission</option>
@@ -54,7 +54,7 @@ export function ReferencePicker() {
         </p>
       ) : null}
       <p className="mb-0 mt-2 text-small text-ink-muted">
-        Only provisional dimensions change.{" "}
+        Only estimated dimensions change.{" "}
         {selected && (
           <>
             The model approximates {selected.name} with one body and one fin.

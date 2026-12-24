@@ -15,7 +15,7 @@ export function PriorityRow({ objective }: { objective: Objective }) {
   const id = weightId(objective);
   const weight = weightOf(study.draft, objective);
   return (
-    <div className="px-[18px] py-1.5">
+    <div className="px-5 py-1.5">
       <div className="flex items-center justify-between gap-3 text-copy text-ink-body">
         <span className="flex items-center gap-2">
           <label htmlFor={id}>{objective.label}</label>

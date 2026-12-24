@@ -30,7 +30,11 @@ export function EnergyStep() {
   return (
     <StepFrame
       step="energy"
-      title="Energy"
+      title={
+        ok && drawn !== null
+          ? `The mission uses ${toText((drawn / ok.usableWh) * 100, 0)}% of a charge`
+          : "Energy"
+      }
       summary={[
         {
           label: "Battery used",

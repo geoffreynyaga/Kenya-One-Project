@@ -37,7 +37,7 @@ export function ExportStep() {
         ...(ok
           ? ok.evidence
               .filter(({ finding }) => finding !== "met")
-              .map(({ label, detail }) => `${label} · ${detail}`)
+              .map(({ label, detail }) => `${label}: ${detail}`)
           : ["Mass, energy and flight checks unresolved."]),
       ],
     };
@@ -62,7 +62,7 @@ export function ExportStep() {
           <Todo>
             Left out until sizes and positions are confirmed in{" "}
             <Link
-              className="text-accent-dark underline"
+              className="text-ink underline"
               to={`/drones/${study.id}/equipment`}
             >
               Equipment
@@ -107,7 +107,7 @@ export function ExportStep() {
           {links.map((step) => (
             <Link
               key={step}
-              className="mx-2 text-accent-dark"
+              className="mx-2 font-medium text-ink"
               to={`/drones/${study.id}/${step}`}
             >
               {step === "layout" ? "Go to Layout" : "Go to Design"}

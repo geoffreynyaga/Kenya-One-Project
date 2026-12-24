@@ -16,7 +16,7 @@ export function EvidenceList({ items }: { items: EvidenceItem[] }) {
           <section key={finding} aria-labelledby={`evidence-${finding}`}>
             <h2
               id={`evidence-${finding}`}
-              className={`m-0 mb-1 text-lead font-normal ${tone}`}
+              className={`m-0 mb-1 text-lead font-semibold ${tone}`}
             >
               {title}
             </h2>
@@ -24,7 +24,7 @@ export function EvidenceList({ items }: { items: EvidenceItem[] }) {
               {rows.map(({ id, label, detail }) => (
                 <div
                   key={id}
-                  className="grid gap-x-6 gap-y-1 border-b border-rule-soft py-2.5 text-copy leading-[1.5] sm:grid-cols-[220px_minmax(0,1fr)]"
+                  className="grid gap-x-6 gap-y-1 border-b border-studio-fill py-2.5 text-copy leading-[1.5] sm:grid-cols-[220px_minmax(0,1fr)]"
                 >
                   <dt className="text-ink">{label}</dt>
                   <dd className="m-0 text-ink-muted">{detail}</dd>

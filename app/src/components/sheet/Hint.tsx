@@ -147,7 +147,7 @@ export function Hint({ inputId, spec }: { inputId: string; spec: HintSpec }) {
         aria-describedby={helpId}
         aria-expanded={spec.guide ? guideOpen : undefined}
         aria-label={`Help for ${spec.label}`}
-        className="flex h-4 w-4 items-center justify-center border border-rule bg-transparent font-mono text-tag leading-none text-ink-muted outline-none hover:border-ink focus:border-accent focus:text-accent"
+        className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-studio-fill text-small leading-none text-ink-muted hover:bg-studio-rule hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         data-testid={`help-${inputId}`}
         onBlur={hide}
         aria-haspopup={spec.guide ? "dialog" : undefined}
@@ -170,7 +170,7 @@ export function Hint({ inputId, spec }: { inputId: string; spec: HintSpec }) {
       {open && !guideOpen
         ? createPortal(
             <span
-              className={`pointer-events-none fixed z-50 w-[300px] border border-ink bg-ink px-3 py-2 font-sans text-note normal-case leading-[1.55] tracking-normal text-white ${
+              className={`pointer-events-none fixed z-50 w-[300px] rounded-md bg-ink px-3.5 py-2.5 font-sans text-small font-normal normal-case leading-[1.5] tracking-normal text-white ${
                 position ? "" : "invisible"
               }`}
               id={helpId}
@@ -191,7 +191,7 @@ export function Hint({ inputId, spec }: { inputId: string; spec: HintSpec }) {
                 </span>
               ) : null}
               {hasProvenance ? (
-                <span className="mt-[8px] block border-t border-white/15 pt-[6px] font-mono text-label leading-[1.5] tracking-band text-white/45">
+                <span className="mt-[8px] block border-t border-white/15 pt-[6px] text-white/70">
                   {spec.tex ? (
                     <span
                       className={TEX_LINE}

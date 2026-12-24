@@ -95,7 +95,7 @@ export function AltitudeLandscape({
           />
         ))}
         <path d="M474 0V-45" stroke="#173d3e" strokeWidth="3" />
-        <path d="M475 -45L510 -37L475 -29Z" fill="#e54b29" />
+        <path d="M475 -45L510 -37L475 -29Z" fill="#14171a" />
         <path d="M475 -41L492 -37L475 -34Z" fill="white" />
       </g>
     </g>

@@ -3,14 +3,14 @@ import type { ReactNode } from "react";
 const AIRCRAFT = (
   <>
     <path
-      fill="#e8452b"
+      fill="#fdfcfa"
       d="M-83 -24L-66 -22L-47 -6L26 -10Q62 -11 86 2Q72 13 25 12L-72 4Z"
     />
-    <path fill="#b7361f" d="M-30 2L47 -1L-11 18L-58 14Z" />
+    <path fill="#dcdad4" d="M-30 2L47 -1L-11 18L-58 14Z" />
     <path fill="#fff" d="M29 -8L47 -6L65 0H25Z" />
   </>
 );
-const ARROW = { stroke: "#e8452b", strokeWidth: 2.2 };
+const ARROW = { stroke: "#14171a", strokeWidth: 1.6 };
 
 const SCENES: Record<string, ReactNode> = {
   hand: (

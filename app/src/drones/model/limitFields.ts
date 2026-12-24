@@ -16,7 +16,7 @@ export const SPAN_LIMIT: NumberField = {
 export const MASS_LIMIT: NumberField = {
   id: "massLimit",
   kind: "number",
-  label: "Heaviest take-off allowed",
+  label: "Heaviest takeoff allowed",
   unit: "kg",
   step: "objectives",
   schema: positive,

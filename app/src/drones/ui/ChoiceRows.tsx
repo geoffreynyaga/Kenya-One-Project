@@ -9,15 +9,15 @@ export function ChoiceRows({ field }: { field: ChoiceField }) {
   const { start, confirm } = useEstimate(field);
   const selected = start?.value ?? readChoice(study.draft, field);
   return (
-    <fieldset className="m-0 border-0 px-[18px] py-2">
-      <legend className="float-left mb-2 flex w-full items-center gap-2 p-0 text-copy text-ink-body">
+    <fieldset className="m-0 border-0 px-5 py-2.5">
+      <legend className="float-left mb-2 flex w-full items-center gap-2 p-0 text-copy font-medium text-ink">
         {field.label}
         <Hint
           inputId={field.id}
           spec={{ label: field.label, body: field.hint }}
         />
         {selected ? null : (
-          <span className="ml-auto text-small text-accent-dark">
+          <span className="ml-auto text-small font-normal text-attention-line">
             Choose one.
           </span>
         )}

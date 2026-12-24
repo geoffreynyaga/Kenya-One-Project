@@ -83,7 +83,7 @@ export function RangeStep() {
               </>
             ) : null}
             {!travels ? (
-              <p className="m-0 px-[18px] py-3 text-copy leading-[1.5] text-ink-muted">
+              <p className="m-0 px-5 py-3 text-copy leading-[1.5] text-ink-muted">
                 No distance is needed for this profile.
               </p>
             ) : null}

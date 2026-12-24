@@ -49,12 +49,8 @@
     @apply bg-studio-canvas text-copy tabular-nums text-ink-body;
   }
 
-  .studio [aria-label^="Help for"] {
-    @apply rounded-full border-0 bg-studio-fill text-small font-medium hover:bg-ink hover:text-white;
-  }
-
   .studio-panel {
-    @apply rounded-lg bg-studio-panel shadow-panel;
+    @apply rounded-lg bg-studio-panel;
   }
 
   /* --share is how much of the track lies before the thumb. */

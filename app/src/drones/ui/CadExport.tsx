@@ -42,7 +42,7 @@ export function CadExport(input: CadInput) {
   };
   return (
     <PanelSection
-      title="Airframe and equipment · DRAFT"
+      title="Airframe and equipment, draft"
       hint={{
         label: "Airframe and equipment files",
         body: "STEP holds the smooth outside of the airframe, the spar, the booms and the equipment boxes, in mm. The plan adds propeller diameters. The JSON keeps editable inputs and open checks.",

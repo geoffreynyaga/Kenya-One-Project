@@ -52,7 +52,7 @@ test("the selected design is reviewed beside the list with its figures", async (
   const review = within(
     screen.getByRole("complementary", { name: "Mugin EV350 review" })
   );
-  expect(review.getByText("Take-off mass (kg)").nextSibling).toHaveTextContent(
+  expect(review.getByText("Takeoff mass (kg)").nextSibling).toHaveTextContent(
     "23"
   );
   expect(review.getByText("Vertical lift arrangement")).toBeInTheDocument();

@@ -51,7 +51,7 @@ export function CostStep() {
         header: "Share",
         cell: ({ row }) => {
           const val = row.original.usd;
-          if (val === null || summary.flyawayUsd <= 0) return "—";
+          if (val === null || summary.flyawayUsd <= 0) return "";
           return `${Math.round((val / summary.flyawayUsd) * 100)}%`;
         },
       }),
@@ -68,29 +68,34 @@ export function CostStep() {
   return (
     <StepFrame
       step="cost"
-      title="Cost"
+      title={
+        summary.pricedCount > 0
+          ? `The priced parts cost ${usd(summary.flyawayUsd)}`
+          : "Cost"
+      }
+      note="Enter part quotes to add up the unit cost and the cost of each hour and kilometre. Lines without a quote stay blank."
       summary={[
         {
-          label: "Flyaway unit cost",
+          label: "Unit cost",
           value:
             summary.pricedCount > 0 ? usd(summary.flyawayUsd) : null,
         },
         {
-          label: "Operating cost / hour",
+          label: "Cost per hour",
           value:
             summary.operatingPerHourUsd !== null
               ? `${usd(summary.operatingPerHourUsd)}/h`
               : null,
         },
         {
-          label: "Operating cost / km",
+          label: "Cost per km",
           value:
             summary.operatingPerKmUsd !== null
               ? `${usd(summary.operatingPerKmUsd)}/km`
               : null,
         },
         {
-          label: "Battery / flight",
+          label: "Battery cost per flight",
           value:
             summary.batteryPerFlightUsd !== null
               ? usd(summary.batteryPerFlightUsd)
@@ -103,21 +108,12 @@ export function CostStep() {
     >
       <div className="flex flex-col gap-7">
         <div>
-          <h2 className="mb-3 mt-0 text-lead font-semibold text-ink">
-            Drone bill of materials and direct operating cost
-          </h2>
-          <p className="mb-4 mt-0 max-w-[68ch] text-copy text-ink-muted">
-            Enter component quotes on the right to sum flyaway unit cost,
-            battery cycle depreciation, and hourly operating cost from the
-            study&apos;s mission duration and range. Unpriced lines stay blank
-            rather than using assumed general-aviation estimates.
-          </p>
           <table className="w-full max-w-[760px] border-collapse text-copy">
             <thead>
               {table.getHeaderGroups().map((group) => (
                 <tr
                   key={group.id}
-                  className="border-b border-rule-hair text-left text-small text-ink-muted"
+                  className="border-b border-studio-fill text-left text-small text-ink-muted"
                 >
                   {group.headers.map((header) => (
                     <th key={header.id} className="py-2 pr-4 font-medium">
@@ -134,7 +130,7 @@ export function CostStep() {
             </thead>
             <tbody>
               {table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="border-b border-rule-hair">
+                <tr key={row.id} className="border-b border-studio-fill">
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id} className="py-2 pr-4 text-ink-body">
                       {flexRender(
@@ -151,10 +147,10 @@ export function CostStep() {
                   lines)
                 </td>
                 <td className="py-2.5 pr-4 font-semibold text-ink">
-                  {summary.pricedCount > 0 ? usd(summary.flyawayUsd) : "—"}
+                  {summary.pricedCount > 0 ? usd(summary.flyawayUsd) : "None yet"}
                 </td>
                 <td className="py-2.5 pr-4 text-ink-muted">
-                  {summary.pricedCount > 0 ? "100%" : "—"}
+                  {summary.pricedCount > 0 ? "100%" : ""}
                 </td>
               </tr>
             </tbody>
@@ -167,7 +163,7 @@ export function CostStep() {
             <dd className="m-0 font-semibold text-ink">
               {summary.batteryPerHourUsd !== null
                 ? `${usd(summary.batteryPerHourUsd)}/h`
-                : "—"}
+                : "Not known"}
             </dd>
           </div>
           <div>
@@ -175,7 +171,7 @@ export function CostStep() {
             <dd className="m-0 font-semibold text-ink">
               {summary.amortizationPerHourUsd !== null
                 ? `${usd(summary.amortizationPerHourUsd)}/h`
-                : "—"}
+                : "Not known"}
             </dd>
           </div>
           <div>
@@ -184,7 +180,7 @@ export function CostStep() {
               {summary.flightMinutes !== null
                 ? `${Math.round(summary.flightMinutes)} min`
                 : "Complete Energy"}
-              {summary.missionKm !== null ? ` · ${summary.missionKm} km` : ""}
+              {summary.missionKm !== null ? `, ${summary.missionKm} km` : ""}
             </dd>
           </div>
         </dl>

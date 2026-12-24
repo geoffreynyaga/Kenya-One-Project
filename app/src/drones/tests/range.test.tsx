@@ -62,8 +62,8 @@ test("a provisional number is not usable", () => {
 test("the return follows the outbound distance until it is entered", async () => {
   const user = userEvent.setup();
   renderDrones("/range", testStudy({ profile: "return" }));
-  const out = await screen.findByLabelText(/^Outbound distance \[/);
-  const back = screen.getByLabelText(/^Return distance \[/);
+  const out = await screen.findByLabelText(/^Outbound distance km$/);
+  const back = screen.getByLabelText(/^Return distance km$/);
   await user.clear(out);
   expect(back).toHaveValue("10");
   await user.type(out, "200");
@@ -90,7 +90,7 @@ test("the site on the drawing sets the distance", async () => {
   });
   site.focus();
   await user.keyboard("{ArrowUp}");
-  expect(screen.getByLabelText(/^Outbound distance \[/)).toHaveValue("91");
+  expect(screen.getByLabelText(/^Outbound distance km$/)).toHaveValue("91");
 });
 
 test("the return marker changes only its leg and the original tabs stay separate", async () => {
@@ -100,20 +100,20 @@ test("the return marker changes only its leg and the original tabs stay separate
     testStudy({ profile: "return", outboundKm: "10", returnKm: "12" })
   );
   await user.click(
-    await screen.findByRole("button", { name: "Return · 12 km" })
+    await screen.findByRole("button", { name: "Return, 12 km" })
   );
   screen
     .getByRole("slider", { name: "Return distance on the drawing" })
     .focus();
   await user.keyboard("{ArrowUp}");
-  expect(screen.getByLabelText(/^Return distance \[/)).toHaveValue("12.2");
-  expect(screen.getByLabelText(/^Outbound distance \[/)).toHaveValue("10");
+  expect(screen.getByLabelText(/^Return distance km$/)).toHaveValue("12.2");
+  expect(screen.getByLabelText(/^Outbound distance km$/)).toHaveValue("10");
   await user.click(screen.getByRole("link", { name: "Altitude →" }));
-  expect(screen.getByRole("link", { name: /^Altitude(, incomplete)?$/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /^Altitude(, \d+ to (settle|fix))?$/ })).toHaveAttribute(
     "aria-current",
     "page"
   );
-  await user.click(screen.getByRole("link", { name: /^Time(, incomplete)?$/ }));
+  await user.click(screen.getByRole("link", { name: /^Time(, \d+ to (settle|fix))?$/ }));
   expect(
     screen.getByRole("slider", { name: "Required time on the dial" })
   ).toBeVisible();

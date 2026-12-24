@@ -99,7 +99,7 @@ export function cadOmission(draft: Draft, p: Part): string | null {
     draft.choices.equipmentSetup !== setupId(draft) ||
     powerConflict(draft)
   )
-    return "PROVISIONAL layout";
+    return "Unconfirmed layout";
   if (!p.sizeMm) return "No solid dimensions";
   return null;
 }

@@ -85,6 +85,12 @@ export const formatSections = (sections: BodySection[]): string =>
     )
     .join("; ");
 
+/** Whether cross-sections are entered but cannot be read as a body. */
+export function sectionsInvalid(draft: Draft): boolean {
+  const text = draft.choices[BODY_SECTIONS.id]?.trim();
+  return Boolean(text) && !parseSections(text).success;
+}
+
 /** What to do before the cross-sections can be relied on, or null. */
 export function sectionsProblem(draft: Draft): string | null {
   const text = draft.choices[BODY_SECTIONS.id];

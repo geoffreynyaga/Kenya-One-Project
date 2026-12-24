@@ -9,7 +9,7 @@ afterEach(() => setStudyStore(null));
 test("a blank name is refused and a named study opens", async () => {
   const user = userEvent.setup();
   const { rows } = renderDrones();
-  await user.click(await screen.findByRole("link", { name: /Create study/ }));
+  await user.click(await screen.findByRole("link", { name: "New drone" }));
   await user.click(screen.getByRole("button", { name: /Create study/ }));
   expect(screen.getByRole("alert")).toHaveTextContent("Enter a name");
   expect(rows.size).toBe(0);

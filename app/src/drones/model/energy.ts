@@ -251,11 +251,11 @@ export function flightModel(draft: Draft): FlightModel | Failed {
     gaps.push("Transition between hover and wing-borne cruise");
   } else {
     if (readChoice(draft, LAUNCH) === "vtol")
-      gaps.push("Vertical take-off and the transition to cruise");
+      gaps.push("Vertical takeoff and the transition to cruise");
     if (landingOf(draft) === "vertical")
       gaps.push("Transition from cruise and the vertical landing");
   }
-  if (readChoice(draft, LAUNCH) === "wheels") gaps.push("Take-off run");
+  if (readChoice(draft, LAUNCH) === "wheels") gaps.push("Takeoff run");
 
   const phaseOf = (leg: Leg, unloadedKg: number): PhaseEnergy => {
     const massKg = unloadedKg + leg.payloadKg;

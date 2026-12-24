@@ -68,9 +68,9 @@ export function RevisionsStep() {
         return {
           revision,
           label: revisionLabel(study, revision.id),
-          from: parent ? revisionLabel(study, parent) : "—",
-          span: spanM === null ? "—" : `${toText(spanM, 3)} m`,
-          area: areaM2 === null ? "—" : `${toText(areaM2, 3)} m²`,
+          from: parent ? revisionLabel(study, parent) : "",
+          span: spanM === null ? "Not known" : `${toText(spanM, 3)} m`,
+          area: areaM2 === null ? "Not known" : `${toText(areaM2, 3)} m²`,
           power:
             motorCount(revision.draft) + " × " + (kit?.name ?? "Estimated"),
           energy:
@@ -79,7 +79,7 @@ export function RevisionsStep() {
                   result.energy.packs.reduce((s, p) => s + p.drawnWh, 0),
                   1
                 ) + " Wh"
-              : "—",
+              : "Not known",
           pinned: study.pins.includes(revision.id),
         };
       }),
@@ -92,7 +92,7 @@ export function RevisionsStep() {
   });
   return (
     <StepFrame step="revisions" title="Revisions">
-      <div className="mb-4 flex justify-end">
+      <div>
         <ButtonLink primary to={`/drones/${study.id}/design`}>
           Show the 3D design
         </ButtonLink>
@@ -123,7 +123,7 @@ export function RevisionsStep() {
               {table.getRowModel().rows.map((row) => {
                 const { revision, label, pinned: isPinned } = row.original;
                 return (
-                  <tr key={row.id} className="border-b border-rule-hair">
+                  <tr key={row.id} className="border-b border-studio-fill">
                     {row.getVisibleCells().map((cell) => (
                       <td
                         key={cell.id}

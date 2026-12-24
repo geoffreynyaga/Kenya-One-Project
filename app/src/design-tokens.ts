@@ -101,10 +101,15 @@ const fontSize = {
   // The figure a sheet leads with, in the summary band across its head.
   readout: ["18px", "1"],
   sheet: ["20px", "1.1"],
-  // The only three sizes in the drone workspace.
-  small: ["12px", "1.4"],
-  copy: ["13px", "1.45"],
+  // Workspace sizes: a note, text, a panel heading, a leading figure, a title.
+  small: ["13px", "1.4"],
+  copy: ["14px", "1.45"],
   lead: ["18px", "1.3"],
+  stat: ["20px", { lineHeight: "1.3", letterSpacing: "-0.01em" }],
+  title: [
+    "26px",
+    { lineHeight: "1.2", letterSpacing: "-0.015em", fontWeight: "600" },
+  ],
   // Page titles outside the workspaces.
   display: [
     "clamp(44px, 6vw, 88px)",

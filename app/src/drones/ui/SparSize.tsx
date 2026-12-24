@@ -50,7 +50,7 @@ function Results({
     return (
       <p className="m-0 text-small text-ink-muted">
         Needs a confirmed spar size, material and load factor, the wing, the
-        take-off mass and the cruise speed.
+        takeoff mass and the cruise speed.
       </p>
     );
   const { tube } = spar;
@@ -68,7 +68,7 @@ function Results({
       <StrengthUsed
         label={`Strength used at ${toText(factor.value, 1)} g`}
         share={bent.share}
-        detail={`${toText(bent.stressMpa, 1)} MPa · ${toText(bent.momentNm, 1)} N·m at the centreline`}
+        detail={`${toText(bent.stressMpa, 1)} MPa, ${toText(bent.momentNm, 1)} N·m at the centreline`}
       />
       <dl className="m-0 mt-3 flex flex-col gap-1.5 [&>div]:flex [&>div]:justify-between [&_dd]:m-0 [&_dd]:font-medium [&_dd]:text-ink">
         <div>

@@ -124,7 +124,7 @@ export const LIFT_SYSTEMS: LiftSystem[] = ROWS.map(
     const propName = `P${prop.diameter}×${prop.pitch}`;
     return {
       id,
-      name: `${motor.name} · ${propName} · ${cells}S`,
+      name: `${motor.name}, ${propName}, ${cells}S`,
       volts: packVolts(cells),
       kg: (motor.grams + prop.grams + esc.grams) / 1000,
       sizeMm: motor.sizeMm,
@@ -178,7 +178,7 @@ export function liftChecks(
       id: "lift-thrust",
       label: "Lift thrust above weight",
       passed: ratio > 1,
-      detail: `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the take-off weight on the bench at full throttle. Control and wind need a margin above 1, which is not judged here.`,
+      detail: `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle. Control and wind need a margin above 1, which is not judged here.`,
     },
     ...(kit
       ? [

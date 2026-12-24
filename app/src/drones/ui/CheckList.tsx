@@ -7,7 +7,7 @@ export function CheckList({ checks }: { checks: Check[] }) {
       {checks.map(({ id, label, passed, detail }) => (
         <li
           key={id}
-          className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-4 border-b border-rule-soft py-2.5 text-copy sm:grid-cols-[64px_180px_minmax(0,1fr)]"
+          className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-4 border-b border-studio-fill py-2.5 text-copy sm:grid-cols-[64px_180px_minmax(0,1fr)]"
         >
           <span
             className={`text-small ${

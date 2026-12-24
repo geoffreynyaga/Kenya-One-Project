@@ -136,7 +136,7 @@ export function CruiseLift({
               {ROWS[id].label}
               <Hint inputId={`lift-${id}`} spec={ROWS[id]} />
             </dt>
-            <dd className="m-0 font-medium text-ink">{value ?? "—"}</dd>
+            <dd className="m-0 font-medium text-ink">{value ?? "Not known"}</dd>
           </div>
         ))}
       </dl>
@@ -147,7 +147,7 @@ export function CruiseLift({
       ) : null}
       {load ? null : (
         <p className="m-0 mt-2 text-small text-ink-muted">
-          The angle and bending need the take-off mass and cruise speed.
+          The angle and bending need the takeoff mass and cruise speed.
         </p>
       )}
     </PanelSection>

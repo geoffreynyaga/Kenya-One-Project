@@ -40,13 +40,13 @@ export function CalculationGate({
   return (
     <Unavailable>
       <p className="m-0 mb-4">This result waits for:</p>
-      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-left">
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-copy">
         {waiting.map(({ path, label, labels }) => (
           <div key={path} className="contents">
             <dt>
               <Link
                 to={`/drones/${study.id}/${path}`}
-                className="text-accent-dark"
+                className="font-medium text-ink"
               >
                 {label}
               </Link>
@@ -62,7 +62,7 @@ export function CalculationGate({
           Enter it from your battery data.
         </p>
       ) : null}
-      <div className="mt-5 overflow-hidden rounded-lg text-left empty:hidden">
+      <div className="mt-5 overflow-hidden rounded-lg text-copy empty:hidden">
         <ConfirmStarts />
       </div>
     </Unavailable>

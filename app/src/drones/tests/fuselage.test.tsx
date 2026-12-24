@@ -59,7 +59,7 @@ test("each handle changes its own size and leaves the opposite edge", async () =
   handle("Width of the cross-section").focus();
   await user.keyboard("{PageUp}");
   await waitFor(() => expect(saved(1).width).toBe(170));
-  expect(screen.getByLabelText("Body width [m]")).toHaveValue("0.17");
+  expect(screen.getByLabelText("Body width m")).toHaveValue("0.17");
   expect(saved(2).width).toBe(160);
 
   handle("Top of the cross-section").focus();
@@ -94,7 +94,8 @@ test("a typed size is taken on Enter, and Escape puts it back", async () => {
 test("sections nobody has confirmed are marked", async () => {
   const { bodySections: _, ...unshaped } = SHAPED;
   await open(unshaped);
-  expect(screen.getAllByText("PROVISIONAL").length).toBeGreaterThan(1);
+  expect(screen.getAllByText(/^Estimate\. /).length).toBeGreaterThan(0);
+  expect(screen.getByText("Drawn from estimates.")).toBeVisible();
 });
 
 test("a flying wing says that it has no separate body", async () => {

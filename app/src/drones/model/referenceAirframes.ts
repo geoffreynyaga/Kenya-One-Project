@@ -124,7 +124,7 @@ export function commercialWing(craft: CommercialAircraft) {
       };
 }
 
-/** Middle payload share of take-off mass among aircraft that publish both. */
+/** Middle payload share of takeoff mass among aircraft that publish both. */
 const PAYLOAD_SHARE = (() => {
   const shares = COMMERCIAL_AIRCRAFT.flatMap(({ payloadKg, takeoffKg }) =>
     payloadKg ? [payloadKg / takeoffKg] : []
@@ -175,7 +175,7 @@ function commercialDimensions(craft: CommercialAircraft): Dimensions {
         }
       : {
           value: Number((PAYLOAD_SHARE * takeoffKg).toPrecision(2)),
-          basis: `${Math.round(100 * PAYLOAD_SHARE)}% of its ${takeoffKg} kg take-off mass, the middle of the aircraft here that publish a payload`,
+          basis: `${Math.round(100 * PAYLOAD_SHARE)}% of its ${takeoffKg} kg takeoff mass, the middle of the aircraft here that publish a payload`,
         }
   );
   return values;
@@ -188,7 +188,7 @@ export function referenceDimensions(draft: Draft): Dimensions | undefined {
   if (!a) return undefined;
   const source =
     a.name +
-    " · Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables " +
+    ", Keane et al., Small Unmanned Fixed-wing Aircraft Design, Tables " +
     a.tables;
   const values: Dimensions = new Map();
   const add = (field: NumberField, value: number, note = "") =>

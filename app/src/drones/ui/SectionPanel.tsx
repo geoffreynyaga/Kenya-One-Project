@@ -14,7 +14,7 @@ import {
 } from "../model/sectionEdits";
 import type { Draft } from "../model/study";
 import { useStudy } from "../state/StudyProvider";
-import { Button } from "./controls";
+import { Button, VALUE_INPUT } from "./controls";
 import { EstimateNote, useEstimate } from "./Estimate";
 
 const ENTRIES: { key: keyof SectionSize; label: string; body: string }[] = [
@@ -85,7 +85,7 @@ function Millimetres({
         event.preventDefault();
         finish();
       }}
-      className="w-[84px] border-b border-dashed border-rule bg-transparent pb-0.5 text-right text-copy font-medium text-ink outline-none read-only:border-transparent focus:border-ink aria-[invalid=true]:border-accent aria-[invalid=true]:bg-accent-wash"
+      className={VALUE_INPUT}
     />
   );
 }
@@ -106,7 +106,7 @@ export function SectionPanel({
 
   if (!isShaped(body))
     return (
-      <p className="m-0 text-accent-dark">
+      <p className="m-0">
         {problem ?? "Enter the body size to draw its cross-sections."}
         {problem && restore ? (
           <button type="button" onClick={restore} className="ml-2 underline">
@@ -149,7 +149,7 @@ export function SectionPanel({
           className="flex items-center justify-between gap-3 py-1.5"
         >
           <span className="flex items-center gap-2">
-            {label} <span className="text-small text-ink-muted">[mm]</span>
+            {label} <span className="text-ink-muted">mm</span>
             <Hint inputId={`section-${key}`} spec={{ label, body: about }} />
           </span>
           <Millimetres

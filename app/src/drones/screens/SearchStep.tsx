@@ -198,7 +198,7 @@ export function SearchStep() {
           <EntryRow field={REACH} />
           <EntryRow field={SEED} />
           {variables.length ? (
-            <dl className="m-0 mt-2 border-t border-rule-hair px-[18px] py-3 text-copy">
+            <dl className="m-0 mt-2 border-t border-studio-fill px-5 py-3 text-copy">
               {variables.map(({ id, label, unit, low, high }) => (
                 <div
                   key={id}
@@ -310,7 +310,7 @@ export function SearchStep() {
                 {refusals.map(([reason, count]) => (
                   <div
                     key={reason}
-                    className="flex justify-between gap-6 border-b border-rule-soft py-2"
+                    className="flex justify-between gap-6 border-b border-studio-fill py-2"
                   >
                     <dt className="text-ink-body">{reason}</dt>
                     <dd className="m-0 text-ink">{count}</dd>

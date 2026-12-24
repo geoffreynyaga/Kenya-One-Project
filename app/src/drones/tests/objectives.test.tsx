@@ -44,7 +44,7 @@ test("no priority makes up for a failed check or limit", () => {
     "Not met: widest span allowed"
   );
   expect(judge(draft({ ...strong, massLimit: "5" })).refusal).toMatch(
-    "heaviest take-off"
+    "heaviest takeoff"
   );
   expect(judge(draft({ ...strong, launchSpeed: "10" })).refusal).toMatch(
     "launch above the stall"

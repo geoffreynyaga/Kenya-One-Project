@@ -14,15 +14,19 @@ export function EvidenceStep() {
   const { draft } = useStudy().study;
   const result = evaluate(draft);
   const ok = result.status === "ok" ? result : null;
+  const failed = ok?.evidence.filter(({ finding }) => finding === "not-met").length;
+  const finding = failed
+    ? `${failed} of ${ok?.evidence.length} checks are not met`
+    : "No check has failed";
   const blocker = ok?.evidence.find((item) => item.blocksComparison);
 
   return (
     <StepFrame
       step="evidence"
-      title="Evidence"
+      title={ok ? finding : "Evidence"}
       summary={[
         {
-          label: "Take-off mass",
+          label: "Takeoff mass",
           value: ok && `${toText(ok.takeoffKg, 2)} kg`,
         },
         { label: "Battery", value: ok && `${toText(ok.batteryKg, 2)} kg` },

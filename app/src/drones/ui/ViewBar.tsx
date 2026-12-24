@@ -11,7 +11,7 @@ export function ViewBar({ children }: { children: ReactNode }) {
 }
 
 const BUTTON =
-  "whitespace-nowrap rounded-md px-3 py-[7px] hover:bg-studio-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-accent-dark";
+  "min-h-[36px] whitespace-nowrap rounded-md px-[13px] hover:bg-studio-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-ink-muted";
 
 /** Options of which exactly one is in force. */
 export function ViewChoice<Id extends string>({

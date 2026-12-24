@@ -252,7 +252,7 @@ export function usePlanDimensions(geometry: Geometry) {
           {active && reading?.status === "ok"
             ? toText(reading.value)
             : toText(value)}{" "}
-          m{disabled ? " · Locked" : ""}
+          m{disabled ? ", locked" : ""}
         </text>
       </g>
     );

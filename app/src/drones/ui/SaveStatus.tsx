@@ -33,7 +33,7 @@ export function SaveProblem() {
   if (saveState !== "failed" && saveState !== "conflict") return null;
 
   return (
-    <div className="z-20 m-3 shadow-panel lg:absolute lg:left-[232px] lg:right-[328px] lg:top-0">
+    <div className="z-20 m-3 shadow-panel lg:absolute lg:left-[236px] lg:right-[336px] lg:top-0">
       <Notice
         actions={
           <>

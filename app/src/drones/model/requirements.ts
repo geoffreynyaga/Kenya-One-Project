@@ -15,7 +15,7 @@ import {
   CRUISE_DATUM,
   LAUNCH_ELEVATION,
 } from "./altitudeFields";
-import { sectionsProblem } from "./bodySections";
+import { sectionsInvalid, sectionsProblem } from "./bodySections";
 import { configurationConflicts, type Conflict } from "./components";
 import { designFields } from "./designFields";
 import { ENERGY_FIELDS, VTOL_ENERGY_FIELDS } from "./energyFields";
@@ -154,12 +154,39 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...costFieldsFor(draft),
 ];
 
-/** Steps with something still to enter or a contradiction to settle. */
-export function openSteps(draft: Draft): Set<string> {
-  return new Set([
-    ...fieldsOf(draft)
-      .filter((field) => problemWith(draft, field))
-      .map(({ step }) => step),
-    ...missionConflicts(draft).map(({ step }) => step),
-  ]);
+/** Whether an entry breaks a limit, rather than being absent or unconfirmed. */
+const isInvalid = (draft: Draft, field: FieldSpec): boolean =>
+  field.kind === "number"
+    ? readNumber(draft, field).status === "invalid"
+    : field.kind === "sections" && sectionsInvalid(draft);
+
+export interface Attention {
+  /** Entries to make or confirm. */
+  waiting: number;
+  /** Entries past a limit, and contradictions between entries. */
+  problems: number;
+}
+
+/** Entries one step still waits for, leaving out those past a limit. */
+export const waitingFields = (draft: Draft, step: string): FieldSpec[] =>
+  fieldsOf(draft).filter(
+    (field) =>
+      field.step === step && problemWith(draft, field) && !isInvalid(draft, field)
+  );
+
+/** Steps with something to settle, and how much. */
+export function openSteps(draft: Draft): Map<string, Attention> {
+  const steps = new Map<string, Attention>();
+  const count = (step: string, kind: keyof Attention) => {
+    const at = steps.get(step) ?? { waiting: 0, problems: 0 };
+    at[kind] += 1;
+    steps.set(step, at);
+  };
+  const fields = new Map(fieldsOf(draft).map((field) => [field.id, field]));
+  for (const field of fields.values()) {
+    if (problemWith(draft, field))
+      count(field.step, isInvalid(draft, field) ? "problems" : "waiting");
+  }
+  for (const { step } of missionConflicts(draft)) count(step, "problems");
+  return steps;
 }

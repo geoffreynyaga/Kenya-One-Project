@@ -80,8 +80,8 @@ export function LineChart({
   xLabel: string;
   yLabel: string;
   series: readonly Series[];
-  /** A value the design may not pass, with the region beyond it shaded. */
-  limit?: { x: number; label: string; note?: string };
+  /** A value the design may not pass, with the far side of it shaded. */
+  limit?: { x: number; label: string; note?: string; below?: boolean };
   point?: { at: Point; label: string; below?: boolean };
   /** The colour behind the chart, for the ring round the design point. */
   ground?: string;
@@ -124,9 +124,9 @@ export function LineChart({
       >
         {limitShown ? (
           <rect
-            x={limitX}
+            x={limit.below ? PLOT.left : limitX}
             y={PLOT.top}
-            width={PLOT.right - limitX}
+            width={limit.below ? limitX - PLOT.left : PLOT.right - limitX}
             height={PLOT.bottom - PLOT.top}
             fill={colors.accent.wash}
           />

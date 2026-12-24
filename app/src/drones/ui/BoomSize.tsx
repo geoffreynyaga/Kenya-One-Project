@@ -54,7 +54,7 @@ function Results({ parts }: { parts: Part[] }) {
       <StrengthUsed
         label="Strength used at full thrust"
         share={load.share}
-        detail={`${toText(load.stressMpa, 1)} MPa · ${toText(load.momentNm, 1)} N·m on a ${toText(load.armM * 1000, 0)} mm arm`}
+        detail={`${toText(load.stressMpa, 1)} MPa, ${toText(load.momentNm, 1)} N·m on a ${toText(load.armM * 1000, 0)} mm arm`}
       />
       <dl className="m-0 mt-3 flex flex-col gap-1.5 [&>div]:flex [&>div]:justify-between [&_dd]:m-0 [&_dd]:font-medium [&_dd]:text-ink">
         <div>
