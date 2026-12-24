@@ -16,7 +16,7 @@ export interface Strip {
 }
 
 export interface Lattice {
-  /** Lift slope on the wing area, per radian. */
+  /** Lift slope on the lifting area, per radian. */
   liftSlope: number;
   /** Where the lift from a change in angle acts, aft of the wing root. */
   neutralX: number;
@@ -123,11 +123,11 @@ export function sectionAt({ stations }: Surface, y: number) {
  * airfoil has been chosen, so there is no lift at zero angle.
  */
 export function solveLattice(
-  { wing, surfaces, body, areaM2, spanM }: Geometry,
+  { wing, surfaces, body, liftingM2, spanM }: Geometry,
   spanwise = SPANWISE,
   chordwise = CHORDWISE
 ): Lattice | null {
-  if (!wing || !areaM2 || !spanM) return null;
+  if (!wing || !liftingM2 || !spanM) return null;
   const level = [wing, ...surfaces.filter(({ vertical }) => !vertical)];
   const tipOf = ({ stations }: Surface) => stations[stations.length - 1].y;
   const target = tipOf(wing) / spanwise;
@@ -232,13 +232,13 @@ export function solveLattice(
     drag += vortex[index] * down * strip.width;
   });
 
-  const liftSlope = (4 * lift) / areaM2;
-  const inducedPerSquare = (2 * drag) / areaM2;
+  const liftSlope = (4 * lift) / liftingM2;
+  const inducedPerSquare = (2 * drag) / liftingM2;
   return {
     liftSlope,
     neutralX: moment / lift,
     spanEfficiency:
-      liftSlope ** 2 / (Math.PI * (spanM ** 2 / areaM2) * inducedPerSquare),
+      liftSlope ** 2 / (Math.PI * (spanM ** 2 / liftingM2) * inducedPerSquare),
     strips,
   };
 }
@@ -254,11 +254,11 @@ export interface CruiseLoad {
 /** The lattice at the angle that carries `weightN` at a lift coefficient. */
 export function loadIn(
   lattice: Lattice,
-  areaM2: number,
+  liftingM2: number,
   weightN: number,
   liftCoefficient: number
 ): CruiseLoad {
-  const pressure = weightN / (liftCoefficient * areaM2);
+  const pressure = weightN / (liftCoefficient * liftingM2);
   const angle = liftCoefficient / lattice.liftSlope;
   const newtonsPerMetre = lattice.strips.map(
     ({ load }) => pressure * load * angle

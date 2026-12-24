@@ -31,7 +31,7 @@ export function useCruiseLift(geometry: Geometry) {
       lattice && leg
         ? loadIn(
             lattice,
-            geometry.areaM2!,
+            geometry.liftingM2!,
             leg.massKg * GRAVITY_MPS2,
             leg.liftCoefficient
           )

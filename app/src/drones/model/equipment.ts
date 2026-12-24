@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { readBoom } from "./boom";
-import type { Geometry } from "./designFields";
+import { FOREPLANE, type Geometry, type Surface } from "./designFields";
 import type { Evaluation } from "./evaluate";
 import { readText, toText } from "./fields";
 import type { Point } from "./mesh";
@@ -116,6 +116,10 @@ export function overlaps(a: Solid, b: Solid) {
   );
 }
 
+/** Furthest aft point of a surface. */
+const behind = ({ stations }: Surface) =>
+  Math.max(...stations.map(({ x, chord }) => x + chord));
+
 /** Space from a lift rotor tip to the wing, as a share of its radius. */
 const ROTOR_GAP = 0.1;
 
@@ -192,6 +196,7 @@ export function equipment(
   if (!wing) return parts;
   const root = wing.stations[0].chord;
   const half = wing.stations[wing.stations.length - 1].y;
+  const foreplane = geometry.surfaces.find(({ id }) => id === FOREPLANE.id);
   const nose = body?.noseX ?? 0;
   const bay = body ? body.length : root;
   const plan = payloadPlan(draft);
@@ -299,7 +304,8 @@ export function equipment(
     "Flight controller + GPS",
     "computer",
     "Avionics",
-    centre(0.68),
+    // A foreplane moves the neutral point ahead of the wing, so balance needs weight in the nose.
+    centre(foreplane ? 0.13 : 0.68),
     414 / avionicsG
   );
   if (companion)
@@ -392,7 +398,13 @@ export function equipment(
         "lift",
         "Lift rotors",
         [
-          ahead ? Math.min(...edges) - reach : Math.max(...edges) + reach,
+          ahead
+            ? Math.min(
+                Math.min(...edges) - reach,
+                // Balances the hover, as the centre of gravity is ahead of the wing.
+                foreplane ? behind(foreplane) + reach : Infinity
+              )
+            : Math.max(...edges) + reach,
           side * out,
           wingAt(out, 0)[2] + ((boomMm ?? 0) + liftShown.sizeMm[2]) / 2000,
         ],

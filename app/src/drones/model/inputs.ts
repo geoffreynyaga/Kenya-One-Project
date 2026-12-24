@@ -52,6 +52,7 @@ export const needShare = (draft: Draft, field: NumberField): number =>
 
 export interface DragInputs {
   geometry: Geometry;
+  /** Everything that shares the weight, so a foreplane counts too. */
   wingAreaM2: number;
   aspectRatio: number;
   wettedM2: number;
@@ -60,10 +61,10 @@ export interface DragInputs {
 /** The geometry, with the figures drag needs known to be there. */
 export function needGeometry(draft: Draft): DragInputs {
   const geometry = geometryOf(draft);
-  const { areaM2, aspectRatio, wettedM2 } = geometry;
-  if (areaM2 === null || aspectRatio === null || wettedM2 === null)
+  const { liftingM2, aspectRatio, wettedM2 } = geometry;
+  if (liftingM2 === null || aspectRatio === null || wettedM2 === null)
     throw new Error("The aircraft outline is not complete.");
-  return { geometry, wingAreaM2: areaM2, aspectRatio, wettedM2 };
+  return { geometry, wingAreaM2: liftingM2, aspectRatio, wettedM2 };
 }
 
 export const heaviestPayload = (draft: Draft): number => {

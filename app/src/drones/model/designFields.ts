@@ -318,7 +318,11 @@ export interface Geometry {
   body: Body | null;
   surfaces: Surface[];
   spanM: number | null;
+  /** The main wing alone. */
   areaM2: number | null;
+  /** The main wing and any foreplane. Null until a foreplane is entered. */
+  liftingM2: number | null;
+  /** Span squared over the lifting area, Raymer section 4.3. */
   aspectRatio: number | null;
   mac: { chord: number; x: number } | null;
   /** Section thickness as a share of the chord. */
@@ -409,6 +413,10 @@ export function geometryOf(draft: Draft): Geometry {
   });
 
   const areaM2 = wing && 2 * sideArea(wing.stations);
+  const foreplane = surfaces.find(({ id }) => id === FOREPLANE.id);
+  let liftingM2 = areaM2;
+  if (areaM2 && wanted.includes(FOREPLANE))
+    liftingM2 = foreplane ? areaM2 + 2 * sideArea(foreplane.stations) : null;
   const percent = read(THICKNESS);
   const thickness = percent === null ? null : percent / 100;
   let wettedM2: number | null = null;
@@ -435,7 +443,8 @@ export function geometryOf(draft: Draft): Geometry {
     surfaces,
     spanM,
     areaM2,
-    aspectRatio: areaM2 && spanM ? spanM ** 2 / areaM2 : null,
+    liftingM2,
+    aspectRatio: liftingM2 && spanM ? spanM ** 2 / liftingM2 : null,
     mac: wing && meanChord(wing.stations),
     thickness,
     wettedM2,
