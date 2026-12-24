@@ -49,11 +49,11 @@ test("offers Raymer, Sadraey and the three Gudmundsson methods", () => {
   );
 
   for (const method of [
-    /Raymer · fraction of fuselage/,
-    /Sadraey · least wetted area aft/,
-    /Gudmundsson 1 · horizontal tail/,
-    /Gudmundsson 2 · vertical tail/,
-    /Gudmundsson 3 · both surfaces/,
+    /Share of the fuselage length/,
+    /Least area, without the fin/,
+    /Least area for the tailplane/,
+    /Least area for the fin/,
+    /Least area for both/,
   ]) {
     expect(rowFor(method)).toBeInTheDocument();
   }
@@ -69,7 +69,7 @@ test("nothing is carried forward until the reader picks a method", () => {
 
   expect(store.get(quantityStatusesAtom).tailArmFt).toBeUndefined();
   expect(
-    screen.getByText(/still working from the workbook’s tail arm/)
+    screen.getByRole("heading", { name: "Choose a method" })
   ).toBeInTheDocument();
 });
 
@@ -83,8 +83,8 @@ test("carrying a method forward settles the arm and the tail areas", () => {
   const before = store.get(tailArmMAtom);
 
   fireEvent.click(
-    within(rowFor(/Gudmundsson 3 · both surfaces/)).getByRole("button", {
-      name: /CARRY FORWARD/,
+    within(rowFor(/Least area for both/)).getByRole("button", {
+      name: /^Use/,
     })
   );
 
@@ -107,8 +107,8 @@ test("the arm it publishes satisfies the tail volume it was given", () => {
   );
 
   fireEvent.click(
-    within(rowFor(/Gudmundsson 3 · both surfaces/)).getByRole("button", {
-      name: /CARRY FORWARD/,
+    within(rowFor(/Least area for both/)).getByRole("button", {
+      name: /^Use/,
     })
   );
 
@@ -128,19 +128,19 @@ test("only one method reads as carried at a time", () => {
   );
 
   fireEvent.click(
-    within(rowFor(/Gudmundsson 1 · horizontal tail/)).getByRole("button", {
-      name: /CARRY FORWARD/,
+    within(rowFor(/Least area for the tailplane/)).getByRole("button", {
+      name: /^Use/,
     })
   );
-  expect(within(rowFor(/Gudmundsson 1/)).getByText("CARRIED")).toBeInTheDocument();
+  expect(within(rowFor(/Least area for the tailplane/)).getByText("In use")).toBeInTheDocument();
 
   fireEvent.click(
-    within(rowFor(/Raymer · fraction of fuselage/)).getByRole("button", {
-      name: /CARRY FORWARD/,
+    within(rowFor(/Share of the fuselage length/)).getByRole("button", {
+      name: /^Use/,
     })
   );
-  expect(within(rowFor(/Raymer ·/)).getByText("CARRIED")).toBeInTheDocument();
-  expect(within(rowFor(/Gudmundsson 1/)).queryByText("CARRIED")).toBeNull();
+  expect(within(rowFor(/Share of the fuselage length/)).getByText("In use")).toBeInTheDocument();
+  expect(within(rowFor(/Least area for the tailplane/)).queryByText("In use")).toBeNull();
 });
 
 test("the fuselage length and cone radii are marked as estimates", () => {
@@ -164,7 +164,7 @@ test("the fuselage length and cone radii are marked as estimates", () => {
 const numbersIn = (name: RegExp) =>
   within(rowFor(name))
     .getAllByRole("cell")
-    .slice(1, 5)
+    .slice(2, 6)
     .map((cell) => Number(cell.textContent));
 
 test("every method is costed with both surfaces at its own arm", () => {
@@ -175,11 +175,11 @@ test("every method is costed with both surfaces at its own arm", () => {
   );
 
   const rows = [
-    /Raymer · fraction of fuselage/,
-    /Sadraey · least wetted area aft/,
-    /Gudmundsson 1 · horizontal tail/,
-    /Gudmundsson 2 · vertical tail/,
-    /Gudmundsson 3 · both surfaces/,
+    /Share of the fuselage length/,
+    /Least area, without the fin/,
+    /Least area for the tailplane/,
+    /Least area for the fin/,
+    /Least area for both/,
   ].map(numbersIn);
 
   // No row may leave a surface unsized: whichever arm the method picks, the
@@ -210,10 +210,31 @@ test("the figures default to the conventional-tail method", () => {
     </Provider>
   );
 
-  const [, htArea] = numbersIn(/Gudmundsson 3 · both surfaces/);
+  const [, htArea] = numbersIn(/Least area for both/);
   // The sketch's caption reports the tailplane it drew, at the default AR of 4.
   const span = Math.sqrt(4 * htArea);
   expect(
-    screen.getByText(new RegExp(`Tailplane ${span.toFixed(2)} m span`))
+    screen.getByText(new RegExp(`^Tailplane ${span.toFixed(2)} m by`))
   ).toBeInTheDocument();
+});
+
+test("offers the arm again once an entry moves it", () => {
+  const store = sizedStore();
+  render(
+    <Provider store={store}>
+      <TailArm />
+    </Provider>
+  );
+  fireEvent.click(
+    within(rowFor(/Least area for both/)).getByRole("button", { name: /^Use/ })
+  );
+  const before = store.get(tailArmMAtom);
+
+  fireEvent.change(screen.getByLabelText("Tailplane volume"), {
+    target: { value: "1" },
+  });
+  expect(store.get(tailArmMAtom)).toBe(before);
+
+  fireEvent.click(screen.getByRole("button", { name: /^Use \d/ }));
+  expect(store.get(tailArmMAtom)).toBeGreaterThan(before);
 });

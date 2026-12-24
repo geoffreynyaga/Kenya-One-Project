@@ -2,6 +2,7 @@
  * The wing drawn from the entries, from above and from the front, both to the
  * same scale. A sweep typed as 24 instead of 2.4 shows up here at once.
  */
+import { Drawing, LINE } from "../../components/chart/Drawing";
 import { Figure } from "../../components/sheet/Panel";
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -19,65 +20,6 @@ export interface WingPlanformProps {
   incidenceDeg: number;
   twistDeg: number;
 }
-
-interface Label {
-  text: string;
-  /** Position on the drawing, in metres. */
-  x: number;
-  y: number;
-  anchor?: "start" | "middle" | "end";
-}
-
-const SHIFT = {
-  start: "translate(0, -50%)",
-  middle: "translate(-50%, -50%)",
-  end: "translate(-100%, -50%)",
-};
-
-/** A drawing in metres, with its labels at reading size over it. */
-function Drawing({
-  label,
-  box: [left, top, width, height],
-  labels,
-  children,
-}: {
-  label: string;
-  box: [left: number, top: number, width: number, height: number];
-  labels: Label[];
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="relative">
-      <svg
-        aria-label={label}
-        className="block w-full"
-        role="img"
-        viewBox={`${left} ${top} ${width} ${height}`}
-      >
-        {children}
-      </svg>
-      {labels.map(({ text, x, y, anchor = "middle" }) => (
-        <span
-          key={text}
-          className="absolute whitespace-nowrap px-1 text-small text-ink-body"
-          style={{
-            insetInlineStart: `${((x - left) / width) * 100}%`,
-            insetBlockStart: `${((y - top) / height) * 100}%`,
-            transform: SHIFT[anchor],
-          }}
-        >
-          {text}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-const LINE = {
-  fill: "none",
-  stroke: "currentColor",
-  vectorEffect: "non-scaling-stroke",
-} as const;
 
 export default function WingPlanform({
   spanM,
