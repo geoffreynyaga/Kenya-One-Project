@@ -124,8 +124,8 @@ export interface DragResult {
 const LABELS: Record<SurfaceKey, string> = {
   fuselage: "Fuselage",
   wing: "Wing",
-  horizontalTail: "Horizontal tail",
-  verticalTail: "Vertical tail",
+  horizontalTail: "Tailplane",
+  verticalTail: "Fin",
 };
 
 export function dragBuildUp(inputs: DragInputs): DragResult {

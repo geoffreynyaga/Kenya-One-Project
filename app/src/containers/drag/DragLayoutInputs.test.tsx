@@ -44,7 +44,7 @@ describe("DragAnalysis shared layout inputs", () => {
   it("supports explicit confirmation and invalidates on clear or invalid value", () => {
     const store = renderSheet();
 
-    fireEvent.click(screen.getByText("ENTRY · LANDING GEAR"));
+    fireEvent.click(screen.getByText("Landing gear", { selector: "summary" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm Tyre width" })
     );
@@ -82,7 +82,7 @@ describe("DragAnalysis shared layout inputs", () => {
       (document.querySelector("#drag-tyreDiameterIn") as HTMLInputElement).value
     ).toBe("15");
 
-    fireEvent.click(screen.getByRole("button", { name: "RESET BUILD-UP" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset drag entries" }));
     expect(store.get(layoutInputsAtom)).toEqual({ wFuselageFt: 4.2 });
   });
 });
