@@ -36,14 +36,15 @@ describe("WingStructural real design span and rib count", () => {
 
     renderSheet(store);
 
-    const spanInput = document.querySelector("#str-spanM") as HTMLInputElement;
-    const chordInput = document.querySelector(
-      "#str-meanChordM"
-    ) as HTMLInputElement;
-
-    expect(Number(spanInput.value)).toBeCloseTo(expectedSpanM, 3);
-    expect(Number(chordInput.value)).toBeCloseTo(expectedMeanChordM, 3);
-    expect(screen.getByText(`Ribs · ${expectedRibs}`)).toBeVisible();
+    const shown = (label: string) =>
+      Number(
+        screen
+          .getByText(label, { selector: "form span" })
+          .closest(".shadow-carried")!.lastElementChild!.textContent
+      );
+    expect(shown("Span")).toBeCloseTo(expectedSpanM, 2);
+    expect(shown("Mean chord")).toBeCloseTo(expectedMeanChordM, 2);
+    expect(screen.getByText(`${expectedRibs} ribs`)).toBeVisible();
   });
 
   it("also accepts a stall-limit wing loading when clMax and stallSpeedKcas are confirmed", () => {
@@ -61,7 +62,7 @@ describe("WingStructural real design span and rib count", () => {
 
     renderSheet(store);
 
-    expect(screen.getByText(`Ribs · ${expectedRibs}`)).toBeVisible();
+    expect(screen.getByText(`${expectedRibs} ribs`)).toBeVisible();
   });
 
   it("does not substitute unconfirmed provisional planform values", () => {
@@ -73,6 +74,6 @@ describe("WingStructural real design span and rib count", () => {
 
     // Falls back to the sheet's existing default (8 ribs) rather than an
     // unconfirmed provisional design planform.
-    expect(screen.getByText("Ribs · 8")).toBeVisible();
+    expect(screen.getByText("8 ribs")).toBeVisible();
   });
 });
