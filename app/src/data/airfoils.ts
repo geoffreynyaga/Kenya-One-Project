@@ -25,7 +25,7 @@ export class AirfoilNotFoundError extends Error {
 
 const NACA_4412_NOTE =
   "The minimum-drag figures below — 0.068, 0.062 and 0.060 — sit an order of " +
-  "magnitude above any published section drag for this aerofoil, and are " +
+  "magnitude above any published section drag for this airfoil, and are " +
   "almost certainly a decimal slip for 0.0068, 0.0062 and 0.0060. They are " +
   "shown as recorded rather than quietly corrected: treat the lift figures as " +
   "sound and the drag figures as suspect.";

@@ -80,8 +80,8 @@ describe("WingPlanform", () => {
   it("shows the numbers the drawing is built from", () => {
     render(<WingPlanform {...WORKBOOK} />);
 
-    expect(screen.getByText("13.67 m")).toBeInTheDocument();
-    expect(screen.getByText("1.75 m")).toBeInTheDocument();
-    expect(screen.getByText("5°")).toBeInTheDocument();
+    expect(screen.getByText("Span 13.67 m")).toBeInTheDocument();
+    expect(screen.getByText("Mean chord 1.75 m")).toBeInTheDocument();
+    expect(screen.getByText("Dihedral 5°")).toBeInTheDocument();
   });
 });
