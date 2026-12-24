@@ -1,33 +1,31 @@
 /*
- * Control 01 — Aileron. Where the surface sits on the span, how big it has to
- * be, and whether the aeroplane banks as fast as the rules demand.
+ * The aileron: where it sits on the span, how large it is, and whether the
+ * aircraft banks as fast as the rules ask.
  */
-import { ReactNode, useMemo, useState } from "react";
-import Plotly from "plotly.js-basic-dist";
-import createPlotlyComponent from "react-plotly.js/factory";
+import { useMemo } from "react";
 
-import { Hint, HintSpec } from "../../../components/sheet/Hint";
-import { InputSection } from "../../../components/sheet/InputSection";
-import { ValueRow } from "../../../components/sheet/ValueRow";
-import tokens from "../../../design-tokens";
-import { ControlEffectivenessGuide } from "../ControlEffectivenessGuide";
+import { Drawing, LINE } from "../../../components/chart/Drawing";
+import { SheetChart } from "../../../components/chart/SheetChart";
+import { DataTable } from "../../../components/sheet/DataTable";
 import {
-  GeometryFrame,
-  annotationField,
-  dimensionBar,
-  dimensionLabel,
-  geometryLayout,
-  witnessLine,
-} from "../GeometryPlot";
-import { aileron, aileronWarnings } from "./aileronCompute";
+  NumberEntry,
+  ResetButton,
+  type RowSpec,
+} from "../../../components/sheet/EntryRow";
+import { Folded } from "../../../components/sheet/Folded";
+import type { HintSpec } from "../../../components/sheet/Hint";
+import { InputSection } from "../../../components/sheet/InputSection";
+import { Figure, Notes, Panel } from "../../../components/sheet/Panel";
+import {
+  CarriedList,
+  Readings,
+  type Reading,
+} from "../../../components/sheet/SheetEntry";
+import { SheetFrame } from "../../../components/sheet/SheetFrame";
+import { ControlEffectivenessGuide } from "../ControlEffectivenessGuide";
+import { aileron, aileronWarnings, correctedTimeToBankS } from "./aileronCompute";
 import { EntryField, useAileronSheet } from "./useAileronSheet";
 import { AileronInputs, AileronResult, span } from "./utils";
-
-const Plot = createPlotlyComponent(Plotly);
-const MONO = tokens.fontFamily.mono.join(", ");
-
-/** How finely the wing outline is drawn. A plotting choice, nothing more. */
-const PLANFORM_POINTS = 40;
 
 const nf = (value: number, digits = 2) => {
   if (!Number.isFinite(value)) return "—";
@@ -38,120 +36,89 @@ const nf = (value: number, digits = 2) => {
 };
 
 const q = (value: number, unit: string, digits = 0) =>
-  Number.isFinite(value) ? `${nf(value, digits)} ${unit}` : "—";
+  Number.isFinite(value)
+    ? `${nf(value, digits)}${unit === "°" ? "" : " "}${unit}`
+    : "—";
 
-const axis = (text: string) => ({
-  title: { text },
-  gridcolor: tokens.colors.rule.grid,
-  zerolinecolor: tokens.colors.rule.DEFAULT,
-});
+const BANK_COLUMNS = [
+  { id: "bank", header: "Bank, °" },
+  { id: "time", header: "Time, s" },
+];
 
-const figureLayout = (x: string, y: string, left = 62) => ({
-  autosize: true,
-  height: 290,
-  margin: { l: left, r: 14, t: 10, b: 50 },
-  paper_bgcolor: tokens.colors.field,
-  plot_bgcolor: tokens.colors.field,
-  font: { family: MONO, size: 10, color: tokens.colors.ink.label },
-  showlegend: true,
-  legend: { orientation: "h" as const, y: -0.3 },
-  xaxis: axis(x),
-  yaxis: axis(y),
-});
+type AileronEntry = RowSpec & { field: EntryField };
 
-function Figure({
-  title,
-  caption,
-  children,
-}: {
-  title: string;
-  caption: string;
-  children: ReactNode;
-}) {
-  return (
-    <figure className="m-0 border border-rule-mid bg-field">
-      <figcaption className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-        {title}
-      </figcaption>
-      <div className="p-3">{children}</div>
-      <p className="border-t border-rule-hair px-4 py-3 font-mono text-meta leading-[1.6] text-ink-muted">
-        {caption}
-      </p>
-    </figure>
-  );
-}
-
-interface EntrySpec extends HintSpec {
-  field: EntryField;
+interface CarriedValue extends HintSpec {
+  value: number;
   unit?: string;
+  digits?: number;
 }
 
-const SURFACE_FIELDS: EntrySpec[] = [
+const SURFACE_FIELDS: AileronEntry[] = [
   {
     field: "innerSpanFraction",
     label: "Inboard end",
-    unit: "b/2",
+    unit: "of half span",
     cell: "H5",
-    body: "Where the aileron starts, as a fraction of the semi-span. Everything inboard of it belongs to the flaps.",
-    typical: "0.55–0.70.",
+    body: "Where the aileron starts, as a fraction of half the span. The flaps take everything inboard of it.",
+    typical: "0.55 to 0.70.",
   },
   {
     field: "outerSpanFraction",
     label: "Outboard end",
-    unit: "b/2",
+    unit: "of half span",
     cell: "H6",
     body: "Where it stops. Rarely the tip: the last stretch is left clear so the surface stays effective when the tip is close to stalling.",
-    typical: "0.88–0.95.",
+    typical: "0.88 to 0.95.",
   },
   {
     field: "chordFraction",
-    label: "Chord fraction",
-    unit: "c",
+    label: "Chord",
+    unit: "of wing chord",
     cell: "H8",
-    body: "Aileron chord as a fraction of the wing's. It sets the control effectiveness below, which is read off a chart against this number.",
-    typical: "0.15–0.25.",
+    body: "Aileron chord as a fraction of the wing's. The effectiveness below is read from a chart at this value.",
+    typical: "0.15 to 0.25.",
   },
   {
     field: "tauEffectiveness",
-    label: "Effectiveness τ",
+    label: "Effectiveness",
     cell: "H10",
-    body: "How much of a full-wing incidence change the flapped surface is worth. Read off a chart against the chord fraction.",
-    typical: "0.35–0.50 for a chord fraction near a fifth.",
+    body: "How much a degree of aileron is worth against a degree of incidence on the whole wing. It is read from a chart at the chord above.",
+    typical: "0.35 to 0.50 for a chord fraction near a fifth.",
     cite: "Sadraey, Aircraft Design, figure 12.12.",
   },
   {
     field: "maxDeflectionDeg",
-    label: "Max deflection",
+    label: "Largest deflection",
     unit: "°",
     cell: "H16",
-    body: "How far the aileron throws. Beyond about 25° the flow separates off the upgoing surface and the extra travel buys nothing.",
-    typical: "15–25°.",
+    body: "How far the aileron moves. Beyond about 25° the flow separates from the surface and more travel adds nothing.",
+    typical: "15 to 25°.",
   },
 ];
 
-const ROLL_FIELDS: EntrySpec[] = [
+const ROLL_FIELDS: AileronEntry[] = [
   {
     field: "dragArmFraction",
     label: "Damping arm",
-    unit: "b/2",
+    unit: "of half span",
     cell: "E21",
-    body: "Where the drag of the rolling wing is taken to act, as a fraction of the semi-span. It enters the roll rate cubed, so it matters more than it looks.",
-    typical: "0.35–0.45.",
+    body: "Where the drag of the rolling wing is taken to act, as a fraction of half the span. Damping goes as its cube, so a small change matters.",
+    typical: "0.35 to 0.45.",
   },
   {
     field: "rollDampingDrag",
-    label: "Roll damping CD",
+    label: "Roll damping drag",
     cell: "E20",
-    body: "Drag coefficient of the wing as it rolls. Quoted over a range wide enough to move the roll rate by a fifth.",
-    typical: "0.7–1.2.",
+    body: "Drag coefficient of the wing as it rolls. The published range is wide enough to change the roll rate by a fifth.",
+    typical: "0.7 to 1.2.",
   },
   {
     field: "requiredBankDeg",
     label: "Required bank",
     unit: "°",
     cell: "H23",
-    body: "The bank angle the aeroplane must reach within the time below. It is a certification requirement, not a design choice.",
-    typical: "30° for light aeroplanes.",
+    body: "The bank angle the aircraft must reach within the time below. The certification rules set it.",
+    typical: "30° for light aircraft.",
     cite: "FAR Part 23.",
   },
   {
@@ -159,272 +126,93 @@ const ROLL_FIELDS: EntrySpec[] = [
     label: "Required time",
     unit: "s",
     cell: "H24",
-    body: "How long it may take. This is the number the whole sheet exists to beat.",
-    typical: "1.3–1.8 s depending on weight class.",
+    body: "How long it may take. The aileron has to bank the aircraft in less than this.",
+    typical: "1.3 to 1.8 s depending on weight class.",
     cite: "FAR Part 23.",
   },
 ];
 
-interface CarriedSpec extends HintSpec {
-  value: number;
-  unit?: string;
-  digits?: number;
-}
-
-/** The wing outline and the aileron sitting on it, in plan. */
-function planform(inputs: AileronInputs, result: AileronResult) {
+/** Half the wing from above, to scale, with the aileron on its trailing edge. */
+function AileronDrawing({
+  inputs,
+  result,
+}: {
+  inputs: AileronInputs;
+  result: AileronResult;
+}) {
   const semi = inputs.wingspanM / 2;
-  const chordAt = (y: number) =>
-    result.rootChordM * (1 + ((inputs.taperRatio - 1) * y) / semi);
+  const { rootChordM: root, innerStationM: inner, outerStationM: outer } = result;
+  if (!(semi > 0) || !(root > 0)) return null;
 
-  const stations = span(0, semi, PLANFORM_POINTS);
-  const outline = {
-    x: [...stations, ...[...stations].reverse()],
-    y: [...stations.map(() => 0), ...[...stations].reverse().map(chordAt)],
-  };
+  const chordAt = (y: number) => root * (1 + ((inputs.taperRatio - 1) * y) / semi);
+  const hingeAt = (y: number) => chordAt(y) * (1 - inputs.chordFraction);
+  const room = semi * 0.065;
+  const back = Math.max(root, chordAt(semi));
+  const bar = (to: number, row: number) =>
+    `M 0,${row} H ${to} M 0,${row - room * 0.25} v ${room * 0.5} M ${to},${row - room * 0.25} v ${room * 0.5}`;
 
-  const surface = span(result.innerStationM, result.outerStationM, 12);
-  const hinge = (y: number) => chordAt(y) * (1 - inputs.chordFraction);
-
-  return {
-    outline,
-    aileron: {
-      x: [...surface, ...[...surface].reverse()],
-      y: [...surface.map(hinge), ...[...surface].reverse().map(chordAt)],
-    },
-    semi,
-    rootChordM: result.rootChordM,
-    inner: result.innerStationM,
-    outer: result.outerStationM,
-    hingeAtOuter: hinge(result.outerStationM),
-    chordAtOuter: chordAt(result.outerStationM),
-  };
-}
-
-/**
- * The dimensions drawn on the planform. Every one of them is in metres on the
- * same axes as the wing, so the drawing is the shape the aeroplane is. The
- * symbols sit on the figure and the numbers sit in the key beneath it.
- */
-function planformDimensions(
-  view: ReturnType<typeof planform>,
-  active: EntryField | null,
-) {
-  const { semi, rootChordM, inner, outer, hingeAtOuter, chordAtOuter } = view;
-  if (!Number.isFinite(semi) || !Number.isFinite(rootChordM)) {
-    return { shapes: [], annotations: [] };
-  }
-
-  /* Dimension bars stand off the trailing edge in chord units, so the spacing
-     holds whatever the wing's proportions turn out to be. */
-  const step = rootChordM * 0.22;
-  const tick = step * 0.3;
-  const innerRow = rootChordM + step;
-  const outerRow = rootChordM + step * 2.2;
-  const chordColumn = outer + semi * 0.06;
-
-  const shapes = [
-    ...witnessLine({
-      from: 0,
-      to: outerRow,
-      at: inner,
-      vertical: true,
-      active: active === "innerSpanFraction",
-    }),
-    ...witnessLine({
-      from: 0,
-      to: outerRow,
-      at: outer,
-      vertical: true,
-      active: active === "outerSpanFraction",
-    }),
-    ...dimensionBar({
-      from: 0,
-      to: inner,
-      at: innerRow,
-      tick,
-      active: active === "innerSpanFraction",
-    }),
-    ...dimensionBar({
-      from: 0,
-      to: outer,
-      at: outerRow,
-      tick,
-      active: active === "outerSpanFraction",
-    }),
-    ...dimensionBar({
-      from: hingeAtOuter,
-      to: chordAtOuter,
-      at: chordColumn,
-      tick: tick * 0.8,
-      vertical: true,
-      active: active === "chordFraction",
-    }),
-  ];
-
-  const annotations = [
-    ...dimensionLabel({
-      field: "innerSpanFraction",
-      symbol: "ηᵢ",
-      x: inner / 2,
-      y: innerRow,
-      active: active === "innerSpanFraction",
-    }),
-    ...dimensionLabel({
-      field: "outerSpanFraction",
-      symbol: "ηₒ",
-      x: outer / 2,
-      y: outerRow,
-      active: active === "outerSpanFraction",
-    }),
-    ...dimensionLabel({
-      field: "chordFraction",
-      symbol: "Cₐ",
-      x: chordColumn,
-      xShift: 18,
-      y: (hingeAtOuter + chordAtOuter) / 2,
-      active: active === "chordFraction",
-    }),
-  ];
-
-  return { shapes, annotations };
+  return (
+    <Figure
+      id="aileron-planform"
+      title="Aileron on the wing"
+      body="Half the wing from above, drawn to scale. The centerline is on the left and the leading edge is at the top."
+    >
+      <div className="max-w-[640px]">
+        <Drawing
+          label="Half the wing from above with the aileron on its trailing edge"
+          box={[-room * 0.5, -room * 0.3, semi + room, back + room * 4.5]}
+          labels={[
+            {
+              text: `Aileron ${q(result.aileronSpanM, "m", 2)} by ${q(result.aileronChordM, "m", 2)}`,
+              x: (inner + outer) / 2,
+              y: hingeAt((inner + outer) / 2) / 2,
+            },
+            {
+              text: `Inboard end ${q(inner, "m", 2)}`,
+              x: inner / 2,
+              y: back + room * 1.6,
+            },
+            {
+              text: `Outboard end ${q(outer, "m", 2)}`,
+              x: outer / 2,
+              y: back + room * 3.5,
+            },
+          ]}
+        >
+          <path
+            {...LINE}
+            className="fill-studio-panel text-ink-muted"
+            d={`M 0,0 H ${semi} V ${chordAt(semi)} L 0,${root} Z`}
+          />
+          <path
+            {...LINE}
+            className="fill-studio-fill text-ink"
+            d={`M ${inner},${hingeAt(inner)} L ${outer},${hingeAt(outer)} V ${chordAt(outer)} L ${inner},${chordAt(inner)} Z`}
+            strokeLinejoin="round"
+            strokeWidth="2.5"
+          />
+          <path
+            {...LINE}
+            className="text-ink-faint"
+            d={`${bar(inner, back + room * 0.9)} ${bar(outer, back + room * 2.8)}`}
+          />
+        </Drawing>
+      </div>
+    </Figure>
+  );
 }
 
 export default function Aileron() {
   const sheet = useAileronSheet();
   const { inputs } = sheet;
-  const [activeField, setActiveField] = useState<EntryField | null>(null);
 
   const result = useMemo(() => aileron(inputs), [inputs]);
   const warnings = useMemo(
     () => aileronWarnings(inputs, result),
-    [inputs, result],
-  );
-  const view = useMemo(() => planform(inputs, result), [inputs, result]);
-  const guideEntries = useMemo(
-    () => [
-      {
-        field: "innerSpanFraction",
-        symbol: "ηᵢ",
-        name: "inboard end",
-        value: `${nf(inputs.innerSpanFraction, 2)} b/2 · ${q(result.innerStationM, "m", 2)}`,
-      },
-      {
-        field: "outerSpanFraction",
-        symbol: "ηₒ",
-        name: "outboard end",
-        value: `${nf(inputs.outerSpanFraction, 2)} b/2 · ${q(result.outerStationM, "m", 2)}`,
-      },
-      {
-        field: "chordFraction",
-        symbol: "Cₐ",
-        name: "chord",
-        value: `${nf(inputs.chordFraction, 2)} c · ${q(result.aileronChordM, "m", 2)}`,
-      },
-      {
-        field: "maxDeflectionDeg",
-        symbol: "δₐmax",
-        name: "max deflection",
-        value: q(inputs.maxDeflectionDeg, "°", 0),
-      },
-      {
-        field: "tauEffectiveness",
-        symbol: "τ",
-        name: "effectiveness",
-        value: nf(inputs.tauEffectiveness, 2),
-      },
-    ],
-    [inputs, result],
+    [inputs, result]
   );
 
-  const focusField = (field: string) => {
-    const entryField = field as EntryField;
-    setActiveField(entryField);
-    const section = SURFACE_FIELDS.some((spec) => spec.field === entryField)
-      ? "surface"
-      : "roll";
-    sheet.toggleSection(section, true);
-    requestAnimationFrame(() => {
-      document.getElementById(`al-${entryField}`)?.focus();
-    });
-  };
-
-  const dimensions = useMemo(
-    () => planformDimensions(view, activeField),
-    [view, activeField],
-  );
-
-  const geometryGuide = (
-    <GeometryFrame
-      activeField={activeField}
-      entries={guideEntries}
-      onSelect={focusField}
-      scaleNote="to scale · metres on both axes"
-      title="AILERON ON THE SPAN"
-    >
-      <Plot
-        config={{ displayModeBar: false, responsive: true }}
-        data={[
-          {
-            x: view.outline.x,
-            y: view.outline.y,
-            mode: "lines",
-            fill: "toself",
-            fillcolor: tokens.colors.rule.grid,
-            line: { color: tokens.colors.ink.muted, width: 1 },
-            name: "WING",
-          },
-          {
-            x: view.aileron.x,
-            y: view.aileron.y,
-            mode: "lines",
-            fill: "toself",
-            fillcolor: tokens.colors.accent.DEFAULT,
-            opacity: 0.35,
-            line: { color: tokens.colors.accent.DEFAULT, width: 1 },
-            name: "AILERON",
-          },
-        ]}
-        layout={geometryLayout({
-          annotations: dimensions.annotations,
-          height: 420,
-          reversed: true,
-          shapes: dimensions.shapes,
-          x: "SPANWISE STATION  [M]",
-          xRange: [-view.semi * 0.06, view.semi * 1.18] as [number, number],
-          y: "CHORD  [M]",
-        })}
-        onClickAnnotation={(event: unknown) => {
-          const field = annotationField(event);
-          if (field) focusField(field);
-        }}
-        style={{ width: "100%" }}
-        useResizeHandler
-      />
-    </GeometryFrame>
-  );
-
-  const effectivenessGuide = (
-    <ControlEffectivenessGuide
-      chordRatio={inputs.chordFraction}
-      onApplyChordRatio={(ratio) => sheet.setEntry("chordFraction", ratio)}
-      onApplyTau={(value) => sheet.setEntry("tauEffectiveness", value)}
-      tau={inputs.tauEffectiveness}
-      tauLabel="τ"
-    />
-  );
-
-  const withGeometryGuide = (spec: EntrySpec): EntrySpec => {
-    if (spec.field === "tauEffectiveness") {
-      return { ...spec, guide: effectivenessGuide };
-    }
-    if (SURFACE_FIELDS.some((surface) => surface.field === spec.field)) {
-      return { ...spec, guide: geometryGuide };
-    }
-    return spec;
-  };
-
-  const carried: CarriedSpec[] = [
+  const carried: CarriedValue[] = [
     {
       label: "Design weight",
       unit: "kg",
@@ -432,7 +220,7 @@ export default function Aileron() {
       digits: 1,
       cell: "B5",
       origin: "SHEET 01",
-      body: "Maximum take-off mass. With the span it sets the inertia the aileron has to overcome.",
+      body: "Maximum takeoff mass. With the span it sets the inertia the aileron has to overcome.",
     },
     {
       label: "Wing area",
@@ -468,7 +256,7 @@ export default function Aileron() {
       digits: 4,
       cell: "B14",
       origin: "SHEET 06",
-      body: "Chord at the centreline. The rolling moment is integrated across the taper from here.",
+      body: "Chord at the centerline. The rolling moment is integrated across the taper from here.",
     },
     {
       label: "Taper ratio",
@@ -476,7 +264,7 @@ export default function Aileron() {
       digits: 3,
       cell: "B12",
       origin: "SHEET 06",
-      body: "Tip chord over root chord. It is what makes the outboard aileron worth more than an inboard one of the same area.",
+      body: "Tip chord over root chord. It decides how much an aileron near the tip is worth against one of the same area further in.",
     },
     {
       label: "Aspect ratio",
@@ -487,7 +275,7 @@ export default function Aileron() {
       body: "Span squared over area.",
     },
     {
-      label: "CLα wing",
+      label: "Wing lift slope",
       unit: "1/rad",
       value: inputs.wingLiftSlopePerRad,
       digits: 4,
@@ -506,21 +294,21 @@ export default function Aileron() {
     },
     {
       label: "Approach speed",
-      unit: "×Vs",
+      unit: "times stall",
       value: inputs.approachSpeedRatio,
       digits: 2,
       cell: "B18",
       origin: "AIRFRAME",
-      body: "How much above the stall the approach is flown. The roll requirement is checked here because it is the slowest the aeroplane manoeuvres.",
+      body: "How much above the stall the approach is flown. The roll requirement is checked here because it is the slowest the aircraft maneuvers.",
     },
     {
-      label: "Roll gyradius",
-      unit: "b/2",
+      label: "Roll radius of gyration",
+      unit: "of half span",
       value: inputs.rollRadiusOfGyration,
       digits: 3,
       cell: "B16",
       origin: "AIRFRAME",
-      body: "Non-dimensional radius of gyration in roll, from published tables. It turns the mass and span into a rolling inertia.",
+      body: "Dimensionless radius of gyration in roll, from published tables. It turns the mass and span into a rolling inertia.",
       cite: "Raymer, Aircraft Design, table 16.1.",
     },
     {
@@ -559,69 +347,7 @@ export default function Aileron() {
     },
   ];
 
-  const entryRow = (spec: EntrySpec) => {
-    const guideSpec = withGeometryGuide(spec);
-    return (
-      <label
-        className="flex items-baseline gap-2 py-[5px] pl-[18px] pr-[18px]"
-        htmlFor={`al-${spec.field}`}
-        key={spec.field}
-        title={spec.label}
-      >
-        <span className="min-w-0 flex-1 truncate text-note text-ink-body">
-          {spec.label}
-          {spec.unit ? (
-            <span className="ml-[5px] font-mono text-label text-ink-faint">
-              [{spec.unit}]
-            </span>
-          ) : null}
-        </span>
-        <Hint inputId={`al-${spec.field}`} spec={guideSpec} />
-        <input
-          className="w-[104px] shrink-0 border-b border-dashed border-rule bg-transparent pb-[2px] text-right font-mono text-value text-ink outline-none focus:border-solid focus:border-accent"
-          id={`al-${spec.field}`}
-          inputMode="decimal"
-          onChange={(event) =>
-            sheet.setEntry(spec.field, Number(event.target.value))
-          }
-          onFocus={() => setActiveField(spec.field)}
-          value={inputs[spec.field]}
-        />
-      </label>
-    );
-  };
-
-  const carriedRow = (spec: CarriedSpec) => (
-    <div
-      className="flex items-baseline gap-2 py-[5px] pl-[16px] pr-[18px] shadow-carried"
-      key={spec.label}
-    >
-      <span className="min-w-0 flex-1 truncate text-note text-ink-body">
-        {spec.label}
-        {spec.unit ? (
-          <span className="ml-[5px] font-mono text-label text-ink-faint">
-            [{spec.unit}]
-          </span>
-        ) : null}
-      </span>
-      <Hint inputId={`al-carried-${spec.cell}`} spec={spec} />
-      <span className="w-[104px] shrink-0 text-right font-mono text-value text-ink-muted">
-        {nf(spec.value, spec.digits ?? 4)}
-      </span>
-    </div>
-  );
-
-  const summary: Array<[string, string]> = [
-    [
-      `TIME TO ${nf(inputs.requiredBankDeg, 0)}°`,
-      q(result.timeToBankS, "s", 2),
-    ],
-    ["ALLOWED", q(inputs.requiredTimeS, "s", 1)],
-    ["AILERON AREA", q(result.aileronAreaM2, "m²", 3)],
-    ["OF THE WING", `${nf(100 * result.aileronAreaFraction, 1)} %`],
-  ];
-
-  const rollState: Array<[string, string, string, string]> = [
+  const rollState: Reading[] = [
     [
       "Rolling inertia",
       q(result.rollInertiaKgM2, "kg·m²", 0),
@@ -662,23 +388,23 @@ export default function Aileron() {
       "Steady roll rate",
       q(result.steadyRollRateRadS, "rad/s", 3),
       "E23",
-      "The rate the roll would settle at if the aeroplane kept rolling. It does not get there inside this manoeuvre.",
+      "The rate the roll would settle at if the aircraft kept rolling. It does not get there inside this maneuver.",
     ],
     [
       "Bank to reach it",
       q(result.accelerationBankRad * (180 / Math.PI), "°", 0),
       "H20",
-      "How much bank the aeroplane uses up accelerating to that rate. Compare it with the bank the requirement asks for.",
+      "How much bank the aircraft uses up accelerating to that rate. Compare it with the bank the requirement asks for.",
     ],
     [
       "Roll acceleration",
       q(result.rollAccelerationRadS2, "rad/s²", 3),
       "H21",
-      "What the aeroplane actually does over the manoeuvre, since the roll never stops accelerating within it.",
+      "What the aircraft actually does over the maneuver, since the roll never stops accelerating within it.",
     ],
   ];
 
-  const geometry: Array<[string, string, string, string]> = [
+  const size: Reading[] = [
     [
       "Aileron span, one side",
       q(result.aileronSpanM, "m", 3),
@@ -691,21 +417,9 @@ export default function Aileron() {
       "B27",
       "Taken as a fraction of the wing's mean chord, so it is constant along the surface.",
     ],
-    [
-      "Both ailerons",
-      q(result.aileronAreaM2, "m²", 4),
-      "B28",
-      "The pair together.",
-    ],
-    [
-      "Fraction of the wing",
-      `${nf(100 * result.aileronAreaFraction, 2)} %`,
-      "B29",
-      "How much of the reference area is hinged. What is left of the trailing edge is what the flaps get.",
-    ],
   ];
 
-  const tail: Array<[string, string, string, string]> = [
+  const tail: Reading[] = [
     [
       "Tail span",
       q(result.tail.spanM, "m", 4),
@@ -722,274 +436,179 @@ export default function Aileron() {
       "Tail root chord",
       q(result.tail.rootChordM, "m", 4),
       "L7",
-      "Chord at the tail's centreline, from its mean chord and taper.",
+      "Chord at the tail's centerline, from its mean chord and taper.",
     ],
   ];
 
-  const bankTimes = result.bankCurve.map((point) => point.timeS);
-  const bankAngles = result.bankCurve.map((point) => point.bankDeg);
+  // From rest at a steady roll acceleration, bank goes as the square of time.
+  const lastTimeS = result.bankCurve[result.bankCurve.length - 1].timeS;
+  const bankTimes = span(0, lastTimeS, 40);
+  const bankAngles = bankTimes.map(
+    (time) => inputs.requiredBankDeg * (time / result.timeToBankS) ** 2
+  );
+  const required = `${nf(inputs.requiredBankDeg, 0)}°`;
+  const corrected = correctedTimeToBankS(result);
+
+  const entryRow = ({ field, ...spec }: AileronEntry) => (
+    <NumberEntry
+      key={field}
+      id={`al-${field}`}
+      spec={
+        field === "tauEffectiveness"
+          ? {
+              ...spec,
+              guide: (
+                <ControlEffectivenessGuide
+                  chordRatio={inputs.chordFraction}
+                  onApplyChordRatio={(ratio) =>
+                    sheet.setEntry("chordFraction", ratio)
+                  }
+                  onApplyTau={(value) =>
+                    sheet.setEntry("tauEffectiveness", value)
+                  }
+                  tau={inputs.tauEffectiveness}
+                />
+              ),
+            }
+          : spec
+      }
+      value={inputs[field]}
+      onChange={(next) => sheet.setEntry(field, next)}
+    />
+  );
 
   return (
-    <main className="min-h-0 flex-1 overflow-auto bg-paper font-sans text-ink">
-      <h1 className="sr-only">Aileron sizing</h1>
-
-      <div className="grid border-b border-rule-mid bg-rule-cell sm:grid-cols-4 sm:gap-px">
-        {summary.map(([label, value], index) => (
-          <div
-            className={`flex flex-col gap-[7px] bg-paper px-[18px] py-[11px] ${
-              index === 0 ? "shadow-edited" : ""
-            }`}
-            key={label}
-          >
-            <span className="font-mono text-label tracking-tab text-ink-label">
-              {label}
-            </span>
-            <span
-              className={`font-mono text-readout font-medium leading-none ${
-                index === 0 && !result.meetsRequirement
-                  ? "text-accent-dark"
-                  : "text-ink"
-              }`}
-            >
-              {value}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid min-h-0 xl:grid-cols-[296px_minmax(560px,1fr)]">
-        <form
-          className="bg-panel pb-5 xl:border-r xl:border-rule-mid"
-          onSubmit={(event) => event.preventDefault()}
-        >
-          <div className="px-[18px] pb-[11px] pt-[15px] font-mono text-label font-medium tracking-label text-ink-label">
-            AILERON DEFINITION
-          </div>
+    <SheetFrame
+      title={`The aircraft banks ${required} in ${q(result.timeToBankS, "s", 2)}`}
+      note={
+        corrected === null
+          ? `The rules allow ${q(inputs.requiredTimeS, "s", 1)}.`
+          : `The rules allow ${q(inputs.requiredTimeS, "s", 1)}. A known error makes this time too short. Corrected, it is ${q(corrected, "s", 2)}.`
+      }
+      results={[
+        {
+          label: `Time to ${required}`,
+          value: q(result.timeToBankS, "s", 2),
+          over: !result.meetsRequirement,
+        },
+        { label: "Allowed", value: q(inputs.requiredTimeS, "s", 1) },
+        {
+          label: "Aileron area",
+          value: q(result.aileronAreaM2, "m²", 2),
+          hint: { body: "Both ailerons together.", cell: "B28" },
+        },
+        {
+          label: "Share of the wing",
+          value: `${nf(100 * result.aileronAreaFraction, 1)}%`,
+          hint: {
+            body: "How much of the wing area is hinged. The flaps can take only what is left of the trailing edge.",
+            cell: "B29",
+          },
+        },
+      ]}
+      entries={
+        <>
           <InputSection
             open={sheet.openSections.surface}
-            title="ENTRY · THE SURFACE"
+            title="Aileron"
             onToggle={(open) => sheet.toggleSection("surface", open)}
           >
             {SURFACE_FIELDS.map(entryRow)}
           </InputSection>
           <InputSection
             open={sheet.openSections.roll}
-            title="ENTRY · THE ROLL REQUIREMENT"
+            title="Roll requirement"
             onToggle={(open) => sheet.toggleSection("roll", open)}
           >
             {ROLL_FIELDS.map(entryRow)}
           </InputSection>
           <InputSection
             open={sheet.openSections.carried}
-            title="CARRIED · UPSTREAM"
+            title="From other sheets"
             onToggle={(open) => sheet.toggleSection("carried", open)}
           >
-            {carried.map(carriedRow)}
+            <CarriedList
+              prefix="al"
+              specs={carried.map((spec) => ({
+                ...spec,
+                value: nf(spec.value, spec.digits ?? 4),
+                resolved: true,
+              }))}
+            />
           </InputSection>
-          <button
-            className="mt-4 w-full border border-rule bg-panel px-4 py-3 font-mono text-meta tracking-tab text-ink-faint hover:text-ink"
-            onClick={sheet.reset}
-            type="button"
+          <ResetButton onClick={sheet.reset}>Reset entries</ResetButton>
+        </>
+      }
+    >
+      <AileronDrawing inputs={inputs} result={result} />
+
+      <Figure
+        id="aileron-bank"
+        title="Bank angle by time"
+        body="The roll is still speeding up through the whole maneuver, so the bank builds with the square of time."
+      >
+        <SheetChart
+          label="Bank angle against time, with the required bank and the time allowed for it"
+          x="Time, s"
+          y="Bank, °"
+          lines={[
+            { name: "Bank", x: bankTimes, y: bankAngles, main: true },
+            {
+              name: `Required ${required}`,
+              x: [0, Math.max(lastTimeS, inputs.requiredTimeS)],
+              y: [inputs.requiredBankDeg, inputs.requiredBankDeg],
+              marker: true,
+            },
+            {
+              name: `Allowed ${q(inputs.requiredTimeS, "s", 1)}`,
+              x: [inputs.requiredTimeS, inputs.requiredTimeS],
+              y: [0, Math.max(...bankAngles)],
+              limit: true,
+            },
+          ]}
+          points={[
+            {
+              name: q(result.timeToBankS, "s", 2),
+              x: result.timeToBankS,
+              y: inputs.requiredBankDeg,
+              main: true,
+              over: !result.meetsRequirement,
+            },
+          ]}
+        />
+      </Figure>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel title="Aircraft in roll" className="self-start">
+          <Readings prefix="al-roll" rows={rollState} />
+        </Panel>
+        <div className="flex flex-col gap-6">
+          <Panel title="Aileron size">
+            <Readings prefix="al-size" rows={size} />
+          </Panel>
+          <Panel
+            title="Tailplane size"
+            hint={{
+              body: "The tailplane is worked out here because its area damps the roll. The elevator is sized against these chords.",
+            }}
           >
-            RESET AILERON
-          </button>
-        </form>
-
-        <div aria-live="polite" className="min-w-0 px-[22px] pb-8 pt-[18px]">
-          <div className="mb-[14px]">
-            <div className="font-mono text-label tracking-label text-ink-faint">
-              CONTROL 01 / AILERON
-            </div>
-            <h2 className="text-sheet">How fast the aeroplane banks</h2>
-          </div>
-
-          <div className="mb-4">{geometryGuide}</div>
-
-          <div className="grid gap-4 xl:grid-cols-2">
-            <Figure
-              caption="The roll is still accelerating throughout the manoeuvre, so bank builds with the square of time and the curve steepens rather than straightening out. Where it crosses the required bank is the number the whole sheet is for."
-              title="BANK ANGLE · AGAINST TIME"
-            >
-              <Plot
-                config={{ displayModeBar: false, responsive: true }}
-                data={[
-                  {
-                    x: bankTimes,
-                    y: bankAngles,
-                    mode: "lines",
-                    line: {
-                      color: tokens.colors.ink.DEFAULT,
-                      width: 2,
-                    },
-                    name: "BANK",
-                  },
-                  {
-                    x: [result.timeToBankS, result.timeToBankS],
-                    y: [0, Math.max(...bankAngles)],
-                    mode: "lines",
-                    line: {
-                      color: tokens.colors.accent.DEFAULT,
-                      width: 1,
-                      dash: "dash",
-                    },
-                    name: "REACHED",
-                  },
-                  {
-                    x: [0, Math.max(...bankTimes)],
-                    y: [inputs.requiredBankDeg, inputs.requiredBankDeg],
-                    mode: "lines",
-                    line: {
-                      color: tokens.colors.series.compare,
-                      width: 1,
-                      dash: "dot",
-                    },
-                    name: "REQUIRED",
-                  },
-                ]}
-                layout={figureLayout("TIME  [S]", "BANK  [°]", 54)}
-                style={{ width: "100%" }}
-                useResizeHandler
-              />
-            </Figure>
-
-            <section className="border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                THE AEROPLANE IN ROLL
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {rollState.map(([label, value, cell, body]) => (
-                  <ValueRow
-                    hint={{ cell, body }}
-                    id={`al-roll-${cell}`}
-                    key={label}
-                    label={label}
-                    value={value}
-                  />
-                ))}
-              </dl>
-            </section>
-
-            <section className="border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                THE SURFACE
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {geometry.map(([label, value, cell, body]) => (
-                  <ValueRow
-                    hint={{ cell, body }}
-                    id={`al-geo-${cell}`}
-                    key={label}
-                    label={label}
-                    value={value}
-                  />
-                ))}
-              </dl>
-            </section>
-
-            <section className="border border-rule-mid bg-field">
-              <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-                TAIL PLANFORM
-              </h3>
-              <dl className="px-4 py-2 font-mono text-note">
-                {tail.map(([label, value, cell, body]) => (
-                  <ValueRow
-                    hint={{ cell, body }}
-                    id={`al-tail-${cell}`}
-                    key={label}
-                    label={label}
-                    value={value}
-                  />
-                ))}
-              </dl>
-              <p className="border-t border-rule-hair px-4 py-3 font-mono text-meta leading-[1.6] text-ink-muted">
-                The tail is laid out here because the roll damping needs its
-                area. The elevator is sized against these chords.
-              </p>
-            </section>
-          </div>
-
-          <details className="mt-4 border border-rule-mid bg-field">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label marker:content-none hover:text-ink">
-              <span>BANK ANGLE · EVERY STEP</span>
-              <span className="font-normal text-ink-faint">
-                {result.bankCurve.length} points
-              </span>
-            </summary>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-right font-mono text-meta">
-                <thead>
-                  <tr className="text-label tracking-label text-ink-label">
-                    <th className="px-3 py-2 font-medium">
-                      Bank <span className="text-ink-faint">[°]</span>
-                    </th>
-                    <th className="px-3 py-2 font-medium">
-                      Time <span className="text-ink-faint">[s]</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="text-ink-body">
-                  {result.bankCurve.map((point) => (
-                    <tr
-                      className={
-                        point.bankDeg === inputs.requiredBankDeg
-                          ? "bg-accent-wash"
-                          : ""
-                      }
-                      key={point.bankDeg}
-                    >
-                      <td className="border-t border-rule-hair px-3 py-[5px]">
-                        {nf(point.bankDeg, 0)}
-                      </td>
-                      <td className="border-t border-rule-hair px-3 py-[5px]">
-                        {nf(point.timeS, 4)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-
-          <section className="mt-4 border border-rule-mid bg-field">
-            <h3 className="border-b border-rule-mid px-4 py-[10px] font-mono text-label font-medium tracking-label text-ink-label">
-              NOTES
-            </h3>
-            <ul className="px-4 py-2">
-              {warnings.map((warning) => (
-                <li
-                  className="flex gap-3 border-b border-rule-hair py-[9px] last:border-b-0"
-                  key={warning.key}
-                >
-                  <span
-                    className={`shrink-0 font-mono text-tag leading-none tracking-band ${
-                      warning.severity === "defect"
-                        ? "text-accent"
-                        : "text-ink-faint"
-                    }`}
-                  >
-                    {warning.severity === "defect" ? "DEFECT" : "CHECK"}
-                  </span>
-                  <span className="font-mono text-meta leading-[1.6] text-ink-muted">
-                    {warning.message}
-                    {warning.cell ? (
-                      <span className="ml-2 inline-flex align-middle">
-                        <Hint
-                          inputId={`al-warn-${warning.key}`}
-                          spec={{
-                            label: "Where this comes from",
-                            body: warning.message,
-                            cell: warning.cell,
-                          }}
-                        />
-                      </span>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+            <Readings prefix="al-tail" rows={tail} />
+          </Panel>
         </div>
       </div>
-    </main>
+
+      <Notes idPrefix="al" warnings={warnings} />
+
+      <Folded title="Bank angle table">
+        <DataTable
+          columns={BANK_COLUMNS}
+          rows={result.bankCurve.map((point) => ({
+            id: String(point.bankDeg),
+            chosen: point.bankDeg === inputs.requiredBankDeg,
+            cells: { bank: nf(point.bankDeg, 0), time: nf(point.timeS, 3) },
+          }))}
+        />
+      </Folded>
+    </SheetFrame>
   );
 }

@@ -544,7 +544,6 @@ export default function Rudder() {
       onApplyChordRatio={(ratio) => sheet.setEntry("chordFraction", ratio)}
       onApplyTau={(value) => sheet.setEntry("tauEffectiveness", value)}
       tau={inputs.tauEffectiveness}
-      tauLabel="τ"
     />
   );
 

@@ -22,11 +22,11 @@ describe("Aileron", () => {
   it("banks faster when the surface moves outboard", () => {
     const { container } = render(<Aileron />);
 
-    const before = screen.getByText(/TIME TO/).nextElementSibling?.textContent;
+    const before = screen.getByText(/^Time to \d/).closest("div")!.querySelector("dd")?.textContent;
     fireEvent.change(container.querySelector("#al-outerSpanFraction")!, {
       target: { value: "0.98" },
     });
-    const after = screen.getByText(/TIME TO/).nextElementSibling?.textContent;
+    const after = screen.getByText(/^Time to \d/).closest("div")!.querySelector("dd")?.textContent;
 
     expect(after).not.toBe(before);
     expect(parseFloat(after!)).toBeLessThan(parseFloat(before!));
@@ -35,12 +35,12 @@ describe("Aileron", () => {
   it("relabels the requirement when the bank angle changes", () => {
     const { container } = render(<Aileron />);
 
-    fireEvent.click(screen.getByText("ENTRY · THE ROLL REQUIREMENT"));
+    fireEvent.click(screen.getByText("Roll requirement"));
     fireEvent.change(container.querySelector("#al-requiredBankDeg")!, {
       target: { value: "45" },
     });
 
-    expect(screen.getByText("TIME TO 45°")).toBeInTheDocument();
+    expect(screen.getByText("Time to 45°")).toBeInTheDocument();
   });
 
   it("keeps every cell reference inside a tooltip", () => {
