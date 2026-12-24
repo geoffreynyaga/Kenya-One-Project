@@ -211,10 +211,10 @@ test("the figures default to the conventional-tail method", () => {
   );
 
   const [, htArea] = numbersIn(/Least area for both/);
-  // The sketch's caption reports the tailplane it drew, at the default AR of 4.
+  // The drawing's label reports the tailplane it drew, at the default AR of 4.
   const span = Math.sqrt(4 * htArea);
   expect(
-    screen.getByText(new RegExp(`^Tailplane ${span.toFixed(2)} m by`))
+    screen.getByText(new RegExp(`^Tailplane ${span.toFixed(2)} m span`))
   ).toBeInTheDocument();
 });
 

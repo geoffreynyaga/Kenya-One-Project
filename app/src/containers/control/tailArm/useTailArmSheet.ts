@@ -14,12 +14,19 @@ import {
   fuselageDiameterMAtom,
   fuselageLengthMAtom,
   horizontalTailAreaM2Atom,
+  horizontalTailSweepDegAtom,
+  horizontalTailTaperAtom,
   meanChordMAtom,
+  sweepQuarterChordDegAtom,
   tailArmFtAtom,
   tailArmMAtom,
   tailConeRootRadiusMAtom,
   tailConeTipRadiusMAtom,
+  taperRatioAtom,
+  thicknessToChordAtom,
   verticalTailAreaM2Atom,
+  verticalTailSweepDegAtom,
+  verticalTailTaperAtom,
   wingAreaM2Atom,
   wingspanMAtom,
 } from "../../../domain/atoms";
@@ -41,6 +48,7 @@ import {
   wettedAreaAt,
 } from "../../../domain/tailSizing";
 import { usePersistentState } from "../../../hooks/usePersistentState";
+import type { TailSurroundings } from "./TailGeometry";
 
 export type MethodKey =
   | "raymer"
@@ -106,6 +114,17 @@ export function useTailArmSheet() {
   const fuselageDiameter = useAtomValue(fuselageDiameterMAtom);
   const rootRadius = useAtomValue(tailConeRootRadiusMAtom);
   const tipRadius = useAtomValue(tailConeTipRadiusMAtom);
+
+  const surroundings: TailSurroundings = {
+    fuselageLength,
+    wingTaper: useAtomValue(taperRatioAtom),
+    wingSweepDeg: useAtomValue(sweepQuarterChordDegAtom),
+    wingThicknessRatio: useAtomValue(thicknessToChordAtom),
+    tailplaneTaper: useAtomValue(horizontalTailTaperAtom),
+    tailplaneSweepDeg: useAtomValue(horizontalTailSweepDegAtom),
+    finTaper: useAtomValue(verticalTailTaperAtom),
+    finSweepDeg: useAtomValue(verticalTailSweepDegAtom),
+  };
 
   const carriedArm = useAtomValue(tailArmMAtom);
 
@@ -225,6 +244,7 @@ export function useTailArmSheet() {
     methods,
     chosen,
     fuselageLength,
+    surroundings,
     /** The arm the other sheets use, m. */
     carriedArm,
     view,
