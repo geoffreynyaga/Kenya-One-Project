@@ -128,6 +128,11 @@ test("a row accepts individual offsets and rejects incomplete or impossible seat
   ]);
   fill("people", { "2X": ".1" });
   expect(result.current.scene.people?.[2].at[0]).toBeCloseTo(2.94);
+  expect(
+    result.current.sections
+      .find((s) => s.id === "people")
+      ?.notes.some((n) => n.includes("23.771"))
+  ).toBe(true);
   fill("people", { across: "1.5" });
   expect(result.current.scene.people).toBeUndefined();
 });

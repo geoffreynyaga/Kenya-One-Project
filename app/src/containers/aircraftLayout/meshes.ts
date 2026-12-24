@@ -553,6 +553,14 @@ export function buildAircraft(
       }
     }
   }
+  if (internal) {
+    root.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.castShadow = false;
+        o.receiveShadow = false;
+      }
+    });
+  }
   return root;
 }
 

@@ -2,6 +2,9 @@ import * as T from "three";
 import { buildAircraft, disposeTree } from "../meshes";
 import {
   checks,
+  personInPropExclusion,
+  PROP_EXCLUSION_TAN,
+  propExclusionGuides,
   rad,
   type SceneData,
   surfacePoint,
@@ -240,4 +243,78 @@ test("swept wing tank clearance accepts tanks inside the swept wingbox and flags
   expect(
     checks({ finish: "aluminium", wing: sweptWing, tanks: acrossRoot })
   ).toEqual([expect.stringContaining("symmetric wing thickness envelope")]);
+});
+
+test("enforces the FAR 23.771 ±5° propeller plane exclusion zone for pilots and flags passengers", () => {
+  const twinEngines: SceneData["engines"] = [
+    { at: [2.8, 0, -2.1], size: [0.8, 0.6, 0.9], cylinders: 4 },
+    { at: [2.8, 0, 2.1], size: [0.8, 0.6, 0.9], cylinders: 4 },
+  ];
+  const twin: SceneData = {
+    ...aircraft,
+    gear: undefined,
+    engines: twinEngines,
+    prop: { diameter: 1.8, hub: 0.2, blades: 2 },
+    people: [
+      {
+        at: [2.42, -0.2, -0.2],
+        height: 0.88,
+        pilot: true,
+        name: "Pilot 1",
+        row: 0,
+      },
+      {
+        at: [3.52, -0.2, -0.2],
+        height: 0.88,
+        pilot: false,
+        name: "Passenger 1",
+        row: 1,
+      },
+    ],
+  };
+  const warnings = checks(twin);
+  expect(warnings).toContainEqual(expect.stringMatching(/Pilot 1.*FAR 23\.771/));
+  expect(warnings).toContainEqual(
+    expect.stringMatching(/Passenger 1.*Avoid placing passenger seats/)
+  );
+
+  // Move pilot forward and passenger aft outside the ±5° cone (as in Fig. 8.18).
+  const clear: SceneData = {
+    ...twin,
+    people: [
+      { ...twin.people![0], at: [2.2, -0.2, -0.2] },
+      { ...twin.people![1], at: [3.85, -0.2, -0.2] },
+    ],
+  };
+  expect(personInPropExclusion(clear.people![0], twinEngines)).toBe(false);
+  expect(personInPropExclusion(clear.people![1], twinEngines)).toBe(false);
+  expect(checks(clear)).toEqual([]);
+});
+
+test("builds ±5° exclusion guide geometry at exact angle and disables shadows in see-through modes", () => {
+  const twin: SceneData = {
+    ...aircraft,
+    engines: [
+      { at: [2.0, 0, -2.1], size: [0.8, 0.6, 0.9], cylinders: 4 },
+      { at: [2.0, 0, 2.1], size: [0.8, 0.6, 0.9], cylinders: 4 },
+    ],
+  };
+  const guides = propExclusionGuides(twin)!;
+  expect(guides.planLines).toHaveLength(4);
+  expect(guides.planFills).toHaveLength(2);
+  expect(guides.sideLines).toHaveLength(2);
+  expect(guides.sideFill.length).toBeGreaterThan(4);
+  for (const [start, end] of guides.planLines) {
+    expect(Math.abs(end[0] - start[0]) / Math.abs(end[2] - start[2])).toBeCloseTo(
+      PROP_EXCLUSION_TAN
+    );
+  }
+
+  const transparent = buildAircraft(twin, "transparent", true, null);
+  let casts = 0;
+  transparent.traverse((o) => {
+    if (o instanceof T.Mesh && o.castShadow) casts++;
+  });
+  expect(casts).toBe(0);
+  disposeTree(transparent);
 });

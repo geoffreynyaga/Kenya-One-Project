@@ -4,16 +4,15 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createFloor, studioLight } from "../../components/scene/studio";
 import { Cabin } from "./Cabin";
 import { buildAircraft, disposeTree } from "./meshes";
-import type { Point, SceneData } from "./model";
+import { propExclusionGuides, type Point } from "./model";
 import type { ViewportProps } from "./types";
 
 const world = ([x, y, z]: Point) => new T.Vector3(x, -z, y);
-function dimensions(
-  scene: SceneData,
+function overlayMarks(
+  props: ViewportProps,
   model: T.Group,
   camera: T.Camera,
-  canvas: HTMLCanvasElement,
-  enabled: boolean
+  canvas: HTMLCanvasElement
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -21,89 +20,147 @@ function dimensions(
     h = canvas.clientHeight;
   ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  if (!enabled || !model.children.length) return;
+  if (!model.children.length) return;
   const pixels = (point: Point) => {
     const v = world(point).project(camera);
     return new T.Vector2(((1 + v.x) * w) / 2, ((1 - v.y) * h) / 2);
   };
-  const limits: T.Vector2[] = [];
-  model.children.forEach((child) => {
-    if (!child.name) return;
-    const box = new T.Box3().setFromObject(child);
-    if (box.isEmpty()) return;
-    for (const x of [box.min.x, box.max.x])
-      for (const y of [box.min.y, box.max.y])
-        for (const z of [box.min.z, box.max.z]) limits.push(pixels([x, z, -y]));
-  });
-  function rule(a: Point, b: Point, label: string, offset: number) {
-    if (!ctx) return;
-    const p = pixels(a),
-      q = pixels(b);
-    const dir = q.clone().sub(p);
-    if (dir.length() < 92) return;
-    dir.normalize();
-    const normal = new T.Vector2(-dir.y, dir.x);
-    const mid = p.clone().lerp(q, 0.5);
-    const sign =
-      normal.dot(mid.clone().sub(new T.Vector2(w / 2, h / 2))) < 0 ? -1 : 1;
-    const reach = Math.max(
-      0,
-      ...limits.map((c) => sign * c.clone().sub(mid).dot(normal))
-    );
-    const maxOffset = Math.min(
-      ...[p, q]
-        .flatMap((c) => [
-          (normal.x * sign > 0 ? w - 18 - c.x : 18 - c.x) /
-            (normal.x * sign || 1e-9),
-          (normal.y * sign > 0 ? h - 22 - c.y : 22 - c.y) /
-            (normal.y * sign || 1e-9),
-        ])
-        .filter((n) => n > 0)
-    );
-    offset = Math.min(reach + offset * 0.64, maxOffset);
-    const start = p.clone().addScaledVector(normal, sign * offset),
-      end = q.clone().addScaledVector(normal, sign * offset);
-    const centre = start.clone().lerp(end, 0.5);
-    centre.x = T.MathUtils.clamp(centre.x, 54, w - 54);
-    ctx.beginPath();
-    ctx.strokeStyle = "#53636b";
-    ctx.lineWidth = 1;
-    ctx.moveTo(start.x, start.y);
-    ctx.lineTo(end.x, end.y);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.globalAlpha = 0.48;
-    for (const [a, b] of [
-      [p, start],
-      [q, end],
-    ]) {
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x + normal.x * sign * 5, b.y + normal.y * sign * 5);
-      ctx.moveTo(b.x - 3, b.y - 3);
-      ctx.lineTo(b.x + 3, b.y + 3);
+  const { scene, view, selected } = props;
+  if (view.dimensions) {
+    const limits: T.Vector2[] = [];
+    model.children.forEach((child) => {
+      if (!child.name) return;
+      const box = new T.Box3().setFromObject(child);
+      if (box.isEmpty()) return;
+      for (const x of [box.min.x, box.max.x])
+        for (const y of [box.min.y, box.max.y])
+          for (const z of [box.min.z, box.max.z])
+            limits.push(pixels([x, z, -y]));
+    });
+    const rule = (a: Point, b: Point, label: string, offset: number) => {
+      const p = pixels(a),
+        q = pixels(b);
+      const dir = q.clone().sub(p);
+      if (dir.length() < 92) return;
+      dir.normalize();
+      const normal = new T.Vector2(-dir.y, dir.x);
+      const mid = p.clone().lerp(q, 0.5);
+      const sign =
+        normal.dot(mid.clone().sub(new T.Vector2(w / 2, h / 2))) < 0 ? -1 : 1;
+      const reach = Math.max(
+        0,
+        ...limits.map((c) => sign * c.clone().sub(mid).dot(normal))
+      );
+      const maxOffset = Math.min(
+        ...[p, q]
+          .flatMap((c) => [
+            (normal.x * sign > 0 ? w - 18 - c.x : 18 - c.x) /
+              (normal.x * sign || 1e-9),
+            (normal.y * sign > 0 ? h - 22 - c.y : 22 - c.y) /
+              (normal.y * sign || 1e-9),
+          ])
+          .filter((n) => n > 0)
+      );
+      offset = Math.min(reach + offset * 0.64, maxOffset);
+      const start = p.clone().addScaledVector(normal, sign * offset),
+        end = q.clone().addScaledVector(normal, sign * offset);
+      const centre = start.clone().lerp(end, 0.5);
+      centre.x = T.MathUtils.clamp(centre.x, 54, w - 54);
+      ctx.beginPath();
+      ctx.strokeStyle = "#53636b";
+      ctx.lineWidth = 1;
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.globalAlpha = 0.48;
+      for (const [a, b] of [
+        [p, start],
+        [q, end],
+      ]) {
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x + normal.x * sign * 5, b.y + normal.y * sign * 5);
+        ctx.moveTo(b.x - 3, b.y - 3);
+        ctx.lineTo(b.x + 3, b.y + 3);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.font = "600 13px Figtree, sans-serif";
+      const l = ctx.measureText(label).width + 16;
+      ctx.fillStyle = "#f1f0ec";
+      ctx.fillRect(centre.x - l / 2, centre.y - 11, l, 22);
+      ctx.fillStyle = "#263b47";
+      ctx.textAlign = "center";
+      ctx.fillText(label, centre.x, centre.y + 4);
+    };
+    const b = scene.body,
+      s = scene.wing;
+    if (b)
+      rule([0, 0, 0], [b.length, 0, 0], b.length.toFixed(2) + " m long", 42);
+    if (s) {
+      const x = s.x + s.root / 4 + s.reach * Math.tan((s.sweep * Math.PI) / 180);
+      const y = s.y + s.reach * Math.tan((s.dihedral * Math.PI) / 180);
+      rule(
+        [x, y, -s.reach],
+        [x, y, s.reach],
+        (2 * s.reach).toFixed(2) + " m span",
+        36
+      );
     }
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.font = "600 13px Figtree, sans-serif";
-    const l = ctx.measureText(label).width + 16;
-    ctx.fillStyle = "#f1f0ec";
-    ctx.fillRect(centre.x - l / 2, centre.y - 11, l, 22);
-    ctx.fillStyle = "#263b47";
-    ctx.textAlign = "center";
-    ctx.fillText(label, centre.x, centre.y + 4);
   }
-  const b = scene.body,
-    s = scene.wing;
-  if (b) rule([0, 0, 0], [b.length, 0, 0], b.length.toFixed(2) + " m long", 42);
-  if (s) {
-    const x = s.x + s.root / 4 + s.reach * Math.tan((s.sweep * Math.PI) / 180);
-    const y = s.y + s.reach * Math.tan((s.dihedral * Math.PI) / 180);
-    rule(
-      [x, y, -s.reach],
-      [x, y, s.reach],
-      (2 * s.reach).toFixed(2) + " m span",
-      36
-    );
+  if (
+    (view.discs || selected === "people") &&
+    (view.camera === "orbit" || view.camera === "top" || view.camera === "side")
+  ) {
+    const guides = propExclusionGuides(scene);
+    if (guides) {
+      const isSide = view.camera === "side";
+      const fills = isSide ? [guides.sideFill] : guides.planFills;
+      const lines = isSide ? guides.sideLines : guides.planLines;
+      ctx.save();
+      ctx.beginPath();
+      for (const poly of fills) {
+        if (!poly.length) continue;
+        const first = pixels(poly[0]);
+        ctx.moveTo(first.x, first.y);
+        for (let i = 1; i < poly.length; i++) {
+          const p = pixels(poly[i]);
+          ctx.lineTo(p.x, p.y);
+        }
+        ctx.closePath();
+      }
+      ctx.fillStyle = "rgba(232, 69, 43, 0.14)";
+      ctx.fill("nonzero");
+      ctx.beginPath();
+      for (const seg of lines) {
+        if (seg.length < 2) continue;
+        const first = pixels(seg[0]);
+        ctx.moveTo(first.x, first.y);
+        for (let i = 1; i < seg.length; i++) {
+          const p = pixels(seg[i]);
+          ctx.lineTo(p.x, p.y);
+        }
+      }
+      ctx.strokeStyle = "rgba(232, 69, 43, 0.82)";
+      ctx.lineWidth = 1.75;
+      ctx.setLineDash([7, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (view.camera === "top" || view.camera === "side") {
+        const pt = pixels(isSide ? guides.sideAnchor : guides.planAnchor);
+        const label = "±5° prop zone";
+        ctx.font = "600 13px Figtree, sans-serif";
+        const pad = ctx.measureText(label).width + 12;
+        const cx = T.MathUtils.clamp(pt.x, pad / 2 + 8, w - pad / 2 - 8);
+        const cy = T.MathUtils.clamp(pt.y, 18, h - 18);
+        ctx.fillStyle = "rgba(241, 240, 236, 0.9)";
+        ctx.fillRect(cx - pad / 2, cy - 10, pad, 20);
+        ctx.fillStyle = "#b7361f";
+        ctx.textAlign = "center";
+        ctx.fillText(label, cx, cy + 4);
+      }
+      ctx.restore();
+    }
   }
 }
 
@@ -146,7 +203,7 @@ function createViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
     pending = 0;
     if (!props) return;
     renderer.render(scene, camera);
-    dimensions(props.scene, model, camera, overlay, props.view.dimensions);
+    overlayMarks(props, model, camera, overlay);
   }
   const schedule = () => {
     if (!pending) pending = requestAnimationFrame(draw);
@@ -347,6 +404,12 @@ function createViewer(host: HTMLDivElement, overlay: HTMLCanvasElement) {
           far: extent * 5,
         });
         key.shadow.camera.updateProjectionMatrix();
+      }
+      const solid = next.view.skin === "solid";
+      key.castShadow = solid;
+      for (const child of floor.floor.children) {
+        if (child instanceof T.Mesh && child.material instanceof T.ShadowMaterial)
+          child.visible = solid;
       }
       floor.floor.visible =
         next.view.camera === "orbit" || next.view.camera === "top";
