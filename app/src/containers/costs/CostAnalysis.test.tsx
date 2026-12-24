@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { setCalculationClient } from "../../api/client";
 import type { CostAnalysisRequest, CostAnalysisResult } from "../../api/costAnalysis";
@@ -94,22 +94,28 @@ test("renders solver results and blocks incomplete inputs", async () => {
     </QueryClientProvider>
   );
 
-  expect(await screen.findByText("Development & production")).toBeInTheDocument();
   expect(
-    screen.getByRole("table", { name: "Commercial labour basis" })
-  ).toHaveTextContent("Manufacturing");
-  expect(screen.getByText("COMMERCIAL LABOUR BASIS").closest("details")).toHaveAttribute(
-    "open"
+    await screen.findByRole("heading", {
+      name: "The lowest selling price is $1,288,289",
+    })
+  ).toBeInTheDocument();
+  expect(screen.getByText("Hours and rates behind the labor costs")).toBeInTheDocument();
+  expect(screen.getByLabelText("Engineering labor $/hr")).toHaveValue("0");
+  expect(document.getElementById("liabilityInsurance")).toHaveValue(
+    "300000"
   );
-  expect(screen.getByLabelText(/Engineering labour/)).toHaveValue(0);
-  expect(screen.getByLabelText(/Manufacturer liability insurance/)).toHaveValue(
-    300000
-  );
-  fireEvent.change(screen.getByLabelText(/Airframe structural weight/), {
-    target: { value: "" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "SOLVE COST MODEL" }));
+  expect(screen.queryByRole("button", { name: "Calculate again" })).toBeNull();
 
+  const weight = document.getElementById("airframeWeight")!;
+  fireEvent.change(weight, { target: { value: "" } });
   expect(screen.getByText("Enter a number.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Calculate again" })).toBeNull();
   expect(costAnalysisMock).toHaveBeenCalledTimes(1);
+
+  fireEvent.change(weight, { target: { value: "2000" } });
+  fireEvent.click(screen.getByRole("button", { name: "Calculate again" }));
+  await waitFor(() => expect(costAnalysisMock).toHaveBeenCalledTimes(2));
+  expect(costAnalysisMock.mock.lastCall?.[0].aircraft.airframe_weight_lb).toBe(
+    2000
+  );
 });
