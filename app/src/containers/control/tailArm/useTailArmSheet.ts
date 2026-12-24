@@ -16,6 +16,7 @@ import {
   horizontalTailAreaM2Atom,
   meanChordMAtom,
   tailArmFtAtom,
+  tailArmMAtom,
   tailConeRootRadiusMAtom,
   tailConeTipRadiusMAtom,
   verticalTailAreaM2Atom,
@@ -106,6 +107,8 @@ export function useTailArmSheet() {
   const rootRadius = useAtomValue(tailConeRootRadiusMAtom);
   const tipRadius = useAtomValue(tailConeTipRadiusMAtom);
 
+  const carriedArm = useAtomValue(tailArmMAtom);
+
   const publishArmFt = useSetAtom(tailArmFtAtom);
   const publishHtArea = useSetAtom(horizontalTailAreaM2Atom);
   const publishVtArea = useSetAtom(verticalTailAreaM2Atom);
@@ -164,46 +167,51 @@ export function useTailArmSheet() {
       };
     };
 
+    const [low, high] = [fraction.low, fraction.high].map(
+      (part) => `${Math.round(part * 100)}%`
+    );
+    const share = low === high ? low : `The middle of ${low} to ${high}`;
+
     return [
       {
         key: "raymer" as const,
-        label: "Raymer · fraction of fuselage",
+        label: "Share of the fuselage length",
         cite: "Raymer p. 160",
-        because: `${fraction.label}. ${fraction.because}`,
+        because: `${share} of the length. ${fraction.because}`,
         result: sizedAt(raymerTailArm(fuselageLength, fraction).arm),
       },
       {
         key: "sadraey" as const,
-        label: "Sadraey · least wetted area aft",
-        cite: "Eq. (6.47)",
+        label: "Least area, without the fin",
+        cite: "Sadraey Eq. (6.47)",
         because:
-          "Gudmundsson's trade with a coarser fuselage: a cone as long as the arm, and no fin in the balance. K_c covers what those assumptions cost.",
+          "Takes the rear fuselage as a cone as long as the arm and leaves the fin out. The correction factor allows for both.",
         result: sizedAt(
           sadraeyTailArm(inputs, fuselageDiameter, view.kc).arm
         ),
       },
       {
         key: "horizontal" as const,
-        label: "Gudmundsson 1 · horizontal tail",
-        cite: "Eq. (11-40)",
+        label: "Least area for the tailplane",
+        cite: "Gudmundsson Eq. (11-40)",
         because:
-          "The arm of least wetted area for the horizontal tail volume alone. The fin is then sized at that arm, as the book directs.",
+          "The least wetted area for the tailplane volume alone. The fin is then sized at that arm.",
         result: sizedAt(horizontalTailSizing(inputs).arm),
       },
       {
         key: "vertical" as const,
-        label: "Gudmundsson 2 · vertical tail",
-        cite: "Eq. (11-48)",
+        label: "Least area for the fin",
+        cite: "Gudmundsson Eq. (11-48)",
         because:
-          "The same trade run for the fin instead, for a design the fin drives. The tailplane is then sized at that arm.",
+          "The least wetted area for the fin volume alone, for a design with a large fin. The tailplane is then sized at that arm.",
         result: sizedAt(verticalTailSizing(inputs).arm),
       },
       {
         key: "combined" as const,
-        label: "Gudmundsson 3 · both surfaces",
-        cite: "Eq. (11-56)",
+        label: "Least area for both",
+        cite: "Gudmundsson Eq. (11-56)",
         because:
-          "Both volumes at once. Use it when the two tail centroids sit close together along the fuselage, which is the conventional arrangement.",
+          "Both volumes at once. Use it when the tailplane and the fin sit at nearly the same place, as on a conventional tail.",
         result: combinedTailSizing(inputs),
       },
     ];
@@ -217,6 +225,8 @@ export function useTailArmSheet() {
     methods,
     chosen,
     fuselageLength,
+    /** The arm the other sheets use, m. */
+    carriedArm,
     view,
     setField: <K extends keyof TailArmView>(field: K, value: TailArmView[K]) =>
       setView((current) => ({ ...current, [field]: value })),
@@ -229,7 +239,7 @@ export function useTailArmSheet() {
     /**
      * Carrying a method forward is what settles the arm. It also publishes the
      * tail areas that arm implies, because the aileron and rudder sheets have
-     * been reading them as seeds from the workbook.
+     * been reading estimates in their place.
      */
     carryForward: (key: MethodKey) => {
       const method = methods.find((entry) => entry.key === key);

@@ -32,7 +32,7 @@ export function TailVolumeDiagram() {
 
       <path d="M185 40 v34 M348 40 v34 M185 46 H348" stroke="currentColor" />
       <path d="M191 42 l-6 4 6 4 M342 42 l6 4 -6 4" fill="none" stroke="currentColor" />
-      <text fontSize="12" textAnchor="middle" x="266" y="36">L_HT</text>
+      <text fontSize="13" textAnchor="middle" x="266" y="36">L_HT</text>
 
       {/* Side view. */}
       <line stroke="currentColor" strokeDasharray="5 4" x1="20" x2="440" y1="230" y2="230" />
@@ -47,9 +47,9 @@ export function TailVolumeDiagram() {
       <circle cx="185" cy="230" r="2.5" />
       <path d="M185 260 v-24 M366 260 v-56 M185 254 H366" stroke="currentColor" />
       <path d="M191 250 l-6 4 6 4 M360 250 l6 4 -6 4" fill="none" stroke="currentColor" />
-      <text fontSize="12" textAnchor="middle" x="276" y="276">L_VT</text>
-      <text fontSize="11" textAnchor="middle" x="185" y="296">wing c/4</text>
-      <text fontSize="11" textAnchor="middle" x="380" y="296">tail c/4</text>
+      <text fontSize="13" textAnchor="middle" x="276" y="276">L_VT</text>
+      <text fontSize="13" textAnchor="middle" x="185" y="296">wing c/4</text>
+      <text fontSize="13" textAnchor="middle" x="380" y="296">tail c/4</text>
     </svg>
   );
 }
@@ -70,12 +70,10 @@ export function TailArmGuide() {
         can be had from a small tail far back or a large tail close in. Moving
         it back costs fuselage: the tail cone’s wetted area grows with the arm
         while the tail’s own falls. The total passes through a minimum, and
-        Gudmundsson’s three methods solve for it. Sadraey solves the same
+        the three least area methods from Gudmundsson solve for it. Sadraey solves the same
         minimum, arguing it as least zero-lift drag rather than least area, but
         models the aft fuselage as a cone exactly as long as the arm and leaves
-        the fin out of the balance. That collapses to one closed form, with an
-        empirical K_c between 1.0 and 1.4 added afterwards to cover the two
-        assumptions. Because K_c only multiplies upward, his answer runs long.
+        the fin out of the balance. That collapses to one closed form, multiplied afterwards by a correction factor between 1.0 and 1.4 to allow for the two assumptions. The factor is never below one, so his arm is usually the longer.
       </p>
       <h3>What the volume coefficients mean</h3>
       <p>
@@ -88,34 +86,26 @@ export function TailArmGuide() {
       <h3>Which method to take</h3>
       <ol>
         <li>
-          Raymer’s fraction is the quickest sanity check and needs only the
-          fuselage length. Use it to see whether an optimised arm is plausible.
+          The share of the fuselage length is the quickest check and needs only that length. Use it to see whether another arm is plausible.
         </li>
         <li>
-          Method 1 or 2 when one surface clearly drives the design — a short
-          coupled aeroplane with a large fin, say.
+          Take the least area for the tailplane or for the fin when that surface clearly drives the design, such as a short aircraft with a large fin.
         </li>
         <li>
-          Method 3 for a conventional tail, where both surfaces sit at nearly
-          the same station.
+          Take the least area for both on a conventional tail, where the two surfaces sit at nearly the same station.
         </li>
         <li>
-          Sadraey as a cross-check on method 3. On a conventional single the
-          two land close together, and a wide gap between them says the fin is
-          carrying more of the balance than his derivation allows for.
+          Use the least area without the fin to check the one for both. On a conventional single-engine aircraft the two are close. A wide gap means the fin matters more than that method allows for.
         </li>
       </ol>
       <p>
-        Gudmundsson asks that one method be settled on and kept to rather than
-        averaged across. The comparison is here to make that choice, not to be
-        split down the middle.
+        Gudmundsson advises choosing one method and keeping to it, not averaging them.
       </p>
       <h3>Limits</h3>
       <p>
-        All of it assumes the fuselage aft of the wing is a frustum and the
+        Every method assumes the fuselage aft of the wing is a frustum and the
         tails are constant-chord surfaces, and none of it accounts for the
-        wetted area removed at the junctures. It is a starting geometry, not a
-        stability result: nothing here says the aeroplane will handle well.
+        wetted area removed at the junctures. The result is a starting geometry. It does not show that the aircraft is stable or handles well.
       </p>
       <p>
         Raymer, <em>Aircraft Design: A Conceptual Approach</em>, ch. 6.
@@ -129,8 +119,8 @@ export function TailVolumeGuide() {
   return (
     <>
       <p>
-        The tail volume coefficient is a non-dimensional measure of how much
-        tail the aeroplane has. It fixes the product of area and arm, not
+        The tail volume coefficient is a dimensionless measure of how much
+        tail the aircraft has. It fixes the product of area and arm, not
         either one on its own.
       </p>
       <TailVolumeDiagram />
@@ -152,7 +142,7 @@ export function TailVolumeGuide() {
       <h3>What it is not</h3>
       <p>
         A tail volume does not establish stability. It reproduces the tails of
-        aeroplanes that turned out acceptable. Gudmundsson’s Eq. (11-35) relates
+        aircraft that turned out acceptable. Gudmundsson’s Eq. (11-35) relates
         V_HT to the stick-fixed neutral point for a wing-and-tail system with no
         fuselage, and notes the fuselage moves that point 0.10–0.15 forward.
       </p>
