@@ -90,6 +90,11 @@ function renderSheet(result: UasSizingResult = SOLVED, store = createStore()) {
   return { store, requests, queryClient, view };
 }
 
+const getConfirm = (label: string) =>
+  screen.getByRole("button", { name: `Confirm ${label}` });
+const queryConfirm = (label: string) =>
+  screen.queryByRole("button", { name: `Confirm ${label}` });
+
 /**
  * Fill the design choices and accept the seeds.
  *
@@ -105,117 +110,112 @@ function fillExample31() {
     }
   });
   screen
-    .queryAllByText("CONFIRM")
+    .queryAllByRole("button", { name: /^Confirm all/ })
     .forEach((button) => fireEvent.click(button));
 }
 
 describe("UasSizing", () => {
-  it("leaves the design choices blank and the technology provisionally seeded", () => {
+  it("leaves the design choices blank and the technology on estimates", () => {
     renderSheet();
 
     const payload = document.getElementById("uas-payloadLb") as HTMLInputElement;
     expect(payload.value).toBe("");
     expect(payload).toBeInvalid();
+    expect(payload).toHaveAttribute("placeholder", "Not set");
 
     // Seeded from a named source, and visibly not yet anybody's decision.
     const structure = document.getElementById(
       "uas-structureFraction"
     ) as HTMLInputElement;
     expect(structure.value).toBe("0.25");
-    expect(screen.getAllByText("PROVISIONAL").length).toBeGreaterThan(0);
-    expect(screen.getByTestId("confirm-structureFraction")).toBeInTheDocument();
+    expect(screen.getAllByText("Estimate.").length).toBeGreaterThan(0);
+    expect(getConfirm("Structure fraction")).toBeInTheDocument();
 
     // A neutral factor is a fact, so it needs no confirming.
     expect(
       (document.getElementById("uas-installFactor") as HTMLInputElement).value
     ).toBe("1");
-    expect(screen.queryByTestId("confirm-installFactor")).toBeNull();
+    expect(queryConfirm("Installation factor")).toBeNull();
 
-    expect(screen.getByText("AWAITING SOLVE")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/This result waits for/);
     expect(screen.queryByTestId("uas-plot")).not.toBeInTheDocument();
   });
 
-  it("says where a seed came from", () => {
+  it("says where an estimate came from", () => {
     renderSheet();
 
     expect(
       openHint(screen.getByTestId("help-uas-structureFraction"))
-    ).toHaveTextContent(/Provisional, from Gundlach Example 3\.1/);
+    ).toHaveTextContent(/The estimate is from Gundlach Example 3\.1/);
   });
 
-  it("will not solve over a blank or an unconfirmed seed", () => {
+  it("does not calculate over a blank or an unconfirmed estimate", () => {
     const { requests } = renderSheet();
 
-    fireEvent.click(screen.getByText("SOLVE"));
     expect(requests).toHaveLength(0);
 
-    const strip = screen.getByRole("alert");
-    expect(strip).toHaveTextContent(/entries are blank: Payload, Avionics/);
-    expect(strip).toHaveTextContent(/provisional entries need confirming/);
+    const waiting = screen.getByRole("status");
+    expect(waiting).toHaveTextContent(/Payload, avionics/);
+    expect(waiting).toHaveTextContent(/structure fraction/);
   });
 
-  it("confirms a whole band at once", () => {
+  it("confirms one estimate and leaves the rest", () => {
     renderSheet();
 
-    fireEvent.click(screen.getByTestId("confirm-all-fractions"));
+    fireEvent.click(getConfirm("Structure fraction"));
 
-    expect(screen.queryByTestId("confirm-structureFraction")).toBeNull();
-    expect(screen.queryByTestId("confirm-subsystemsFraction")).toBeNull();
-    // Other bands are untouched.
-    expect(screen.getByTestId("confirm-liftToDrag")).toBeInTheDocument();
+    expect(queryConfirm("Structure fraction")).toBeNull();
+    expect(getConfirm("Lift to drag")).toBeInTheDocument();
   });
 
-  it("solves Example 3.1 and shows the take-off weight", async () => {
+  it("calculates Example 3.1 and shows the takeoff weight", async () => {
     const { requests } = renderSheet();
     fillExample31();
-    fireEvent.click(screen.getByText("SOLVE"));
 
     await waitFor(() => expect(screen.getByTestId("uas-plot")).toBeInTheDocument());
     expect(requests).toHaveLength(1);
     expect(requests[0].raymer_category).toBe("UAV_Tac_Recce_or_UCAV");
     expect(requests[0].energy.fuel?.bsfc_lb_per_hp_h).toBe(1);
-    expect(screen.getAllByText("776.4").length).toBeGreaterThan(0);
-    expect(screen.getByText("SOLVED")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Takeoff weight comes to 776 lb",
+      })
+    ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("keeps the solve when the reader visits another sheet and comes back", async () => {
+  it("keeps the result when the reader visits another sheet and comes back", async () => {
     const { store, view } = renderSheet();
     fillExample31();
-    fireEvent.click(screen.getByText("SOLVE"));
     await waitFor(() => expect(screen.getByTestId("uas-plot")).toBeInTheDocument());
 
-    // Leaving for 02 SREF unmounts this sheet entirely.
     view.unmount();
     renderSheet(SOLVED, store);
 
     await waitFor(() => expect(screen.getByTestId("uas-plot")).toBeInTheDocument());
-    expect(screen.getByText("SOLVED")).toBeInTheDocument();
     expect(
       (document.getElementById("uas-payloadLb") as HTMLInputElement).value
     ).toBe("100");
   });
 
-  it("asks for a new solve once an entry moves", async () => {
-    renderSheet();
+  it("calculates again once an entry moves", async () => {
+    const { requests } = renderSheet();
     fillExample31();
-    fireEvent.click(screen.getByText("SOLVE"));
-    await waitFor(() => expect(screen.getByText("SOLVED")).toBeInTheDocument());
+    await waitFor(() => expect(requests).toHaveLength(1));
 
     fireEvent.change(document.getElementById("uas-payloadLb")!, {
       target: { value: "120" },
     });
 
-    expect(screen.getByText("SOLVE")).toBeInTheDocument();
+    await waitFor(() => expect(requests).toHaveLength(2));
   });
 
   it("carries the weight and its split forward, with nobody aboard", async () => {
     const { store } = renderSheet();
     fillExample31();
-    fireEvent.click(screen.getByText("SOLVE"));
-    await waitFor(() => expect(screen.getByText(/CARRY 776 LB FORWARD/)).toBeInTheDocument());
 
-    fireEvent.click(screen.getByText(/CARRY 776 LB FORWARD/));
+    fireEvent.click(await screen.findByRole("button", { name: "Use 776 lb" }));
 
     expect(store.get(mtowLbAtom)).toBeCloseTo(776.4);
     expect(store.get(fuelFractionAtom)).toBeCloseTo(0.5212);
@@ -229,47 +229,42 @@ describe("UasSizing", () => {
     // used at all.
     renderSheet();
     fillExample31();
-    fireEvent.click(screen.getByText("SOLVE"));
 
     await waitFor(() => expect(screen.getByTestId("uas-plot")).toBeInTheDocument());
-    expect(screen.getByText("EMPTY WEIGHT CHECK")).toBeInTheDocument();
+    expect(screen.getByText("Empty weight of similar aircraft")).toBeInTheDocument();
     expect(screen.getByText("This design")).toBeInTheDocument();
     expect(screen.getByText("0.350")).toBeInTheDocument();
     expect(screen.getByText("0.576")).toBeInTheDocument();
-    expect(screen.getByText(/23 POINTS LIGHTER THAN THE CLASS/)).toBeInTheDocument();
-    // No second take-off weight is offered any more.
-    expect(screen.queryByText(/Raymer · statistical/)).toBeNull();
+    expect(screen.getByText("23 points lighter than similar aircraft.")).toBeInTheDocument();
   });
 
-  it("says so when Raymer tabulates no row for the category", async () => {
+  it("says so when there is no published figure for the category", async () => {
     renderSheet({ ...SOLVED, empty_weight_check: null });
     fillExample31();
-    fireEvent.click(screen.getByText("SOLVE"));
 
     await waitFor(() => expect(screen.getByTestId("uas-plot")).toBeInTheDocument());
     expect(
-      screen.getByText("RAYMER TABULATES NO ROW FOR THIS CATEGORY")
+      screen.getByText(/There is no published figure for/)
     ).toBeInTheDocument();
   });
 
   it("switching to battery swaps the mission entries", () => {
     renderSheet();
-    fireEvent.click(screen.getByTestId("uas-type-battery"));
+    fireEvent.click(screen.getByRole("button", { name: "Battery" }));
     expect(document.getElementById("uas-specificEnergy")).not.toBeNull();
     expect(document.getElementById("uas-bsfc")).toBeNull();
-    expect(screen.getByText("BATTERY · MISSION")).toBeInTheDocument();
+    expect(screen.getByText("Battery and mission")).toBeInTheDocument();
   });
 
-  it("returns the seeds to provisional on reset", async () => {
+  it("returns the entries to estimates on reset", async () => {
     renderSheet();
     fillExample31();
-    fireEvent.click(screen.getByText("SOLVE"));
     await waitFor(() => expect(screen.getByTestId("uas-plot")).toBeInTheDocument());
 
-    fireEvent.click(screen.getByText("RESET SHEET"));
+    fireEvent.click(screen.getByText("Reset entries"));
 
-    expect(screen.getByText("AWAITING SOLVE")).toBeInTheDocument();
-    expect(screen.getByTestId("confirm-structureFraction")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(getConfirm("Structure fraction")).toBeInTheDocument();
     expect(
       (document.getElementById("uas-payloadLb") as HTMLInputElement).value
     ).toBe("");

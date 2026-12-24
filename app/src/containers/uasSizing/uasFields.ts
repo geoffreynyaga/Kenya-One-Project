@@ -65,7 +65,7 @@ export interface UasFormValues extends Record<NumericField, string> {
  * avionics, how far or how long it flies — is a decision, and a decision is
  * never seeded.
  *
- * A seed is visibly PROVISIONAL and must be confirmed or replaced before the
+ * A seed reads as an estimate and must be confirmed or replaced before the
  * sheet will solve, so no result is ever computed from a number the reader
  * has not looked at.
  *
@@ -81,7 +81,7 @@ export interface Seed {
   /**
    * `book` means a page in `plans/books/` states it. `practice` means it is
    * the middle of the range component datasheets sit in, which is enough to
-   * get a design moving and not enough to publish. Both arrive PROVISIONAL
+   * get a design moving and not enough to publish. Both arrive as estimates
    * and must be confirmed; the distinction is kept so a practice value can
    * never be mistaken for a cited one, and so it can be upgraded when the
    * relevant chapter is available.
@@ -241,7 +241,6 @@ export interface FieldSpec {
   tex?: string;
   /** Optional: may be left blank without the sheet withholding a result. */
   optional?: boolean;
-  step?: string;
 }
 
 export const FIELDS: Record<NumericField, FieldSpec> = {
@@ -250,7 +249,7 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     label: "Payload",
     unit: "lb",
     body: "The weight the mission exists to carry — sensors, stores, cargo. A fixed weight: it does not grow with the aircraft, but every pound of it is multiplied by the weight escalation factor.",
-    typical: "Fig. 3.2: 5–40 % of take-off weight for fixed-wing unmanned aircraft.",
+    typical: "Fig. 3.2: 5–40 % of takeoff weight for fixed-wing unmanned aircraft.",
     cite: "Gundlach Eq. 3.17",
     tex: "W_{PL}",
   },
@@ -265,7 +264,7 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
   },
   otherLb: {
     field: "otherLb",
-    label: "Other fixed",
+    label: "Other fixed weight",
     unit: "lb",
     body: "Any fixed weight not in another group — a mandated lighting system, a recovery parachute. Zero when there is none.",
     cite: "Gundlach Eq. 3.17",
@@ -274,107 +273,96 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
   structureFraction: {
     field: "structureFraction",
     label: "Structure fraction",
-    body: "Wing, fuselage, nacelles and launch or recovery provisions as a fraction of take-off weight, taken from a similar aircraft. The book notes it stays within 10–20 % between a MAV and a HALE despite five orders of magnitude in weight.",
+    body: "Wing, fuselage, nacelles and launch or recovery provisions as a fraction of takeoff weight, taken from a similar aircraft. The book notes it stays within 10–20 % between a MAV and a HALE despite five orders of magnitude in weight.",
     typical: "Examples 3.1 and 3.2: 0.20–0.25. Jet example, p. 67: 0.35.",
     cite: "Gundlach Eq. 3.4",
     tex: "MF_{Struct} = W_{Struct} / W_{TO}",
-    step: "0.01",
   },
   subsystemsFraction: {
     field: "subsystemsFraction",
     label: "Subsystems fraction",
-    body: "Electrical power, environmental control, flight controls, hydraulics and landing gear as a fraction of take-off weight, from a similar aircraft. Enter zero when the avionics entry already covers them, as Example 3.2 does.",
+    body: "Electrical power, environmental control, flight controls, hydraulics and landing gear as a fraction of takeoff weight, from a similar aircraft. Enter zero when the avionics entry already covers them, as Example 3.2 does.",
     typical: "Example 3.1: 0.05. Jet example, p. 67: 0.10.",
     cite: "Gundlach Eq. 3.10",
     tex: "MF_{Subs} = W_{Subs} / W_{TO}",
-    step: "0.01",
   },
   propulsionFraction: {
     field: "propulsionFraction",
     label: "Propulsion fraction",
-    body: "Engine or motor, controller, propeller and their installation as a fraction of take-off weight, entered directly from a similar aircraft.",
+    body: "Engine or motor, controller, propeller and their installation as a fraction of takeoff weight, entered directly from a similar aircraft.",
     typical: "Example 3.2: 0.10 for a micro air vehicle's motor and propeller.",
     cite: "Gundlach Eq. 3.5",
     tex: "MF_{Prop} = W_{Prop} / W_{TO}",
-    step: "0.01",
   },
   aircraftPowerToWeight: {
     field: "aircraftPowerToWeight",
-    label: "Aircraft P/W",
+    label: "Aircraft power to weight",
     unit: "hp/lb",
-    body: "Sea-level static shaft power the aircraft needs per pound of take-off weight, from similar aircraft or a constraint analysis. Sets both the propulsion fraction and the engine rating the solved weight asks for.",
+    body: "Sea-level static shaft power the aircraft needs per pound of takeoff weight, from similar aircraft or a constraint analysis. Sets both the propulsion fraction and the engine rating the solved weight asks for.",
     typical: "Fig. 3.5, reciprocating fixed-wing: 0.04–0.13 hp/lb, 0.08 for a 300–600 lb tactical UAS. 1 hp/lb = 1.644 kW/kg.",
     cite: "Gundlach Eq. 3.6, Fig. 3.5",
     tex: "(P/W_{TO})_{Aircraft}",
-    step: "0.005",
   },
   aircraftThrustToWeight: {
     field: "aircraftThrustToWeight",
-    label: "Aircraft T/W",
-    body: "Sea-level static uninstalled thrust per pound of take-off weight that the performance constraints demand.",
+    label: "Aircraft thrust to weight",
+    body: "Sea-level static uninstalled thrust per pound of takeoff weight that the performance constraints demand.",
     typical: "Jet example, p. 67: 0.33.",
     cite: "Gundlach Eq. 3.9",
     tex: "(T/W_{TO})_{Aircraft}",
-    step: "0.01",
   },
   installFactor: {
     field: "installFactor",
-    label: "Install factor",
+    label: "Installation factor",
     body: "Multiplies the propulsion components for mounts, controls, cooling and everything else that scales with engine power. One means the component ratios already include installation.",
     typical: "≥ 1. Example 3.1 uses 1 with installation folded into the powerplant ratio.",
     cite: "Gundlach Eq. 3.6",
     tex: "f_{Install}",
-    step: "0.01",
   },
   powerplantPowerToWeight: {
     field: "powerplantPowerToWeight",
-    label: "Powerplant P/W",
+    label: "Engine power to weight",
     unit: "hp/lb",
     body: "Rated power per pound of the engine as installed. The engine's weight is the aircraft power divided by this.",
     typical: "Fig. 3.4: two-stroke 1–3 hp/lb, four-stroke and rotary 0.5–1 hp/lb. Example 3.1: 1.0 two-stroke, 0.5 four-stroke.",
     cite: "Gundlach Eq. 3.6, Fig. 3.4",
     tex: "P/W_{Powerplant}",
-    step: "0.05",
   },
   powerplantThrustToWeight: {
     field: "powerplantThrustToWeight",
-    label: "Powerplant T/W",
+    label: "Engine thrust to weight",
     body: "Static thrust per pound of the engine, installed. The engine's weight is the aircraft thrust divided by this.",
     typical: "Jet example, p. 67: 6 installed.",
     cite: "Gundlach Eq. 3.9",
     tex: "T/W_{Powerplant}",
-    step: "0.1",
   },
   propellerPowerToWeight: {
     field: "propellerPowerToWeight",
-    label: "Propeller P/W",
+    label: "Propeller power to weight",
     unit: "hp/lb",
     body: "Power absorbed per pound of propeller. Leave blank when the powerplant ratio already includes the propeller, as Example 3.1 does.",
     cite: "Gundlach Eq. 3.6",
     tex: "P/W_{Propeller}",
     optional: true,
-    step: "0.5",
   },
   motorPowerToWeight: {
     field: "motorPowerToWeight",
-    label: "Motor P/W",
+    label: "Motor power to weight",
     unit: "hp/lb",
     body: "Maximum shaft power per pound of the electric motor. 1 hp/lb is 1.644 kW/kg.",
     typical: "Brushless outrunners commonly 1.5–4 hp/lb (2.5–6.5 kW/kg).",
     cite: "Gundlach Eq. 3.7",
     tex: "P/W_{Motor}",
-    step: "0.1",
   },
   controllerPowerToWeight: {
     field: "controllerPowerToWeight",
-    label: "Controller P/W",
+    label: "Controller power to weight",
     unit: "hp/lb",
     body: "Power handled per pound of the electronic speed controller.",
     typical:
       "Work it from a datasheet: continuous amps x pack volts / 746 gives horsepower, divided by the controller's weight in lb.",
     cite: "Gundlach Eq. 3.7",
     tex: "P/W_{Controller}",
-    step: "0.5",
   },
   fixedWeightLb: {
     field: "fixedWeightLb",
@@ -383,7 +371,6 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     body: "The installed weight of the engine already chosen, including its propeller and mounts. A chosen engine is a fixed weight, not a fraction, so it moves into the numerator.",
     cite: "Gundlach Eq. 3.21",
     tex: "W_{Propulsion}",
-    step: "0.1",
   },
   fixedPowerHp: {
     field: "fixedPowerHp",
@@ -392,7 +379,6 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     body: "Rated sea-level shaft power of the chosen engine, times the engine count. Compared against what the solved weight needs.",
     cite: "Gundlach Fig. 3.6",
     tex: "P_{Installed}",
-    step: "0.1",
   },
   fixedThrustLbf: {
     field: "fixedThrustLbf",
@@ -401,16 +387,14 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     body: "Static thrust of the chosen engines together. Compared against what the solved weight needs.",
     cite: "Gundlach Fig. 3.6",
     tex: "T_{Installed}",
-    step: "1",
   },
   energyFraction: {
     field: "energyFraction",
     label: "Energy fraction",
-    body: "Fuel or battery as a fraction of take-off weight, entered directly instead of from a mission.",
+    body: "Fuel or battery as a fraction of takeoff weight, entered directly instead of from a mission.",
     typical: "Example 3.2: 0.20 battery.",
     cite: "Gundlach Eq. 3.11",
     tex: "MF_{Energy} = W_{Energy} / W_{TO}",
-    step: "0.01",
   },
   rangeNm: {
     field: "rangeNm",
@@ -419,7 +403,6 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     body: "Distance the sizing segment covers. One segment; a multi-segment mission is the product of its segment fractions, Eq. 3.23.",
     cite: "Gundlach Eq. 3.25, 3.33, 3.54",
     tex: "R",
-    step: "1",
   },
   enduranceH: {
     field: "enduranceH",
@@ -429,7 +412,6 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     typical: "Example 3.1: a single 24 h loiter.",
     cite: "Gundlach Eq. 3.27, 3.35, 3.52",
     tex: "E",
-    step: "0.5",
   },
   airspeedKt: {
     field: "airspeedKt",
@@ -439,16 +421,14 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     typical: "Example 3.1 arithmetic: 90 kt (the prose says 70).",
     cite: "Gundlach Eq. 3.27",
     tex: "V",
-    step: "1",
   },
   liftToDrag: {
     field: "liftToDrag",
-    label: "Lift-to-drag",
+    label: "Lift to drag",
     body: "L/D at the segment condition. Use the estimate below from wetted aspect ratio when nothing better is known; the maximum applies only if the aircraft actually flies at that point.",
     typical: "Example 3.1: 15 in the loiter. Fig. 3.8: 10–20 for propeller aircraft at wetted aspect ratios of 1–3.",
     cite: "Gundlach Eq. 3.24, 3.58",
     tex: "L/D",
-    step: "0.5",
   },
   loadFactor: {
     field: "loadFactor",
@@ -457,36 +437,32 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     typical: "1.00–1.15 for many UAS.",
     cite: "Gundlach p. 70",
     tex: "f_{Load}",
-    step: "0.01",
   },
   bsfc: {
     field: "bsfc",
-    label: "BSFC",
+    label: "Fuel consumption",
     unit: "lb/hp/h",
     body: "Brake specific fuel consumption at the segment power setting. Divided by 325.87 nm·lb/hp·h to become fuel per pound of thrust per nautical mile.",
     typical: "Example 3.1: 1.0 two-stroke, 0.5 four-stroke. Fig. 3.4 engines: 0.4–1.2.",
     cite: "Gundlach Eq. 3.25",
     tex: "BSFC",
-    step: "0.05",
   },
   propellerEfficiency: {
     field: "propellerEfficiency",
-    label: "ηp",
+    label: "Propeller efficiency",
     body: "Propeller efficiency at the segment condition.",
     typical: "0.6–0.85. Example 3.1 arithmetic: 0.6 (the prose says 0.7).",
     cite: "Gundlach Eq. 3.24",
     tex: "\\eta_p",
-    step: "0.01",
   },
   tsfc: {
     field: "tsfc",
-    label: "TSFC",
+    label: "Fuel consumption",
     unit: "1/h",
     body: "Thrust specific fuel consumption — pounds of fuel per pound of thrust per hour — at the segment condition.",
     typical: "Small turbojets 1.0–1.5; turbofans 0.4–0.8.",
     cite: "Gundlach Eq. 3.32",
     tex: "TSFC",
-    step: "0.05",
   },
   specificEnergy: {
     field: "specificEnergy",
@@ -496,16 +472,14 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     typical: "Lithium-polymer packs 150–250 Wh/kg.",
     cite: "Gundlach Eq. 3.38, 3.48",
     tex: "E_{Spec}",
-    step: "5",
   },
   batteryEfficiency: {
     field: "batteryEfficiency",
-    label: "η battery",
+    label: "Battery efficiency",
     body: "Fraction of the stored energy that reaches the terminals; the rest is heating from internal resistance at the discharge current.",
     typical: "0.90–0.98.",
     cite: "Gundlach Eq. 3.37",
     tex: "\\eta_{Batt}",
-    step: "0.01",
   },
   usableFraction: {
     field: "usableFraction",
@@ -514,61 +488,54 @@ export const FIELDS: Record<NumericField, FieldSpec> = {
     typical: "0.7–0.9 for lithium chemistries.",
     cite: "Gundlach Eq. 3.37",
     tex: "f_{Usable}",
-    step: "0.01",
   },
   motorEfficiency: {
     field: "motorEfficiency",
-    label: "η motor",
+    label: "Motor efficiency",
     body: "Electric motor efficiency at the segment power.",
     typical: "0.80–0.92.",
     cite: "Gundlach Eq. 3.43",
     tex: "\\eta_{motor}",
-    step: "0.01",
   },
   controllerEfficiency: {
     field: "controllerEfficiency",
-    label: "η ESC",
+    label: "Controller efficiency",
     body: "Electronic speed controller efficiency.",
     typical: "0.90–0.98.",
     cite: "Gundlach Eq. 3.43",
     tex: "\\eta_{ESC}",
-    step: "0.01",
   },
   gearboxEfficiency: {
     field: "gearboxEfficiency",
-    label: "η gearbox",
+    label: "Gearbox efficiency",
     body: "Gearbox efficiency between motor and propeller. One for a direct drive.",
     cite: "Gundlach Eq. 3.43",
     tex: "\\eta_{gear}",
-    step: "0.01",
   },
   distributionEfficiency: {
     field: "distributionEfficiency",
-    label: "η distribution",
+    label: "Wiring efficiency",
     body: "Loss in the wiring and power distribution between battery and controller. One when it is negligible.",
     cite: "Gundlach Eq. 3.43",
     tex: "\\eta_{Dist}",
-    step: "0.01",
   },
   wettedAspectRatio: {
     field: "wettedAspectRatio",
-    label: "Wetted AR",
+    label: "Wetted aspect ratio",
     body: "Span squared over the total exposed surface area — not the planform. The one geometric parameter the book finds max L/D tracks, whatever the configuration.",
     typical: "Fig. 3.8: propeller aircraft 1–3, jets 1–5, gliders 5–12.",
     cite: "Gundlach Eq. 3.57",
     tex: "AR_{Wet} = b^2 / S_{Wet}",
     optional: true,
-    step: "0.1",
   },
   frictionOverSpan: {
     field: "frictionOverSpan",
-    label: "Cf / e",
+    label: "Friction over efficiency",
     body: "Mean skin-friction coefficient on the wetted area over the calibration factor e. Pick the Fig. 3.8 curve the design's refinement matches.",
     typical: "Fig. 3.8 curves: 0.002 (gliders), 0.005 (jets), 0.010 (propeller aircraft).",
     cite: "Gundlach Eq. 3.58",
     tex: "C_f / e",
     optional: true,
-    step: "0.001",
   },
 };
 
@@ -647,25 +614,25 @@ export function activeFields(values: UasFormValues): NumericField[] {
 }
 
 export const PROPULSION_TYPES: Array<{ value: UasPropulsionType; label: string }> = [
-  { value: "reciprocating", label: "PISTON / TURBOPROP" },
-  { value: "battery", label: "BATTERY ELECTRIC" },
-  { value: "jet", label: "JET" },
+  { value: "reciprocating", label: "Piston or turboprop" },
+  { value: "battery", label: "Battery" },
+  { value: "jet", label: "Jet" },
 ];
 
 export const PROPULSION_MODES: Array<{ value: PropulsionMode; label: string }> = [
-  { value: "rubber", label: "FROM P/W" },
-  { value: "direct", label: "FRACTION" },
-  { value: "fixed", label: "FIXED ENGINE" },
+  { value: "rubber", label: "Power to weight" },
+  { value: "direct", label: "Fraction" },
+  { value: "fixed", label: "Chosen engine" },
 ];
 
 export const ENERGY_MODES: Array<{ value: EnergyMode; label: string }> = [
-  { value: "mission", label: "FROM MISSION" },
-  { value: "direct", label: "FRACTION" },
+  { value: "mission", label: "Mission" },
+  { value: "direct", label: "Fraction" },
 ];
 
 export const OBJECTIVES: Array<{ value: UasMissionObjective; label: string }> = [
-  { value: "endurance", label: "ENDURANCE" },
-  { value: "range", label: "RANGE" },
+  { value: "endurance", label: "Endurance" },
+  { value: "range", label: "Range" },
 ];
 
 /** The seed behind an entry, when it has one. */
