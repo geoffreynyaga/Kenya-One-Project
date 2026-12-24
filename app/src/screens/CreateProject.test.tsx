@@ -94,41 +94,39 @@ test("requires a project name before showing the category catalogue", async () =
   const user = userEvent.setup();
   renderCreateProject();
 
-  expect(screen.getByRole("heading", { name: "Name this project" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "CONTINUE →" })).toBeDisabled();
-  expect(screen.getByRole("link", { name: "OSTRICH" })).toHaveAttribute("href", "/");
-  expect(screen.getByText("NAME REQUIRED")).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "Name this aircraft" })
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Choose a category" })
+  ).toBeDisabled();
 
-  await user.type(screen.getByLabelText("PROJECT NAME"), "  Kestrel  ");
-  await user.click(screen.getByRole("button", { name: "CONTINUE →" }));
+  await user.type(screen.getByLabelText("Name this aircraft"), "  Kestrel  ");
+  await user.click(screen.getByRole("button", { name: "Choose a category" }));
 
   expect(
-    await screen.findByRole("heading", { name: "Select an aircraft category" })
+    await screen.findByRole("heading", { name: "What kind of aircraft is Kestrel?" })
   ).toBeVisible();
   expect(screen.getAllByRole("radio")).toHaveLength(16);
   expect(
     screen.getByText(/Unmanned categories are sized by fixed weights and mass fractions/i)
   ).toBeVisible();
-  expect(screen.getByText("PROJECT ·").parentElement).toHaveTextContent(
-    "PROJECT · KESTREL"
-  );
 });
 
 test("creates the current design from the selected category", async () => {
   const user = userEvent.setup();
   const store = renderCreateProject();
 
-  await user.type(screen.getByLabelText("PROJECT NAME"), "Swift UAS");
-  await user.click(screen.getByRole("button", { name: "CONTINUE →" }));
+  await user.type(screen.getByLabelText("Name this aircraft"), "Swift UAS");
+  await user.click(screen.getByRole("button", { name: "Choose a category" }));
   await screen.findByRole("radio", { name: /Small UAV/i });
 
   const smallUav = screen.getByRole("radio", { name: /Small UAV/i });
   await user.click(smallUav);
 
   expect(smallUav).toHaveAttribute("aria-checked", "true");
-  expect(screen.getByText("CLASS · UAV SMALL")).toBeVisible();
 
-  await user.click(screen.getByRole("button", { name: "CREATE SHEET SET →" }));
+  await user.click(screen.getByRole("button", { name: "Create aircraft" }));
 
   await waitFor(() =>
     expect(screen.getByTestId("location")).toHaveTextContent(
@@ -159,12 +157,12 @@ test("does not substitute categories when the catalogue is unavailable", async (
   );
 
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("PROJECT NAME"), "Offline design");
-  await user.click(screen.getByRole("button", { name: "CONTINUE →" }));
+  await user.type(screen.getByLabelText("Name this aircraft"), "Offline design");
+  await user.click(screen.getByRole("button", { name: "Choose a category" }));
 
   expect(
-    await screen.findByText("AIRCRAFT CATEGORIES UNAVAILABLE")
+    await screen.findByText(/categories could not be loaded/)
   ).toBeVisible();
   expect(screen.queryAllByRole("radio")).toHaveLength(0);
-  expect(screen.getByRole("button", { name: "CREATE SHEET SET →" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create aircraft" })).toBeDisabled();
 });

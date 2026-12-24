@@ -3,7 +3,7 @@ import { toText, type NumberField } from "../model/fields";
 import { NAIROBI, type Place } from "../model/mapOrigin";
 import { OUTBOUND_KM, RETURN_KM } from "../model/rangeFields";
 import { DragPart, useHeldScale } from "./DragPart";
-import { niceStep } from "./niceStep";
+import { niceStep } from "../../components/chart/niceStep";
 import { ViewBar, ViewChoice, ViewToggles } from "./ViewBar";
 
 const W = 900,

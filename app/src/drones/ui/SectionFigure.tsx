@@ -7,7 +7,7 @@ import {
   type ShapedBody,
 } from "../model/sectionEdits";
 import { DragPart, Grip, useHeldScale } from "./DragPart";
-import { niceStep } from "./niceStep";
+import { niceStep } from "../../components/chart/niceStep";
 
 const SIZE = 460;
 const MARGIN = 62;

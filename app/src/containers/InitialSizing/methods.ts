@@ -7,7 +7,10 @@
  * Copyright (c) 2020 KENYA ONE PROJECT
  */
 
+import type { WeightMethod } from "../../components/chart/WeightChart";
 import tokens from "../../design-tokens";
+import { toNumber } from "./format";
+import type { ServerData } from "./types";
 
 export type MethodName = "Raymer" | "Gudmundsson" | "Roskam" | "Sadraey";
 
@@ -67,3 +70,20 @@ export const DEFAULT_METHOD: MethodName = "Raymer";
 
 export const isMethodName = (value: unknown): value is MethodName =>
   METHODS.some((method) => method.name === value);
+
+const CHART_DASH: Partial<Record<MethodName, string>> = {
+  Gudmundsson: "8 5",
+  Sadraey: "2 5",
+};
+
+/** The methods a solve answered, ready to draw. Empty until there is one. */
+export function solvedMethods(
+  data: ServerData
+): (WeightMethod & { name: MethodName })[] {
+  return METHODS.flatMap(({ name, curve, intersect }) => {
+    const weight = toNumber(data[intersect]);
+    const points = data[curve];
+    if (weight === undefined || !points) return [];
+    return [{ name, weight, curve: points, dash: CHART_DASH[name] }];
+  });
+}

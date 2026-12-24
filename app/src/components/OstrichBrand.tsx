@@ -1,6 +1,12 @@
 import mark from "../../../brand/ostrich-header.svg?inline";
 
-export default function OstrichBrand({ dark = false }: { dark?: boolean }) {
+export default function OstrichBrand({
+  dark = false,
+  markOnly = false,
+}: {
+  dark?: boolean;
+  markOnly?: boolean;
+}) {
   return (
     <>
       <span
@@ -12,9 +18,11 @@ export default function OstrichBrand({ dark = false }: { dark?: boolean }) {
           mask: `url("${mark}") center / contain no-repeat`,
         }}
       />
-      <span className="font-mono text-meta font-medium tracking-[.2em]">
-        OSTRICH
-      </span>
+      {markOnly ? null : (
+        <span className="text-[20px] font-semibold tracking-[-0.01em]">
+          Ostrich
+        </span>
+      )}
     </>
   );
 }

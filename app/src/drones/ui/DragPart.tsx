@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { niceStep } from "./niceStep";
+import { niceStep } from "../../components/chart/niceStep";
 
 /** Where the pointer is, in the units of the drawing it is over. */
 function pointIn(part: SVGGElement, clientX: number, clientY: number) {
