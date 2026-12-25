@@ -1,3 +1,5 @@
+import { CHOICE_OPTION, CHOICE_TRACK } from "../choiceOption";
+
 /** One of a few options, all in view. */
 export function Choice<Value extends string>({
   label,
@@ -21,7 +23,7 @@ export function Choice<Value extends string>({
       <div
         role="group"
         aria-label={label}
-        className="flex flex-wrap gap-0.5 rounded-md bg-studio-fill p-0.5"
+        className={`flex flex-wrap gap-0.5 rounded-md p-0.5 ${CHOICE_TRACK}`}
       >
         {options.map((option) => (
           <button
@@ -29,7 +31,7 @@ export function Choice<Value extends string>({
             type="button"
             aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
-            className="min-h-[32px] rounded px-2.5 py-1 text-ink-body hover:bg-studio-rule hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:bg-ink aria-pressed:text-white"
+            className={`min-h-[32px] rounded px-2.5 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${CHOICE_OPTION}`}
           >
             {option.label}
           </button>

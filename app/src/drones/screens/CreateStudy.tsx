@@ -76,7 +76,7 @@ export function CreateStudy() {
             selected={design}
             onSelect={setDesign}
             action={
-              <Button primary type="submit" disabled={create.isPending}>
+              <Button go type="submit" disabled={create.isPending}>
                 Create study →
               </Button>
             }

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 const BASE =
   "inline-flex min-h-[34px] items-center justify-center rounded-md px-3.5 py-1.5 text-copy font-medium no-underline transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-studio-fill disabled:text-ink-muted";
 const PRIMARY = `${BASE} bg-ink text-white hover:bg-ink-body active:bg-ink`;
+const GO = `${BASE} bg-attention text-ink hover:bg-attention-hover active:bg-attention`;
 const PLAIN = `${BASE} bg-studio-fill text-ink hover:bg-studio-rule active:bg-studio-fill`;
 
 export const SELECT =
@@ -15,13 +16,19 @@ export const VALUE_INPUT =
 
 export function Button({
   primary = false,
+  go = false,
   className = "",
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  primary?: boolean;
+  /** The one pending action. At most one on a screen. */
+  go?: boolean;
+}) {
+  const plainOrInk = primary ? PRIMARY : PLAIN;
   return (
     <button
       type="button"
-      className={`${primary ? PRIMARY : PLAIN} ${className}`}
+      className={`${go ? GO : plainOrInk} ${className}`}
       {...rest}
     />
   );

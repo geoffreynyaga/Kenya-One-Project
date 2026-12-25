@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
 import { frame, uprightSeating, type CabinGeometry } from "./fuselage";
 interface CabinProps {
   scene: CabinGeometry;
@@ -46,12 +47,14 @@ export function Cabin({ scene, view, onSelect }: CabinProps) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-2 lg:bottom-[144px] lg:top-[114px]">
       {rows.length > 1 && (
-        <div className="flex flex-wrap justify-center gap-1">
+        <div
+          className={`flex flex-wrap justify-center gap-0.5 rounded-lg p-1 ${CHOICE_TRACK}`}
+        >
           {rows.map((i) => (
             <button
               key={i}
               type="button"
-              className="rounded-md bg-studio-panel px-3 py-2 font-medium aria-pressed:bg-ink aria-pressed:text-white"
+              className={`rounded-md px-3 py-2 ${CHOICE_OPTION}`}
               aria-pressed={row === i}
               onClick={() => setRow(i)}
             >

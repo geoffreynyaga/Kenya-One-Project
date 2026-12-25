@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
 import { PAGE_BUTTON, PAGE_FOCUS } from "../../components/pageButton";
 import { downloadJson } from "../../drones/ui/download";
 import {
@@ -78,7 +79,7 @@ function DesignCard({
           <div
             role="group"
             aria-label={`${design.name} view`}
-            className="flex gap-[3px] rounded-md bg-studio-trough p-[3px]"
+            className={`flex gap-[3px] rounded-md p-[3px] ${CHOICE_TRACK}`}
           >
             {design.views.map((view, index) => (
               <button
@@ -86,11 +87,7 @@ function DesignCard({
                 type="button"
                 aria-pressed={viewIndex === index}
                 onClick={() => setViewIndex(index)}
-                className={`min-h-[38px] flex-1 rounded-[5px] px-3 text-[14px] font-medium transition-colors ${PAGE_FOCUS} ${
-                  viewIndex === index
-                    ? "bg-ink text-white"
-                    : "text-ink-body hover:bg-studio-rule"
-                }`}
+                className={`min-h-[38px] flex-1 rounded-[5px] px-3 text-[14px] font-medium transition-colors ${PAGE_FOCUS} ${CHOICE_OPTION}`}
               >
                 {view.label}
               </button>
@@ -223,7 +220,7 @@ export default function Gallery() {
           <div
             role="group"
             aria-label="Filter by type"
-            className="flex gap-[3px] rounded-lg bg-studio-trough p-[3px]"
+            className={`flex gap-[3px] rounded-lg p-[3px] ${CHOICE_TRACK}`}
           >
             {(
               [
@@ -237,11 +234,7 @@ export default function Gallery() {
                 type="button"
                 aria-pressed={typeFilter === value}
                 onClick={() => updateParams(value, "all")}
-                className={`min-h-[38px] rounded-md px-4 font-medium transition-colors ${PAGE_FOCUS} ${
-                  typeFilter === value
-                    ? "bg-ink text-white"
-                    : "text-ink-body hover:bg-studio-rule"
-                }`}
+                className={`min-h-[38px] rounded-md px-4 font-medium transition-colors ${PAGE_FOCUS} ${CHOICE_OPTION}`}
               >
                 {label}
               </button>
@@ -252,17 +245,13 @@ export default function Gallery() {
         <div
           role="group"
           aria-label="Filter by form"
-          className="flex flex-wrap items-center gap-2"
+          className={`flex w-fit flex-wrap gap-[3px] rounded-lg p-[3px] ${CHOICE_TRACK}`}
         >
           <button
             type="button"
             aria-pressed={activeForm === "all"}
             onClick={() => updateParams(typeFilter, "all")}
-            className={`min-h-[44px] rounded-lg px-3.5 text-[14px] font-medium transition-colors ${PAGE_FOCUS} ${
-              activeForm === "all"
-                ? "bg-ink text-white"
-                : "bg-studio-panel text-ink-body hover:bg-studio-trough"
-            }`}
+            className={`min-h-[38px] rounded-md px-3.5 text-[14px] font-medium transition-colors ${PAGE_FOCUS} ${CHOICE_OPTION}`}
           >
             All forms
           </button>
@@ -272,11 +261,7 @@ export default function Gallery() {
               type="button"
               aria-pressed={activeForm === form}
               onClick={() => updateParams(typeFilter, form)}
-              className={`min-h-[44px] rounded-lg px-3.5 text-[14px] font-medium transition-colors ${PAGE_FOCUS} ${
-                activeForm === form
-                  ? "bg-ink text-white"
-                  : "bg-studio-panel text-ink-body hover:bg-studio-trough"
-              }`}
+              className={`min-h-[38px] rounded-md px-3.5 text-[14px] font-medium transition-colors ${PAGE_FOCUS} ${CHOICE_OPTION}`}
             >
               {formatFormLabel(form)}
             </button>

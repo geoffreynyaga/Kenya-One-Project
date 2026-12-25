@@ -18,7 +18,7 @@ Ostrich is one product with two workspaces: general aviation and drones. They sh
 | Fill | `#ECEAE5` | `studio.fill` | Quiet buttons, selects, tracks, dividers inside panels |
 | Trough | `#E6E4DF` | new: `studio.trough` | Behind segmented controls and example pickers on the canvas |
 | Rule | `#DCDAD4` | new: `studio.rule` | Chart gridlines and page dividers |
-| Ink | `#14171A` | `ink` | Text, primary buttons, selected state, your design's line and point |
+| Ink | `#14171A` | `ink` | Text, primary buttons, the current page in navigation, your design's line and point |
 | Body | `#3F454B` | `ink.body` | Paragraphs, unselected navigation |
 | Muted | `#5A6068` | `ink.muted` | Units, notes, axis labels, comparison lines |
 | Yellow | `#F5C400` | new: `attention` | Waiting on you |
@@ -30,7 +30,7 @@ Ostrich is one product with two workspaces: general aviation and drones. They sh
 
 ### Yellow and red each mean one thing
 
-- **Yellow means it is your move.** Use it for estimates to confirm, a result ready to carry to later sheets, and the first action on the landing page. Text on yellow is ink, never white. Allow one yellow button per screen.
+- **Yellow means it is your move.** Use it for estimates to confirm, a result ready to carry to later sheets, the button that creates or names a study, and the first action on the landing page. Text on yellow is ink, never white. Allow one yellow button per screen.
 - **Red means a limit or a failure.** Use it for stall limits, a part outside the wing, or a failed endurance check. Never use it for a button, an estimate, a selected item, the design point, a date or decoration.
 - Colour never carries the meaning alone. Pair it with a word, a count or a shape.
 
@@ -96,9 +96,9 @@ Both workspaces use the same shell.
 
 **Buttons.** Yellow for the one pending action. Ink for a primary action. Fill for everything else. Say what happens: "Use 5,543 lb", not "Carry forward". Minimum height is 44px on pages and 32px in the workspace.
 
-**One choice from several.** Trough background, with ink behind the selected item. Example pickers use white behind the selected item, because the drawing below already shows the choice.
+**One choice from several.** Trough background, with the selected item raised in white with medium-weight ink text. Never put ink or yellow behind it, because those mark buttons. The classes are in `components/choiceOption.ts`.
 
-**Switches that combine.** Dimensions and Propellers can both be on, so they use fill, not ink. Ink always means exactly one is chosen.
+**Switches that combine.** Dimensions and Propellers can both be on, so they sit on a panel with fill behind each one that is on. A trough always means exactly one is chosen.
 
 **Choice cards.** An outline drawing of the aircraft from above, nose up, then a name and one plain line. The selected card has a 2px ink outline.
 
