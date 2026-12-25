@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
@@ -47,6 +48,7 @@ function seoSiteUrlPlugin(siteUrl: string): Plugin {
   };
 }
 
+const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const siteUrl = normalizeSiteUrl(process.env.VITE_SITE_URL);
 
 export default defineConfig({
@@ -58,6 +60,10 @@ export default defineConfig({
     // tauri.conf.json names this port as devUrl.
     port: 3000,
     strictPort: true,
+    // OstrichBrand.tsx imports brand/ostrich-header.svg from the repo root.
+    fs: {
+      allow: [REPO_ROOT],
+    },
   },
   build: {
     // tauri.conf.json names this directory as frontendDist.

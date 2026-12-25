@@ -1,8 +1,6 @@
 /**
- * Initial unmanned-aircraft sizing — request and response shapes.
- *
- * Mirrors `aircraft_design/uas_sizing/contracts.py`. Field names are the
- * dataclass names, so the two sides can be compared line for line.
+ * Initial unmanned-aircraft sizing — request and response shapes for
+ * `src/compute/uasSizing.ts`.
  */
 
 export type UasPropulsionType = "reciprocating" | "jet" | "battery";

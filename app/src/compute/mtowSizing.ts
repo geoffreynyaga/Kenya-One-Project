@@ -1,10 +1,6 @@
 /**
  * Crewed aircraft iterative MTOW sizing across four textbook methods
  * (Raymer, Gudmundsson, Roskam, and Sadraey).
- *
- * Ported from `CORE/engines/Try_GA_Sizing.py` and
- * `accounts/api/serializers.py` so both the web app and Tauri desktop shell
- * solve locally without Django.
  */
 
 import { z } from "zod";
@@ -32,13 +28,13 @@ const PLOT_SAMPLE_COUNT = 401;
 const MAX_MTOW_LBF = 10_000_000;
 
 /**
- * Baseline cruise/fuel parameters from `CORE/engines/prerequisitesEngine.py`.
+ * Baseline cruise/fuel parameters for the MTOW sizing solver.
  * `ldMax` defaults to 13 only when a caller omits it.
  */
 const DEFAULT_LD_MAX = 13;
 const DEFAULT_CBHP = 0.4;
 const DEFAULT_FUEL_ALLOWANCE_PERCENT = 5;
-/** Exact conversion factor used in `Try_GA_Sizing.py` for cruise-fraction parity. */
+/** Exact conversion factor retained for cruise-fraction parity. */
 const FT_PER_KM_SIZING = 3280.8399;
 
 const MTOW_FIELD_SET = new Set<string>([

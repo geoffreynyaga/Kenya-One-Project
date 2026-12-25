@@ -1,7 +1,5 @@
 /**
- * Initial unmanned-aircraft sizing by linear mass fractions.
- *
- * Ported from `aircraft_design/uas_sizing/calculate.py` (Gundlach,
+ * Initial unmanned-aircraft sizing by linear mass fractions (Gundlach,
  * *Designing Unmanned Aircraft Systems*, AIAA 2012, chapter 3).
  *
  * Equation provenance:

@@ -7,9 +7,8 @@
  * weights, and the cruise lift coefficient.
  *
  * The constraint sweep is deliberately absent. Those four curves are
- * transcendental — the take-off column has a pole — and they are what the
- * workbook-parity tests in `aircraft_design/sref` guard, so they stay on the
- * server.
+ * transcendental — the take-off column has a pole — and live in
+ * `src/compute/srefSizing.ts` with their workbook-parity tests.
  */
 
 import { SrefEngineSpec } from "../../api/srefDesign";

@@ -11,7 +11,7 @@ import {
 
 /**
  * The workbook's own curves either side of the stall limit, from
- * `aircraft_design/sref` at the default inputs.
+ * `src/compute/srefSizing.ts` at the default inputs.
  */
 const curves: SrefCurvePoint[] = [
   { wing_loading: 20, wp_vmax: 10.670738984542657, wp_takeoff: 10.591090504674812, wp_climb: 10.453481679267414, wp_ceiling: 14.50232001975658 },

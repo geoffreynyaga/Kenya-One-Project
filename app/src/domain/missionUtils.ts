@@ -9,14 +9,10 @@
  * imports no stage and every stage imports it, so these can never close a
  * stage cycle.
  *
- * Split decision (frontend vs Python): every function here is closed-form —
- * one expression, no iteration, no transcendental sweep like the Sref
- * take-off column's exp() — so per the data-flow rules they run in the
- * browser and the figures recompute live. Python owns this sheet's *inputs*
- * eventually: V_LOF, CD_TO, CL_TO, climb speed and eta_p_alt are cached
- * seeds from the external take-off/climb workbooks (`[1]take-off`,
- * `[1]climb`), and when those workbooks are ported they become API-fed
- * values and the seeds go away. The sweep itself stays client-side.
+ * Every function here is closed-form — one expression, no iteration — so the
+ * figures recompute live. V_LOF, CD_TO, CL_TO, climb speed and eta_p_alt start
+ * as seeded inputs from the external take-off/climb workbooks (`[1]take-off`,
+ * `[1]climb`) until their owning stages supply them directly.
  *
  * Formula provenance is the "PERFORMANCE SIZING " sheet cell in
  * `spreadsheets/1. initial sizing.xlsx` unless a book is cited.

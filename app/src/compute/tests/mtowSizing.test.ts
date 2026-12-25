@@ -4,7 +4,7 @@ import { MtowSizingError } from "../../api/mtowSizing";
 import { getEmptyWeightConstants } from "../../data/aircraftTypes";
 import { calculateMtowSizing } from "../mtowSizing";
 
-describe("calculateMtowSizing parity with Python Try_GA_Sizing", () => {
+describe("calculateMtowSizing", () => {
   it("solves independently of the requested plot range and emits a range warning", () => {
     const result = calculateMtowSizing({
       yAxisLimits: [3000, 6000],

@@ -3,11 +3,9 @@
  * pull at each airspeed before it stalls, and where the structural limit caps
  * that curve off.
  *
- * Split decision (frontend vs Python): closed-form throughout — two parabolas
- * clipped by two horizontal limits — so it runs in the browser and the diagram
- * redraws live. Python's role is the cruise speed, which the workbook reads
- * from `[1]take-off` B16 and which arrives as a seed until that sheet is
- * ported.
+ * Closed-form throughout — two parabolas clipped by two horizontal limits — so
+ * the diagram redraws live. Cruise speed arrives as a seed until its owning
+ * stage supplies it.
  *
  * This stage is a source: the ultimate and landing load factors on C4 and C5
  * are what Detailed Weights reads for every one of its component equations.

@@ -1,8 +1,5 @@
 /**
  * Pure constraint-analysis calculations from the Sref and Power Sizing model.
- *
- * Ported from `aircraft_design/sref/calculate.py` so both the web app and
- * Tauri desktop shell compute locally without Django.
  */
 
 import { z } from "zod";

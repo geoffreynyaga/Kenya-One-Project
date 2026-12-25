@@ -2,14 +2,10 @@
  * Orchestrates the Performance Sizing sheet's sweep and verdict over the
  * reusable constraint utilities in `domain/missionUtils`.
  *
- * Split decision (frontend vs Python): every formula here is closed-form —
- * one expression, no iteration, nothing transcendental like the Sref
- * take-off column's exp() — so per the data-flow rules it runs in the
- * browser and the figures recompute live. Python's future role on this
- * sheet is the *inputs*: V_LOF, CD_TO, CL_TO, climb speed and eta_p are
- * cached seeds from the external take-off/climb workbooks (`[1]take-off`,
- * `[1]climb`), and once those workbooks are ported they arrive through the
- * API and the seeds go away. The sweep itself stays client-side.
+ * Every formula here is closed-form — one expression, no iteration — so the
+ * figures recompute live. V_LOF, CD_TO, CL_TO, climb speed and eta_p arrive as
+ * seeded inputs from the external take-off/climb workbooks (`[1]take-off`,
+ * `[1]climb`) until those stages are wired in directly.
  *
  * This stage is a sink (domain/stages): it reads the shared quantities and
  * exports nothing another stage needs.

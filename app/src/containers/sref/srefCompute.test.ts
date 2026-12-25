@@ -4,7 +4,7 @@ import { computeLocal, recommendEngines } from "./srefCompute";
 /**
  * The workbook figures for the quantities this sheet keeps to itself. The
  * shared ones are asserted in `domain/atoms.test.ts`, and both files use the
- * same numbers as `aircraft_design/sref/tests/test_calculate.py` — two
+ * same numbers as `src/compute/tests/srefSizing.test.ts` — two
  * implementations of the same formulas drift, and this fixture is what stops
  * them.
  */

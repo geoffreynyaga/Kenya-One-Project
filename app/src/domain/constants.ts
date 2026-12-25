@@ -52,10 +52,9 @@ export const SPEED_OF_SOUND_MPS = 340.29;
 export const AVGAS_LB_PER_GAL = 5.87;
 
 /**
- * What the sizing service assumes a person and their luggage weigh. These
- * mirror `CORE/engines/prerequisitesEngine.py`, which is what the solved MTOW
- * was built from — a sheet that disagrees with them is not describing the same
- * aeroplane the service sized.
+ * What the MTOW sizing solver (`src/compute/mtowSizing.ts`) assumes a person
+ * and their luggage weigh. A sheet that disagrees with them is not describing
+ * the same aeroplane the solver sized.
  */
 export const PASSENGER_WEIGHT_LB = 180;
 export const CREW_WEIGHT_LB = 200;

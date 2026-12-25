@@ -3,9 +3,9 @@
  * carry, the shear the web has to carry, the bending the spar caps have to
  * carry, and what the resulting structure weighs.
  *
- * Split decision (frontend vs Python): closed-form throughout, so it runs in
- * the browser. The two selected sheet thicknesses are a designer's choice from
- * the available stock, not a calculation, so they stay entry fields.
+ * Closed-form throughout, so the structural sizing recomputes live. The two
+ * selected sheet thicknesses are a designer's choice from the available stock,
+ * not a calculation, so they stay entry fields.
  *
  * Provenance is the "Wing Structural" sheet of
  * `spreadsheets/1. initial sizing.xlsx`.

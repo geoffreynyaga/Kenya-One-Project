@@ -70,7 +70,7 @@ bun install --frozen-lockfile
 bun run start
 ```
 
-Open [localhost:3000](http://localhost:3000). The React app runs calculations locally. Both the browser and Tauri desktop app work without a Django server.
+Open [localhost:3000](http://localhost:3000). The React app runs all calculations locally in both the browser and the Tauri desktop app.
 
 For desktop development, stop the web server, install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform and run `bun run tauri:dev` from `app/`.
 
@@ -78,4 +78,4 @@ For desktop development, stop the web server, install the [Tauri prerequisites](
 
 From `app/`, run `bun run typecheck`, `bun run test:run` and `bun run build`. To check the desktop shell, run `cargo check --locked` from `app/src-tauri/`.
 
-The [developer guide](docs/index.md) covers the separate Python calculations, Django API and configuration changes for existing installations.
+The [developer guide](docs/index.md) covers drone study generation, artwork exports and upgrading from Kenya One.

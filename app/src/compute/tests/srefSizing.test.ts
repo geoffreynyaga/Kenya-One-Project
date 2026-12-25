@@ -8,7 +8,7 @@ function expectClose(actual: number, expected: number) {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
 }
 
-describe("calculateSref parity with workbook & Python engine", () => {
+describe("calculateSref workbook parity", () => {
   it("matches atmosphere, stall limit, induced drag factor, and cruise weights", () => {
     const result = calculateSref(WORKBOOK_SREF_INPUTS);
 
