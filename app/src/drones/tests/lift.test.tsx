@@ -189,6 +189,20 @@ test.each(["1", "2", "3"])(
   }
 );
 
+test.each(["1", "2", "3"])(
+  "an H layout starts longer front to rear with %s cruise motors",
+  (motorCount) => {
+    for (const span of ["2", "3", "4"])
+      for (const lift of ["separate", "tilt"]) {
+        const draft = draftOf({ ...TILT, lift, motorCount, span });
+        const parts = equipment(draft, geometryOf(draft), null);
+        const [front, rear] = boomPairs(parts)[0].map(({ point }) => point);
+        expect(rear[0] - front[0]).toBeGreaterThan(-2 * front[1]);
+        expect(drawnDiscClashes(parts)).toEqual([]);
+      }
+  }
+);
+
 test("moving a lift motor of an X layout moves all four out", () => {
   const x = { ...VTOL, hardwareId: KIT, liftLayout: "x" };
   const saved = lifts(draftOf(x)).map(({ id, point }) => ({ id, point }));

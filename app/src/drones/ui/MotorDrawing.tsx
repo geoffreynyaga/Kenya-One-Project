@@ -3,16 +3,50 @@ import { LayoutDrawing } from "./LayoutDrawing";
 /** Where each layout's nose and main wing edges lie, in drawing units. */
 const WINGS: Record<
   string,
-  { nose: number; lead: [number, number]; trail: [number, number]; at: [number, number] }
+  {
+    nose: number;
+    lead: [number, number];
+    trail: [number, number];
+    at: [number, number];
+    /** Distance out of an H of lift motors, and how far it reaches past a square one. */
+    long: { out: number; ahead: number; behind: number };
+  }
 > = {
-  "flying-wing": { nose: 34, at: [0, 118], lead: [34, 92], trail: [88, 106] },
-  bwb: { nose: 18, at: [32, 122], lead: [62, 102], trail: [110, 113] },
-  canard: { nose: 10, at: [9, 120], lead: [84, 98], trail: [114, 110] },
-  conventional: { nose: 10, at: [10, 122], lead: [50, 55], trail: [74, 70] },
+  "flying-wing": {
+    nose: 34,
+    at: [0, 118],
+    lead: [34, 92],
+    trail: [88, 106],
+    long: { out: 28, ahead: 0, behind: 0 },
+  },
+  bwb: {
+    nose: 18,
+    at: [32, 122],
+    lead: [62, 102],
+    trail: [110, 113],
+    long: { out: 34, ahead: 10, behind: 0 },
+  },
+  canard: {
+    nose: 10,
+    at: [9, 120],
+    lead: [84, 98],
+    trail: [114, 110],
+    long: { out: 24, ahead: 0, behind: 6 },
+  },
+  conventional: {
+    nose: 10,
+    at: [10, 122],
+    lead: [50, 55],
+    trail: [74, 70],
+    long: { out: 24, ahead: 10, behind: 6 },
+  },
 };
-const LIFT_RADIUS = 17;
+const LIFT_RADIUS = 13;
 const PUSH_RADIUS = 14;
 const GAP = 4;
+
+/** Distance out of a cruise pair that has lift motors inside it. */
+const OUTSIDE = 84;
 
 /** Distance out of each cruise motor, by how many there are. */
 const DRIVES: Record<number, number[]> = {
@@ -68,13 +102,22 @@ export function MotorDrawing({
     edge(wing.lead, at - LIFT_RADIUS) - LIFT_RADIUS - GAP,
     edge(wing.trail, at + LIFT_RADIUS) + LIFT_RADIUS + GAP,
   ];
-  let out = lift === "tilt" || drives === 1 ? 62 : 78;
+  // Four cruise motors leave room for the lift motors only between them.
+  const wide = lift === "separate" && drives === 4;
+  let out = wide ? 78 : wing.long.out;
   if (square)
     for (let i = 0; i < 12; i++) {
       const [ahead, behind] = ends(out);
       out = (behind - ahead) / 2;
     }
-  const [front, rear] = ends(out);
+  const stretch = square || wide ? { ahead: 0, behind: 0 } : wing.long;
+  const [front, rear] = [
+    ends(out)[0] - stretch.ahead,
+    ends(out)[1] + stretch.behind,
+  ];
+  const pushers = DRIVES[drives].map((x) =>
+    lift && !wide ? Math.sign(x) * OUTSIDE : x
+  );
   return (
     <LayoutDrawing layout={WINGS[layout] ? layout : "conventional"}>
       {lift
@@ -98,7 +141,7 @@ export function MotorDrawing({
       ) : null}
       {lift === "tilt"
         ? null
-        : DRIVES[drives].map((x) => (
+        : pushers.map((x) => (
             <g
               key={x}
               transform={`translate(${x} ${
