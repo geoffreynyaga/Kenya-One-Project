@@ -74,6 +74,9 @@ export function partModel(kind: Kind, size: Point) {
     block(DARK, [0.46, 0, 0], [0.08, 0.96, 0.92]);
     block(0xe2382c, [0.485, -0.18, 0.1], [0.03, 0.16, 0.3]);
     block(GOLD, [0.485, 0.18, 0.1], [0.03, 0.16, 0.3]);
+  } else if (kind === "fuel") {
+    outline(block(main, [0, 0, -0.04], [1, 1, 0.92]));
+    block(DARK, [-0.3, 0, 0.46], [0.14, 0.28, 0.08]);
   } else if (kind === "motor" || kind === "lift") {
     const r = Math.min(w, h) / 2;
     barrel(SILVER, [0.4, 0.5], r * 0.72);
@@ -196,6 +199,7 @@ export function measuredModel(part: Part, pointSize: number) {
     part.kind,
     upright ? [height, width, length] : size
   );
+  if (part.pusher) model.rotation.z = Math.PI;
   if (upright) model.rotation.y = Math.PI / 2;
   asset.add(model);
   const diameterMm = part.propDiameterMm ?? part.estimate?.propDiameterMm;
@@ -209,7 +213,7 @@ export function measuredModel(part: Part, pointSize: number) {
     if (upright) {
       blades.rotation.y = Math.PI / 2;
       blades.position.z = height / 2;
-    } else blades.position.x = -length / 2;
+    } else blades.position.x = ((part.pusher ? 1 : -1) * length) / 2;
     asset.add(blades);
   }
   if (!part.sizeMm && sizeMm) {

@@ -4,7 +4,7 @@ import { CONTROLS_FIELDS } from "./controls";
 import { costFieldsFor } from "./cost";
 import { DRAG_FIELDS } from "./dragBuildup";
 import { ENVELOPE_FIELDS } from "./envelope";
-import { powerFields } from "./powerSystem";
+import { activeSizingGroups, powerFields } from "./powerSystem";
 import {
   ALTITUDE_UNIT,
   altitudeProfile,
@@ -38,8 +38,7 @@ import {
   payloadPlan,
 } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
-import { sizingFieldsFor } from "./sizingFields";
-import { installedPower } from "./powerSystem";
+import { petrolFields } from "./engine";
 import { ribFields } from "./ribs";
 import { sparFields } from "./spar";
 import type { Draft } from "./study";
@@ -142,7 +141,10 @@ export const fieldsOf = (draft: Draft): FieldSpec[] => [
   ...sparFields(draft),
   ...ribFields(draft),
   ...CONTROLS_FIELDS,
-  ...powerFields(draft, sizingFieldsFor(draft, Boolean(installedPower(draft)))),
+  ...activeSizingGroups(draft)
+    .flatMap(({ fields }) => fields)
+    .filter((field) => field.kind === "number"),
+  ...petrolFields(draft).filter(({ step }) => step === "equipment"),
   ...DRAG_FIELDS,
   ...CONSTRAINT_FIELDS,
   ...powerFields(draft, ENERGY_FIELDS),

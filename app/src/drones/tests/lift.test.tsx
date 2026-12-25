@@ -305,7 +305,10 @@ test("lift motors that are too weak or need another battery are not met", () => 
       thrustToWeight(system, result.takeoffKg) > 1 ? "met" : "not-met"
     );
     expect(found(result, "lift-supply")).toBe(
-      system.volts === kit.battery.volts ? "met" : "not-met"
+      system.volts === kit.battery.volts &&
+        4 * system.test.amps <= (kit.battery.pulseA ?? kit.battery.maxA)
+        ? "met"
+        : "not-met"
     );
     expect(result.comparable).toBe(false);
   }

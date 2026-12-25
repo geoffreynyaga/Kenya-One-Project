@@ -934,6 +934,7 @@ function createScene(host: HTMLDivElement, props: Props) {
         part.estimate,
         part.propDiameterMm,
         part.propPitchMm,
+        part.pusher,
         unit,
       ]);
     for (const child of [...gear.children]) {

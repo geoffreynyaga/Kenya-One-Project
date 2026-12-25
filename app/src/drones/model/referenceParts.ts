@@ -48,6 +48,8 @@ export interface SizeEstimate extends ReferencePart {
   propDiameterMm: number | null;
   /** False when only choosing a real product can settle the size. */
   confirmable: boolean;
+  /** How to settle this one, where the usual advice does not fit. */
+  note?: string;
 }
 
 /**

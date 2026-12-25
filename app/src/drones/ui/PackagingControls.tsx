@@ -7,6 +7,7 @@ import {
   type Part,
 } from "../model/equipment";
 import { batteryTravel, cgKeys, cgLimits, pointMass } from "../model/packaging";
+import { selectedLiftBattery } from "../model/engine";
 import { selectedHardware } from "../model/hardware";
 import { readText, toText } from "../model/fields";
 import type { Geometry } from "../model/designFields";
@@ -26,7 +27,8 @@ function ProvisionalSize({ part, write }: { part: Part; write: Write }) {
     );
   const shown = estimate.sizeMm.map((side) => toText(side, 1)).join(" × ");
   let origin = "";
-  if (!estimate.confirmable && part.group !== "Payload")
+  if (estimate.note) origin = `. ${estimate.note}`;
+  else if (!estimate.confirmable && part.group !== "Payload")
     origin = ", scaled to the estimated mass. Choose a power system to fix it";
   return (
     <span className="text-small text-ink-muted">
@@ -80,7 +82,8 @@ export function PartSize({ part, write }: { part: Part; write: Write }) {
     payload ||
     part.kind === "lift" ||
     (selectedHardware(draft) &&
-      ["motor", "esc", "battery"].includes(part.kind));
+      ["motor", "esc", "battery"].includes(part.kind)) ||
+    (part.kind === "battery" && selectedLiftBattery(draft));
   return (
     <div className="mt-2 flex flex-col gap-1.5">
       {fixed ? (

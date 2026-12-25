@@ -123,18 +123,17 @@ function sizeFor(flight: Flight, extra: Record<string, string>) {
     return { draft: preview, result: evaluate(preview) };
   };
   const systems = hasLiftRotors(studyOf(flight, extra)) ? LIFT_SYSTEMS : [];
-  const tries = systems.map((system) => ({
-    system,
-    ...sized({ [LIFT_ID]: system.id }),
-  }));
-  const { draft, result } =
-    tries.find(
-      (item) =>
-        item.result.status === "ok" &&
-        thrustToWeight(item.system, item.result.takeoffKg) > 1
-    ) ??
-    tries[tries.length - 1] ??
-    sized({});
+  let tried: ReturnType<typeof sized> | undefined;
+  for (const system of systems) {
+    tried = sized({ [LIFT_ID]: system.id });
+    const { result } = tried;
+    if (
+      result.status === "ok" &&
+      thrustToWeight(system, result.takeoffKg) > 1
+    )
+      break;
+  }
+  const { draft, result } = tried ?? sized({});
   if (result.status !== "ok") return null;
   const { spanM, areaM2, body } = geometryOf(draft);
   return {

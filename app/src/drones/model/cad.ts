@@ -2,6 +2,7 @@ import { boomPairs, readBoom } from "./boom";
 import { liftsInHover } from "./hover";
 import { type Geometry, type Surface, designFields } from "./designFields";
 import { aboveBoom, setupId, type Part } from "./equipment";
+import { selectedEngine } from "./engine";
 import { selectedHardware } from "./hardware";
 import { pointMass } from "./packaging";
 import { powerConflict } from "./powerSystem";
@@ -213,7 +214,7 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
   const bodies = airframe(geometry);
   const checks = [...issues];
   const components = parts.map((p) => {
-    const { id, name, kind, sizeMm, propDiameterMm, kg } = p;
+    const { id, name, kind, sizeMm, propDiameterMm, pusher, kg } = p;
     const centreMm = p.invalid || p.provisional ? null : mm(p.point);
     const reason = cadOmission(draft, p);
     if (!reason && centreMm && sizeMm) {
@@ -233,6 +234,7 @@ export function cadAssembly({ draft, geometry, parts, issues }: CadInput) {
       centreMm,
       sizeMm,
       propDiameterMm,
+      pusher,
       kg,
       omitted: reason,
     };
@@ -277,6 +279,7 @@ export const cadManifest = (study: StudyRecord, assembly: CadAssembly) => ({
       "Smooth airframe surfaces with a symmetric wing section and axis-aligned equipment boxes. Wing ribs include cylindrical spar cut-outs where the spar fits inside the section; spars, ribs and lift booms still overlap the wing skin and lift booms do not cut the ribs or wing. Propeller sweeps are shown only in the drawing. Verify fit, structure and flight performance independently.",
     solids: assembly.bodies.map((b) => b.name),
     hardware: selectedHardware(study.draft),
+    engine: selectedEngine(study.draft),
     components: assembly.components,
     openChecks: assembly.checks,
   },

@@ -1,4 +1,10 @@
-import { installedPower, motorCount } from "./powerSystem";
+import {
+  engineCheck,
+  FUEL_KG_PER_LITRE,
+  isPetrol,
+  selectedEngine,
+} from "./engine";
+import { installedPack, installedPower, motorCount } from "./powerSystem";
 import { hardwareChecks } from "./hardware";
 import { liftMotors, selectedLift, tiltsFront } from "./liftSystem";
 import {
@@ -27,6 +33,7 @@ import { payloadPlan } from "./payloadFields";
 import { rangeSummary } from "./rangeFields";
 import { inducedFactor, zeroLiftDrag } from "./sizing";
 import {
+  BSFC_G_KWH,
   CONTROLLER_EFFICIENCY,
   CRUISE_SPEED,
   FRICTION,
@@ -39,6 +46,9 @@ import {
 } from "./sizingFields";
 import type { Draft } from "./study";
 import { timeRequirement } from "./timeFields";
+
+/** Kept, because making a formatter for every mass tried is slow. */
+const WHOLE = new Intl.NumberFormat("en-GB");
 
 /** The density relation holds in the troposphere only. */
 const TROPOSPHERE_M = 11000;
@@ -64,6 +74,17 @@ export interface PhaseEnergy {
   levelWh: number;
   auxiliaryWh: number;
   totalWh: number;
+  /** What a petrol engine does. The electrical figures leave it out. */
+  engine?: { levelW: number; peakW: number; fuelKg: number };
+}
+
+/** Petrol for the whole flight, a landing at the site included. */
+export interface FuelUse {
+  burnedKg: number;
+  reserveKg: number;
+  loadedKg: number;
+  /** Volume of the loaded fuel. */
+  litres: number;
 }
 
 /** One charge of the battery and the phases it has to cover. */
@@ -89,6 +110,10 @@ export interface EnergyResult {
   hoverWh: number;
   /** Electrical bus power in hover, electronics included, when budgeted. */
   hoverW: number | null;
+  /** Longest hover one charge gives with cruise and reserve kept, in minutes. */
+  longestHoverMin: number | null;
+  /** Only with a petrol engine. */
+  fuel?: FuelUse;
   checks: Check[];
   /** Parts of the flight no method here covers. */
   gaps: string[];
@@ -102,6 +127,8 @@ export interface PowerPolarPoint {
 }
 
 export interface PowerPolar {
+  /** Shaft power of an engine, or electrical power with electronics. */
+  source: "shaft" | "electrical";
   stallKmh: number;
   cruiseKmh: number;
   minPowerKmh: number;
@@ -121,6 +148,14 @@ interface Leg {
   climbM: number;
   hours: number;
 }
+
+/** Thrust power over shaft power for an engine, or over electrical power. */
+export const powerToThrust = (draft: Draft) =>
+  needShare(draft, PROPELLER_EFFICIENCY) *
+  (isPetrol(draft)
+    ? 1
+    : needShare(draft, MOTOR_EFFICIENCY) *
+      needShare(draft, CONTROLLER_EFFICIENCY));
 
 /** Answers for one mass and battery, with the inputs already read. */
 export type FlightModel = (
@@ -190,7 +225,9 @@ function flightOf(draft: Draft): Flight {
  * power is drag times airspeed; a climb adds weight times climb rate. Climbs
  * earn no distance and descents return nothing, so both err towards more
  * energy. `unloadedKg` is everything but the payload, battery included. Needs
- * every input resolved, and reads them once for all masses tried.
+ * every input resolved, and reads them once for all masses tried. A petrol
+ * engine takes the climb and level flight, so the battery keeps the rest. Its
+ * fuel is burned at the mass at takeoff, which errs towards more.
  */
 export function flightModel(draft: Draft): FlightModel | Failed {
   const speedKmh = need(draft, CRUISE_SPEED);
@@ -216,16 +253,17 @@ export function flightModel(draft: Draft): FlightModel | Failed {
   const climbRate = need(draft, CLIMB_RATE);
   const auxiliaryW = need(draft, AUXILIARY_POWER);
   const packEfficiency = needShare(draft, PACK_EFFICIENCY);
-  const toThrust =
-    needShare(draft, PROPELLER_EFFICIENCY) *
-    needShare(draft, MOTOR_EFFICIENCY) *
-    needShare(draft, CONTROLLER_EFFICIENCY);
+  const petrol = isPetrol(draft);
+  const toThrust = powerToThrust(draft);
 
   const reserveShare = needShare(draft, RESERVE_SHARE);
   const installed = installedPower(draft);
-  const packPower = installed?.wattsPerKg ?? need(draft, PACK_POWER);
+  const pack = installedPack(draft);
+  const engine = selectedEngine(draft);
+  const fuelKgPerWh = petrol ? need(draft, BSFC_G_KWH) / 1e6 : 0;
+  const packPower = pack?.wattsPerKg ?? need(draft, PACK_POWER);
   const usableWhPerKg =
-    (installed?.whPerKg ?? need(draft, SPECIFIC_ENERGY)) *
+    (pack?.whPerKg ?? need(draft, SPECIFIC_ENERGY)) *
     needShare(draft, USABLE_SHARE);
   const time = timeRequirement(draft);
   const hoverTime = readNumber(draft, HOVER_TIME_S);
@@ -248,8 +286,10 @@ export function flightModel(draft: Draft): FlightModel | Failed {
         ? motorCount(draft) * discM2(installed.kit.propDiameterMm)
         : 0)
     : 0;
-  const hoverDriveEfficiency =
-    needShare(draft, MOTOR_EFFICIENCY) * needShare(draft, CONTROLLER_EFFICIENCY);
+  const hoverDriveEfficiency = hasHoverBudget
+    ? needShare(draft, MOTOR_EFFICIENCY) *
+      needShare(draft, CONTROLLER_EFFICIENCY)
+    : 1;
   const launchDensity = densityKgM3(flight.elevationM);
 
   const gaps: string[] = [];
@@ -275,9 +315,10 @@ export function flightModel(draft: Draft): FlightModel | Failed {
     const dragCoefficient = cd0 + k * liftCoefficient ** 2;
     const levelW = (pressureArea * dragCoefficient * speed) / toThrust;
     const climbW = levelW + (weight * climbRate) / toThrust;
+    const peakW = leg.climbM > 0 ? climbW : levelW;
     const climbHours = leg.climbM / climbRate / SECONDS_PER_HOUR;
-    const climbWh = (climbW * climbHours) / packEfficiency;
-    const levelWh = (levelW * leg.hours) / packEfficiency;
+    const climbWh = petrol ? 0 : (climbW * climbHours) / packEfficiency;
+    const levelWh = petrol ? 0 : (levelW * leg.hours) / packEfficiency;
     const auxiliaryWh =
       (auxiliaryW * (climbHours + leg.hours)) / packEfficiency;
     return {
@@ -287,12 +328,19 @@ export function flightModel(draft: Draft): FlightModel | Failed {
       minutes: (climbHours + leg.hours) * 60,
       liftCoefficient,
       liftToDrag: liftCoefficient / dragCoefficient,
-      levelW: levelW + auxiliaryW,
-      peakW: (leg.climbM > 0 ? climbW : levelW) + auxiliaryW,
+      levelW: (petrol ? 0 : levelW) + auxiliaryW,
+      peakW: (petrol ? 0 : peakW) + auxiliaryW,
       climbWh,
       levelWh,
       auxiliaryWh,
       totalWh: climbWh + levelWh + auxiliaryWh,
+      ...(petrol && {
+        engine: {
+          levelW,
+          peakW,
+          fuelKg: (climbW * climbHours + levelW * leg.hours) * fuelKgPerWh,
+        },
+      }),
     };
   };
 
@@ -342,7 +390,17 @@ export function flightModel(draft: Draft): FlightModel | Failed {
       peakHoverW !== null ? Math.max(cruisePeakW, peakHoverW) : cruisePeakW;
     const limitW = batteryKg * packPower;
     const left = usableWh - mostDrawn;
-    const round = (value: number) => Math.round(value).toLocaleString("en-GB");
+    const flownWh = Math.max(
+      ...packs.map((pack) =>
+        pack.phases.reduce((sum, { totalWh }) => sum + totalWh, 0)
+      )
+    );
+    const longestHoverMin =
+      peakHoverW === null
+        ? null
+        : (Math.max(0, usableWh - reserveWh - flownWh) * packEfficiency * 60) /
+          peakHoverW;
+    const round = (value: number) => WHOLE.format(Math.round(value));
 
     // A millionth covers rounding when the battery is sized to just fit.
     const slack = 1e-6;
@@ -369,6 +427,18 @@ export function flightModel(draft: Draft): FlightModel | Failed {
           auxiliaryW
         )
       );
+    if (engine)
+      checks.push(
+        engineCheck(
+          engine,
+          flight.packs.flat().map(({ heightM }, index) => ({
+            shaftW: phases[index].engine?.peakW ?? 0,
+            sigma:
+              densityKgM3(flight.elevationM + heightM) /
+              SEA_LEVEL_DENSITY_KG_M3,
+          }))
+        )
+      );
     if (time.measure === "deadline" && time.requiredMin !== null)
       checks.push({
         id: "deadline",
@@ -377,14 +447,29 @@ export function flightModel(draft: Draft): FlightModel | Failed {
         detail: `${round(minutes)} min flown, ${round(time.requiredMin)} min allowed`,
       });
 
+    const burnedKg = phases.reduce(
+      (sum, phase) => sum + (phase.engine?.fuelKg ?? 0),
+      0
+    );
+    const fuelKg = burnedKg / (1 - reserveShare);
+
     return {
       status: "ok",
+      ...(petrol && {
+        fuel: {
+          burnedKg,
+          reserveKg: fuelKg - burnedKg,
+          loadedKg: fuelKg,
+          litres: fuelKg / FUEL_KG_PER_LITRE,
+        },
+      }),
       packs,
       usableWh,
       reserveWh,
       minutes,
       hoverWh: maxHoverWh,
       hoverW: peakHoverW,
+      longestHoverMin,
       checks,
       gaps,
     };
@@ -392,8 +477,8 @@ export function flightModel(draft: Draft): FlightModel | Failed {
 }
 
 /**
- * Level-flight electrical power curve across design-derived airspeeds at the
- * cruise altitude and loaded mass. Reports V_Pmin (best endurance), V_Dmin
+ * Level-flight power curve across design-derived airspeeds at the cruise
+ * altitude and loaded mass, at the shaft for a petrol engine. Reports V_Pmin (best endurance), V_Dmin
  * (minimum aerodynamic drag), and actual best-range speed including electronics.
  */
 export function powerPolar(
@@ -406,11 +491,9 @@ export function powerPolar(
   const cruiseKmh = need(draft, CRUISE_SPEED);
   const cd0 = zeroLiftDrag(need(draft, FRICTION), wettedM2, wingAreaM2);
   const k = inducedFactor(aspectRatio, need(draft, SPAN_EFFICIENCY));
-  const auxiliaryW = need(draft, AUXILIARY_POWER);
-  const toThrust =
-    needShare(draft, PROPELLER_EFFICIENCY) *
-    needShare(draft, MOTOR_EFFICIENCY) *
-    needShare(draft, CONTROLLER_EFFICIENCY);
+  const petrol = isPetrol(draft);
+  const auxiliaryW = petrol ? 0 : need(draft, AUXILIARY_POWER);
+  const toThrust = powerToThrust(draft);
   const cruiseAltM =
     (elevationM ?? 0) + Math.max(0, ...phases.map((p) => p.heightM ?? 0));
   if (cruiseAltM > TROPOSPHERE_M || massKg <= 0 || cd0 <= 0 || k <= 0) {
@@ -449,6 +532,7 @@ export function powerPolar(
     .reduce((best, point) => (point.whPerKm < best.whPerKm ? point : best), points[points.length - 1]);
 
   return {
+    source: petrol ? "shaft" : "electrical",
     stallKmh,
     cruiseKmh,
     minPowerKmh,

@@ -15,6 +15,16 @@ import { bodyCutAt } from "./geometry";
 import { ENVELOPE, envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
 import type { Draft } from "./study";
 
+import {
+  ENGINE,
+  ENGINE_MOUNT,
+  FUEL_KG_PER_LITRE,
+  isPetrol,
+  LIFT_BATTERY,
+  pushes,
+  selectedEngine,
+  selectedLiftBattery,
+} from "./engine";
 import { selectedHardware } from "./hardware";
 import {
   drawnLift,
@@ -52,7 +62,14 @@ export const setupId = (draft: Draft) =>
   [
     motorCount(draft),
     draft.choices.payloadShape ?? "cargo",
-    draft.choices.hardwareId,
+    ...(isPetrol(draft)
+      ? [
+          "petrol",
+          draft.choices[ENGINE.id],
+          readChoice(draft, ENGINE_MOUNT),
+          draft.choices[LIFT_BATTERY.id],
+        ]
+      : [draft.choices.hardwareId]),
     tiltsFront(draft) && "tilt",
     squaresLift(draft) && "x",
     hasLiftRotors(draft) && draft.choices[LIFT_ID],
@@ -62,6 +79,7 @@ export const setupId = (draft: Draft) =>
     .join("-");
 export type Kind =
   | "battery"
+  | "fuel"
   | "motor"
   | "lift"
   | "esc"
@@ -88,6 +106,8 @@ export interface Part {
   propPitchMm?: number | null;
   /** Whether the motor lifts in a hover and tilts forward for cruise. */
   tilts?: true;
+  /** Whether the propeller turns behind the engine. */
+  pusher?: boolean;
   /** Whether its distance out follows from the fore and aft spacing. */
   square?: boolean;
   /** Highest static bench thrust of a motor that lifts, once it is chosen. */
@@ -255,6 +275,20 @@ function leastOut(
   }, places)[0];
 }
 
+/** A box that holds the fuel, twice as long as it is wide. */
+function fuelSize(kg: number | null): SizeEstimate | null {
+  if (!kg) return null;
+  const side = Math.cbrt((kg / FUEL_KG_PER_LITRE / 2) * 1e6);
+  return {
+    name: "Fuel volume alone",
+    sizeMm: [2 * side, side, side],
+    source: "",
+    propDiameterMm: null,
+    confirmable: false,
+    note: "Enter the outside of the tank you choose",
+  };
+}
+
 function startingEnvelope(preview: Draft): SizeEstimate | null {
   const sides = Object.values(ENVELOPE).map(({ id, schema }) => {
     const reading = readText(preview.choices[id] ?? "", schema);
@@ -295,22 +329,35 @@ export function equipment(
   const plan = payloadPlan(draft);
   const motors = motorCount(draft);
   const kit = selectedHardware(draft);
+  const petrol = isPetrol(draft) && !tiltsFront(draft);
+  const engine = selectedEngine(draft);
   const lift = selectedLift(draft);
   const liftShown =
     lift ?? drawnLift(kit, result?.loadedKg ?? roughKg.Loaded ?? null);
   const products: Partial<
     Record<Kind, { kg: number; sizeMm: Point } | null>
   > = { ...(kit && { motor: kit.motor, esc: kit.esc, battery: kit.battery }), lift };
+  const liftBattery = selectedLiftBattery(draft);
+  if (liftBattery) products.battery = liftBattery;
   const drives: Partial<
     Record<Kind, { propDiameterMm: number; propPitchMm: number } | null>
-  > = { motor: kit, lift };
+  > = { motor: petrol ? engine : kit, lift };
   const budgets = new Map(result?.items.map((item) => [item.label, item.kg]));
   const payload = landing ? plan.landingKg : plan.phases[0]?.massKg;
   if (result && payload != null) budgets.set("Payload", payload);
+  if (landing && result?.energy.fuel)
+    budgets.set("Fuel", result.energy.fuel.reserveKg);
   const boom = readBoom(preview);
   const boomMm = boom.status === "ok" ? boom.tube.outerMm : undefined;
   const boomMaterial =
     boom.status === "ok" ? boom.tube.material.id : undefined;
+  const engineShown: SizeEstimate | null = engine && {
+    name: `${engine.name} drawing`,
+    sizeMm: engine.boxMm,
+    source: engine.source,
+    propDiameterMm: engine.propDiameterMm,
+    confirmable: true,
+  };
   const estimate = (
     kind: Kind,
     group: string,
@@ -319,6 +366,8 @@ export function equipment(
     if (group === "Payload") return startingEnvelope(preview);
     if (kind === "lift")
       return { ...liftShown, source: "", confirmable: false };
+    if (kind === "fuel") return fuelSize(result?.energy.fuel?.loadedKg ?? kg);
+    if (kind === "motor" && petrol) return engineShown;
     return estimateSize(kind, kg);
   };
   const add = (
@@ -381,7 +430,14 @@ export function equipment(
     });
   };
   const centre = (fraction: number): Point => [nose + fraction * bay, 0, 0];
-  add("battery", "Main battery", "battery", "Battery", centre(0.49));
+  add(
+    "battery",
+    petrol ? "Lift and electronics battery" : "Main battery",
+    "battery",
+    "Battery",
+    centre(0.49)
+  );
+  if (petrol) add("fuel", "Fuel tank", "fuel", "Fuel", centre(0.36));
   const wingAt = (y: number, fraction: number): Point => {
     const out =
       wing.stations.find((s) => s.y >= Math.abs(y) && s.y > 0) ??
@@ -483,11 +539,25 @@ export function equipment(
   const square = squaresLift(draft);
   const driveShare = (690 + 152) / 1201 / motors;
   const driveKg = budgets.get("Propulsion") ?? roughKg.Propulsion ?? null;
-  const driveShown = kit
+  const electricShown = kit
     ? { propDiameterMm: kit.propDiameterMm, sizeMm: kit.motor.sizeMm }
     : estimateSize("motor", driveKg === null ? null : driveKg * driveShare);
+  const driveShown = petrol ? engineShown : electricShown;
   const sweptM = (driveShown?.propDiameterMm ?? 0) / 2000;
-  for (let i = 0; i < motors && !tilts; i++) {
+  if (petrol) {
+    const pusher = pushes(draft);
+    const reach = (engineShown?.sizeMm[0] ?? 0) / 2000;
+    add(
+      "engine",
+      "Engine + propeller",
+      "motor",
+      "Propulsion",
+      [pusher ? nose + bay + reach : nose - reach, 0, 0],
+      1,
+      { pusher }
+    );
+  }
+  for (let i = 0; i < motors && !tilts && !petrol; i++) {
     const centreline = motors === 1 || (motors === 3 && i === 2);
     const clear = body ? body.width / 2 + sweptM * (1 + ROTOR_GAP) : 0;
     // The lift motors take the inner wing, so a pair starts outside them.

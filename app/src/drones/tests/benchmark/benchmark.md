@@ -18,7 +18,7 @@ Empty mass is the aircraft ready to fly, without battery and payload. Ours is wo
 | Foam with carbon fibre | 0 |  |  |
 | Foam | 1 | +40% | 40% |
 | Not published | 4 | +5% | 14% |
-| All | 11 | +22% | 26% |
+| All | 11 | +23% | 26% |
 
 | Material | Aircraft | Takeoff (kg) | Real (kg) | Ours (kg) | Delta |
 | --- | --- | --- | --- | --- | --- |
@@ -31,7 +31,7 @@ Empty mass is the aircraft ready to fly, without battery and payload. Ours is wo
 | Foam | Foxtech Nimbus VTOL V2 | 6.00 | 2.85 (48%) | 3.99 (66%) | +40% |
 | Not published | Yangda FW320 | 23.0 | 12.0 (52%) | 12.0 (52%) | 0% |
 | Not published | Yangda Sky Whale Mini | 18.5 | 11.0 (59%) | 10.2 (55%) | -7% |
-| Not published | Yangda Sky Whale | 34.0 | 18.5 (54%) | 16.4 (48%) | -11% |
+| Not published | Yangda Sky Whale | 34.0 | 18.5 (54%) | 16.5 (48%) | -11% |
 | Not published | E-flite Apprentice STS trainer | 1.67 | 1.42 (85%) | 1.97 (118%) | +39% |
 
 The bare frame, without motors and electronics, beside our structure:
@@ -63,10 +63,10 @@ With the 275 Wh/kg battery. No design closes for: Mugin EV350, MakeFlyEasy Fight
 | --- | --- | --- | --- |
 | Empty mass | 5 | -8% | 21% |
 | Takeoff mass | 13 | -9% | 25% |
-| Battery | 11 | -38% | 44% |
+| Battery | 11 | -38% | 43% |
 | Span | 13 | +3% | 16% |
 | Wing area | 4 | +3% | 27% |
-| Length | 10 | +53% | 53% |
+| Length | 10 | +54% | 54% |
 | Stall speed | 6 | -6% | 13% |
 
 ## Real aircraft in our flight model
@@ -195,11 +195,11 @@ Flight: 10 kg payload for 90 min at 19 m/s. [Source](https://www.yangdaonline.co
 
 | Our design | Real | Ours, default battery | Delta | Ours, 275 Wh/kg battery | Delta |
 | --- | --- | --- | --- | --- | --- |
-| Empty mass (kg) | 18.5 | none |  | 14.1 | -24% |
-| Takeoff mass (kg) | 34.0 | none |  | 28.3 | -17% |
-| Battery (Wh) | 2930 | none |  | 1135 | -61% |
-| Span (m) | 3.91 | none |  | 3.87 | -1% |
-| Length (m) | 1.93 | none |  | 2.76 | +43% |
+| Empty mass (kg) | 18.5 | none |  | 14.3 | -23% |
+| Takeoff mass (kg) | 34.0 | none |  | 28.5 | -16% |
+| Battery (Wh) | 2930 | none |  | 1164 | -60% |
+| Span (m) | 3.91 | none |  | 3.88 | -1% |
+| Length (m) | 1.93 | none |  | 2.77 | +43% |
 | Stall speed (m/s) | 16.0 | none |  | 14.5 | -10% |
 
 | Real aircraft in our flight model | Published | Ours | Delta |

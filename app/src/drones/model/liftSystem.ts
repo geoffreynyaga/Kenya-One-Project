@@ -10,6 +10,8 @@ import type { Draft } from "./study";
 export interface LiftSystem {
   id: string;
   name: string;
+  /** What the maker says it suits. Absent when the page gives none. */
+  about?: string;
   volts: number;
   /** Motor, propeller and controller together. */
   kg: number;
@@ -19,7 +21,10 @@ export interface LiftSystem {
   propPitchMm: number;
   /** Highest static bench test row for this voltage and propeller. */
   test: { volts: number; amps: number; thrustKg: number };
-  sources: { name: string; url: string }[];
+  /** Propellers the maker recommends for this motor. */
+  props?: string;
+  /** Motor, propeller and controller, with the mass of each. */
+  sources: { name: string; grams: number; url: string }[];
 }
 
 /** Two on each side, ahead of the wing and behind it. */
@@ -28,6 +33,7 @@ export const LIFT_ID = "liftSystemId";
 
 const MM_PER_INCH = 25.4;
 const SHOP = "https://www.ligpower.com/product/";
+const STORE = "https://store.tmotor.com/product/";
 
 const air40 = {
   name: "T-MOTOR AIR 40A",
@@ -45,13 +51,58 @@ const mn3508 = {
   url: `${SHOP}mn3508-kv580-motor-navigator-type.html`,
 };
 
+const g28 = {
+  diameter: 28,
+  pitch: 9.2,
+  grams: 85,
+  url: SHOP + "g28x9-2-glossy-carbon-fiber-propeller.html",
+};
+const u10 = {
+  name: "U10 II 100 KV",
+  grams: 415,
+  sizeMm: [98.6, 98.6, 33.1] as Point,
+  url: STORE + "u10-2-u-efficiency.html",
+};
+
+const u10About =
+  "T-MOTOR gives up to 10.6 kg of thrust and a life of 1,500 flights of about 40 minutes.";
+
 interface Row {
   id: string;
   cells: number;
+  about?: string;
+  props?: string;
   motor: { name: string; grams: number; sizeMm: Point; url: string };
-  prop: { diameter: number; pitch: number; grams: number; url: string };
+  prop: {
+    /** Absent for the G and P ranges, which are named by their finish. */
+    name?: string;
+    diameter: number;
+    pitch: number;
+    grams: number;
+    url: string;
+  };
   esc: { name: string; grams: number; url: string };
   test: LiftSystem["test"];
+}
+
+type Unlinked<T> = Omit<T, "url">;
+
+/** A motor, propeller and controller that one product page tests together. */
+function matched(
+  slug: string,
+  kit: {
+    motor: Unlinked<Row["motor"]>;
+    prop: Unlinked<Row["prop"]>;
+    esc: Unlinked<Row["esc"]>;
+  }
+): Pick<Row, "props" | "motor" | "prop" | "esc"> {
+  const url = `${STORE}${slug}.html`;
+  return {
+    props: `${kit.prop.name}, the one in the maker's test`,
+    motor: { ...kit.motor, url },
+    prop: { ...kit.prop, url },
+    esc: { ...kit.esc, url },
+  };
 }
 
 // Least thrust first. A saved study stores the ID, so never change one.
@@ -85,6 +136,9 @@ const ROWS: Row[] = [
   {
     id: "mn5008-340-18-6s",
     cells: 6,
+    props: "17 to 18 inch",
+    about:
+      "T-MOTOR sells it for multirotor and VTOL aircraft, with up to 4.2 kg of thrust.",
     motor: {
       name: "MN5008 340 KV",
       grams: 135,
@@ -103,6 +157,9 @@ const ROWS: Row[] = [
   {
     id: "mn601-170-21-12s",
     cells: 12,
+    props: "20 to 21 inch",
+    about:
+      "T-MOTOR sells it for multirotors, VTOL and fixed wings that carry cargo, map or inspect. Up to 6.6 kg of thrust.",
     motor: {
       name: "MN601-S 170 KV",
       grams: 250,
@@ -118,14 +175,135 @@ const ROWS: Row[] = [
     esc: alpha60,
     test: { volts: 47.21, amps: 24.7, thrustKg: 6.605 },
   },
+  {
+    id: "vl5009-275-17-12s",
+    cells: 12,
+    about:
+      "T-MOTOR recommends 4 of these for a takeoff mass of 12 to 15 kg, with up to 8.5 kg of thrust each.",
+    ...matched("vl5009-brushless-motor-for-uavs", {
+      motor: { name: "VL5009 275 KV", grams: 280, sizeMm: [55.6, 55.6, 38.85] },
+      prop: { name: "DZ17×6.2", diameter: 17, pitch: 6.2, grams: 28 },
+      esc: { name: "T-MOTOR V60A", grams: 85 },
+    }),
+    test: { volts: 45.6, amps: 51.7, thrustKg: 8.624 },
+  },
+  {
+    id: "u10ii-100-28-12s",
+    cells: 12,
+    about: u10About,
+    props: "28 to 30 inch",
+    motor: u10,
+    prop: g28,
+    esc: alpha60,
+    test: { volts: 48, amps: 24.2, thrustKg: 8.629 },
+  },
+  {
+    id: "vl6011-180-22-12s",
+    cells: 12,
+    about:
+      "T-MOTOR recommends 4 of these for a takeoff mass of 15 to 18 kg, with up to 10.5 kg of thrust each.",
+    ...matched("vl6011-powerful-drone-motor-for-uavs", {
+      motor: { name: "VL6011 180 KV", grams: 300, sizeMm: [67.2, 67.2, 38.4] },
+      prop: { name: "VZ22×7.4", diameter: 22, pitch: 7.4, grams: 45 },
+      esc: { name: "T-MOTOR V60A", grams: 85 },
+    }),
+    test: { volts: 44.43, amps: 49.3, thrustKg: 10.292 },
+  },
+  {
+    id: "u10ii-100-30-12s",
+    cells: 12,
+    about: u10About,
+    props: "28 to 30 inch",
+    motor: u10,
+    esc: alpha60,
+    prop: {
+      diameter: 30,
+      pitch: 10.5,
+      grams: 97,
+      url: SHOP + "g30x10-5-glossy-carbon-fiber-propeller.html",
+    },
+    test: { volts: 48, amps: 32.4, thrustKg: 10.6 },
+  },
+  {
+    id: "vl6013-210-22-12s",
+    cells: 12,
+    about:
+      "T-MOTOR recommends 4 of these for a takeoff mass of 20 to 22 kg, with up to 13 kg of thrust each.",
+    ...matched("vl6013-heavy-drone-motor-for-uavs", {
+      motor: { name: "VL6013 210 KV", grams: 388, sizeMm: [68.8, 68.8, 39.4] },
+      prop: { name: "VZ22×7.4", diameter: 22, pitch: 7.4, grams: 45 },
+      esc: { name: "T-MOTOR V80A", grams: 110 },
+    }),
+    test: { volts: 44.32, amps: 71.58, thrustKg: 12.889 },
+  },
+  {
+    id: "vl1028-190-29-12s",
+    cells: 12,
+    about:
+      "T-MOTOR recommends 4 of these for a takeoff mass of 45 to 50 kg, with up to 28 kg of thrust each.",
+    ...matched("vl1028-drone-motors-for-heavy-lifting", {
+      motor: {
+        name: "VL1028 190 KV",
+        grams: 940,
+        sizeMm: [109.6, 109.6, 52.5],
+      },
+      prop: { name: "VZ29×11", diameter: 29, pitch: 11, grams: 95 },
+      esc: { name: "T-MOTOR V200A", grams: 495 },
+    }),
+    test: { volts: 43.44, amps: 172.47, thrustKg: 25.483 },
+  },
+  {
+    id: "vl1032-180-30-12s",
+    cells: 12,
+    about:
+      "T-MOTOR recommends 4 of these for a takeoff mass of 50 to 55 kg, with up to 32 kg of thrust each.",
+    ...matched("vl1032-big-drone-motor-for-heavy-lift-uavs", {
+      motor: { name: "VL1032 180 KV", grams: 1090, sizeMm: [109.6, 109.6, 56] },
+      prop: { name: "G30×10.5", diameter: 30, pitch: 10.5, grams: 97 },
+      esc: { name: "T-MOTOR V200A", grams: 495 },
+    }),
+    test: { volts: 43.32, amps: 192.07, thrustKg: 29.275 },
+  },
+  {
+    id: "vl1035-150-32-14s",
+    cells: 14,
+    about:
+      "T-MOTOR recommends 4 of these for a takeoff mass of 55 to 60 kg, with up to 35 kg of thrust each.",
+    ...matched("vl1035-large-drone-motors-for-heavy-lift-uavs", {
+      motor: { name: "VL1035 150 KV", grams: 1205, sizeMm: [109.6, 109.6, 61] },
+      prop: { name: "PL32×11", diameter: 32, pitch: 11, grams: 107 },
+      esc: { name: "T-MOTOR V200A", grams: 495 },
+    }),
+    test: { volts: 48.83, amps: 181.74, thrustKg: 33.017 },
+  },
+  {
+    id: "vl1040-150-32-14s",
+    cells: 14,
+    about:
+      "T-MOTOR recommends 4 of these for a VTOL fixed wing of 65 to 70 kg takeoff mass, with up to 45.7 kg of thrust each.",
+    ...matched("vl1040-kv150-vtol-uav-motor", {
+      motor: {
+        name: "VL1040 150 KV",
+        grams: 1100,
+        sizeMm: [107.2, 107.2, 64.8],
+      },
+      prop: { name: "VZ32×12", diameter: 32, pitch: 12, grams: 133 },
+      esc: { name: "T-MOTOR VL248A", grams: 455 },
+    }),
+    test: { volts: 50, amps: 227.43, thrustKg: 39.3 },
+  },
 ];
 
 export const LIFT_SYSTEMS: LiftSystem[] = ROWS.map(
-  ({ id, cells, motor, prop, esc, test }) => {
-    const propName = `P${prop.diameter}×${prop.pitch}`;
+  ({ id, cells, about, props, motor, prop, esc, test }) => {
+    const propName =
+      prop.name ??
+      `${prop.url.includes("glossy") ? "G" : "P"}${prop.diameter}×${prop.pitch}`;
     return {
       id,
       name: `${motor.name}, ${propName}, ${cells}S`,
+      about,
+      props,
       volts: packVolts(cells),
       kg: (motor.grams + prop.grams + esc.grams) / 1000,
       sizeMm: motor.sizeMm,
@@ -133,9 +311,9 @@ export const LIFT_SYSTEMS: LiftSystem[] = ROWS.map(
       propPitchMm: prop.pitch * MM_PER_INCH,
       test,
       sources: [
-        { name: `T-MOTOR ${motor.name}`, url: motor.url },
-        { name: `T-MOTOR ${propName}`, url: prop.url },
-        { name: esc.name, url: esc.url },
+        { ...motor, name: `T-MOTOR ${motor.name}` },
+        { ...prop, name: `T-MOTOR ${propName}` },
+        esc,
       ],
     };
   }
@@ -208,7 +386,8 @@ export function liftChecks(
   system: LiftSystem,
   kit: Hardware | null,
   massKg: number,
-  tilts = false
+  tilts = false,
+  battery = kit?.battery
 ) {
   if (tilts && !kit) return [];
   const front = tilts && kit ? kit : undefined;
@@ -216,6 +395,7 @@ export function liftChecks(
   const amps =
     (LIFT_ROTORS / 2) *
     (system.test.amps + (front?.motor.testA ?? system.test.amps));
+  const peakA = battery ? (battery.pulseA ?? battery.maxA) : 0;
   return [
     {
       id: "lift-thrust",
@@ -223,14 +403,13 @@ export function liftChecks(
       passed: ratio > 1,
       detail: `${LIFT_ROTORS} rotors give ${ratio.toFixed(2)} times the takeoff weight on the bench at full throttle. Control and wind need a margin above 1, which is not judged here.`,
     },
-    ...(kit
+    ...(battery
       ? [
           {
             id: "lift-supply",
             label: "Battery suits the lift motors",
-            passed:
-              kit.battery.volts === system.volts && amps <= kit.battery.maxA,
-            detail: `${system.volts} V and up to ${amps.toFixed(0)} A needed. The battery gives ${kit.battery.volts} V and up to ${kit.battery.maxA} A.`,
+            passed: battery.volts === system.volts && amps <= peakA,
+            detail: `${system.volts} V and up to ${amps.toFixed(0)} A at full throttle. The battery gives ${battery.volts} V and up to ${peakA} A${battery.pulseA ? " in a short pulse" : ""}.`,
           },
         ]
       : []),

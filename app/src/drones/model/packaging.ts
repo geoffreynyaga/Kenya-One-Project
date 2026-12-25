@@ -164,9 +164,14 @@ export function clashes(
         message: a.name + " is in the way of the wing spar.",
       });
     const internal =
-      ["computer", "companion", "powerboard", "receiver", "battery"].includes(
-        a.kind
-      ) ||
+      [
+        "computer",
+        "companion",
+        "powerboard",
+        "receiver",
+        "battery",
+        "fuel",
+      ].includes(a.kind) ||
       (a.group === "Payload" && readChoice(draft, MOUNT) === "internal");
     const bodyFits = Boolean(
       geometry.body && inRails(bodyRails(geometry.body, a), a.point[0] * 1000)

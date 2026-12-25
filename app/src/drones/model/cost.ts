@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { FUEL_KG_PER_LITRE, isPetrol } from "./engine";
 import { evaluate } from "./evaluate";
 import { readNumber, type NumberField } from "./fields";
 import { hasLiftRotors } from "./liftSystem";
@@ -38,7 +39,7 @@ export const COST_PROPULSION = field(
   "Forward propulsion",
   "USD",
   nonNeg,
-  "Cruise motors, speed controllers, and propellers."
+  "Cruise motors, speed controllers and propellers, or the petrol engine, propeller and tank."
 );
 export const COST_LIFT = field(
   "costLiftUsd",
@@ -75,6 +76,13 @@ export const COST_BATTERY_CYCLES = field(
   positive,
   "Useful charge cycles before pack capacity falls below mission reserve (typically 200–400 for LiPo)."
 );
+export const COST_FUEL = field(
+  "costFuelUsdL",
+  "Petrol price",
+  "USD/L",
+  nonNeg,
+  "Price of a litre of petrol, with the oil mixed into it."
+);
 export const COST_MAINTENANCE_HR = field(
   "costMaintenanceUsdHr",
   "Maintenance and spares",
@@ -106,6 +114,7 @@ export function costFieldsFor(draft: Draft): NumberField[] {
     COST_PAYLOAD,
     COST_BATTERY,
     COST_BATTERY_CYCLES,
+    ...(isPetrol(draft) ? [COST_FUEL] : []),
     COST_MAINTENANCE_HR,
     COST_ANNUAL_HOURS,
     COST_LIFE_YEARS,
@@ -126,6 +135,8 @@ export interface DroneCostSummary {
   missionKm: number | null;
   batteryPerFlightUsd: number | null;
   batteryPerHourUsd: number | null;
+  /** Null without a petrol engine or without a price. */
+  fuelPerHourUsd: number | null;
   amortizationPerHourUsd: number | null;
   operatingPerHourUsd: number | null;
   operatingPerKmUsd: number | null;
@@ -167,6 +178,14 @@ export function droneCostSummary(draft: Draft): DroneCostSummary {
       ? batteryPerFlightUsd / (flightMinutes / 60)
       : null;
 
+  const fuel = ev.status === "ok" ? ev.energy.fuel : undefined;
+  const fuelPrice = opt(draft, COST_FUEL);
+  const fuelPerHourUsd =
+    fuel && fuelPrice !== null && flightMinutes && flightMinutes > 0
+      ? ((fuel.burnedKg / FUEL_KG_PER_LITRE) * fuelPrice) /
+        (flightMinutes / 60)
+      : null;
+
   const annualHours = opt(draft, COST_ANNUAL_HOURS);
   const lifeYears = opt(draft, COST_LIFE_YEARS);
   const nonBatteryFlyaway = flyawayUsd - (batteryUsd ?? 0);
@@ -178,10 +197,14 @@ export function droneCostSummary(draft: Draft): DroneCostSummary {
   const maint = opt(draft, COST_MAINTENANCE_HR);
   const hasAnyHourly =
     batteryPerHourUsd !== null ||
+    fuelPerHourUsd !== null ||
     amortizationPerHourUsd !== null ||
     maint !== null;
   const operatingPerHourUsd = hasAnyHourly
-    ? (batteryPerHourUsd ?? 0) + (amortizationPerHourUsd ?? 0) + (maint ?? 0)
+    ? (batteryPerHourUsd ?? 0) +
+      (fuelPerHourUsd ?? 0) +
+      (amortizationPerHourUsd ?? 0) +
+      (maint ?? 0)
     : null;
 
   const operatingPerKmUsd =
@@ -202,6 +225,7 @@ export function droneCostSummary(draft: Draft): DroneCostSummary {
     missionKm,
     batteryPerFlightUsd,
     batteryPerHourUsd,
+    fuelPerHourUsd,
     amortizationPerHourUsd,
     operatingPerHourUsd,
     operatingPerKmUsd,

@@ -124,7 +124,7 @@ export function ConstraintsStep() {
               Full bar is{" "}
               {ok.availableWPerKg === null
                 ? "the largest of these needs."
-                : `the installed pack limit, ${power(ok.availableWPerKg)}.`}
+                : `${ok.source === "shaft" ? "the rated engine power at sea level" : "the installed pack limit"}, ${power(ok.availableWPerKg)}.`}
             </p>
           </PanelSection>
         ) : null

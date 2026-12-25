@@ -31,16 +31,28 @@ import {
   writeChoices,
   type ChoiceField,
 } from "../model/fields";
+import { ENGINE_INSTALL_KG, isPetrol, ruledOut } from "../model/engine";
 import { liftsInHover } from "../model/hover";
 import { LIFT, LIFT_LAYOUT } from "../model/layoutFields";
-import { hasLiftRotors, selectedLift } from "../model/liftSystem";
+import { liftThatCloses } from "../model/evaluate";
+import {
+  hasLiftRotors,
+  LIFT_ID,
+  selectedLift,
+  tiltsFront,
+} from "../model/liftSystem";
 import { roughMasses } from "../model/starts";
 import type { Point } from "../model/mesh";
 import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
-import { changeDriveCount } from "../model/powerSystem";
+import { changeDriveCount, changeEngineMount } from "../model/powerSystem";
 import { readRibs, ribFaces, ribPlan } from "../model/ribs";
 import { firstEstimate } from "../model/sizing";
+import {
+  BSFC_G_KWH,
+  PROPULSION_TYPE,
+  USABLE_SHARE,
+} from "../model/sizingFields";
 import { readSpar, sparLine } from "../model/spar";
 import type { Draft } from "../model/study";
 import type { Tube } from "../model/tube";
@@ -52,6 +64,8 @@ import { CalculationGate } from "../ui/CalculationGate";
 import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
+import { EnginePicker } from "../ui/EnginePicker";
+import { EntryRow } from "../ui/EntryRow";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LiftPicker } from "../ui/LiftPicker";
 import { BalanceLimits, PartSize } from "../ui/PackagingControls";
@@ -95,9 +109,18 @@ const LOAD: ChoiceField = {
   ],
 };
 
+const CRUISE_POWER: ChoiceField = {
+  ...PROPULSION_TYPE,
+  label: "Cruise power",
+  options: [
+    { value: "battery", label: "Electric", note: "Motors on the battery" },
+    { value: "reciprocating", label: "Petrol", note: "One engine" },
+  ],
+};
+
 const MASS_HINT = {
   label: "Total mass",
-  body: "Motor, propeller, controller and pack masses come from the selected power system, or from a mass share without one. Avionics and other systems divide their totals in reference proportions, and each motor gets an equal share. Structure is one movable mass point. The centre of gravity does not establish flight stability.",
+  body: "Motor, propeller, controller and pack masses come from the selected power system, or from a mass share without one. A petrol engine brings the mass you enter for its installation, and its fuel is worked out from the flight. Avionics and other systems divide their totals in reference proportions, and each motor gets an equal share. Structure is one movable mass point. The centre of gravity does not establish flight stability.",
   formula: "CG = Σ(mass × position) ÷ Σ mass, on each axis",
   cite: "Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1",
 };
@@ -128,7 +151,7 @@ const SECTIONS: { id: Section; label: string }[] = [
 /** The section that holds the entries of a part. */
 function sectionOf({ kind, group }: Part): Section {
   if (["motor", "lift", "esc"].includes(kind)) return "motors";
-  if (kind === "battery") return "battery";
+  if (kind === "battery" || kind === "fuel") return "battery";
   if (kind === "structure") return "balance";
   return group === "Payload" ? "payload" : "electronics";
 }
@@ -180,6 +203,15 @@ export function EquipmentStep() {
   const ok = result.status === "ok" ? result : null;
   const sizing = useMemo(() => firstEstimate(flightDraft), [flightDraft]);
   const estimatedMtowKg = sizing.status === "ok" ? sizing.loadedKg : null;
+  const betterLift = useMemo(
+    () =>
+      result.status === "failed" &&
+      selectedLift(flightDraft) &&
+      !tiltsFront(flightDraft)
+        ? liftThatCloses(flightDraft)
+        : null,
+    [result.status, flightDraft]
+  );
   const mtowUpdated =
     ok !== null &&
     estimatedMtowKg !== null &&
@@ -287,6 +319,7 @@ export function EquipmentStep() {
   };
 
   const lifted = hasLiftRotors(draft);
+  const petrol = isPetrol(draft);
   const alerts: ReactNode[] = [];
   if (lifted && !selectedLift(draft))
     alerts.push(
@@ -376,7 +409,22 @@ export function EquipmentStep() {
         </ul>
       </Notice>
     );
-  if (result.status !== "ok")
+  if (result.status === "failed") {
+    alerts.push(<Notice key="masses">{result.message}</Notice>);
+    if (betterLift && !isLocked(draft, LIFT_ID))
+      alerts.push(
+        <Todo
+          key="better-lift"
+          action={`Use ${betterLift.system.name}`}
+          onAction={() => write({ [LIFT_ID]: betterLift.system.id })}
+        >
+          Change the lift motors to fix this. With {betterLift.system.name} the
+          takeoff mass is {toText(betterLift.takeoffKg, 2)} kg and the rotors
+          give {toText(betterLift.ratio, 1)} times that on the bench. You can
+          also choose another set under Lift motors.
+        </Todo>
+      );
+  } else if (result.status !== "ok")
     alerts.push(
       <Todo key="masses">
         <details>
@@ -420,6 +468,12 @@ export function EquipmentStep() {
   const panels: Record<Section, ReactNode> = {
     motors: (
       <>
+        <Segmented
+          field={CRUISE_POWER}
+          value={readChoice(draft, PROPULSION_TYPE)}
+          refusal={(value) => ruledOut(draft, PROPULSION_TYPE.id, value)}
+          onChange={(value) => write({ [PROPULSION_TYPE.id]: value })}
+        />
         <PanelSection title="Motors" hint={MASS_HINT}>
           {lifted ? (
             <>
@@ -473,14 +527,34 @@ export function EquipmentStep() {
                 write={write}
               />
             ) : null}
-            <HardwarePicker
-              draft={draft}
-              flightDraft={flightDraft}
-              result={ok}
-              write={write}
-            />
+            {petrol ? (
+              <EnginePicker
+                draft={draft}
+                flightDraft={flightDraft}
+                result={ok}
+                write={write}
+                onMount={(mount) =>
+                  update((current) => ({
+                    ...current,
+                    draft: changeEngineMount(current.draft, mount),
+                  }))
+                }
+              />
+            ) : (
+              <HardwarePicker
+                draft={draft}
+                flightDraft={flightDraft}
+                result={ok}
+                write={write}
+              />
+            )}
           </div>
         </PanelSection>
+        {petrol
+          ? [ENGINE_INSTALL_KG, BSFC_G_KWH, USABLE_SHARE].map((field) => (
+              <EntryRow key={field.id} field={field} />
+            ))
+          : null}
         {place}
       </>
     ),
@@ -506,9 +580,13 @@ export function EquipmentStep() {
         {place}
         <PanelSection>
           <p className="m-0 mb-2 text-small text-ink-muted">
-            The battery is part of the power system.
+            {petrol
+              ? "The battery feeds the lift rotors and the electronics. The engine burns the fuel."
+              : "The battery is part of the power system."}
           </p>
-          <Button onClick={() => open("motors")}>Choose a power system</Button>
+          <Button onClick={() => open("motors")}>
+            {petrol ? "Choose the battery" : "Choose a power system"}
+          </Button>
         </PanelSection>
       </>
     ),

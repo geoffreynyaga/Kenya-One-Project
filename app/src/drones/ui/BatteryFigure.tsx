@@ -11,7 +11,7 @@ const wattHours = (value: number) => `${Math.round(value)} Wh`;
 /** Energy each charge gives up, phase by phase, against what it holds. */
 export function BatteryFigure({ result }: { result: EnergyResult }) {
   const { packs, usableWh, reserveWh } = result;
-  const most = Math.max(usableWh, ...packs.map(({ drawnWh }) => drawnWh));
+  const most = Math.max(1, usableWh, ...packs.map(({ drawnWh }) => drawnWh));
   const share = (value: number) => `${(value / most) * 100}%`;
   return (
     <div className="flex flex-col gap-7">

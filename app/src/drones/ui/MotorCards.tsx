@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { isPetrol } from "../model/engine";
 import { isLocked, optionLabel, readChoice } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT, LIFT_LAYOUT } from "../model/layoutFields";
@@ -35,6 +36,12 @@ export function MotorCards({
   const layout = readChoice(draft, LAYOUT) ?? "conventional";
   const vtol = readChoice(draft, LAUNCH) === "vtol";
   const lift = readChoice(draft, LIFT);
+  let replaced = "";
+  if (tiltsFront(draft))
+    replaced =
+      "The front pair also pulls in cruise, so there are no other cruise motors.";
+  else if (isPetrol(draft))
+    replaced = "One petrol engine turns the cruise propeller.";
   return (
     <>
       {showLiftLinks && vtol ? (
@@ -53,11 +60,8 @@ export function MotorCards({
           </Link>
         </p>
       ) : null}
-      {tiltsFront(draft) ? (
-        <p className="m-0 text-small text-ink-muted">
-          The front pair also pulls in cruise, so there are no other cruise
-          motors.
-        </p>
+      {replaced ? (
+        <p className="m-0 text-small text-ink-muted">{replaced}</p>
       ) : (
         <div
           role="radiogroup"

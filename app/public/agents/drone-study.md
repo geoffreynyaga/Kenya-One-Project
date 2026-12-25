@@ -25,7 +25,7 @@ Links here are relative to the site that served this file.
 
 ## What the app does not work out
 
-- Fuel. Only battery flight is calculated.
+- Jet fuel. Energy covers batteries and petrol engines only.
 - Energy used in the change between hover and forward flight. A VTOL needs more battery than the result shows.
 - Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
 - More or fewer than four rotors in hover, such as a tilting tricopter with one motor at the back.
@@ -288,8 +288,31 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2. One goes on the nose, two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.
         "motorCount": "1",
         // Matched motor, propeller, controller and battery, from the table under Power systems.
+        //   Ignored when propulsionType is reciprocating.
         //   Leave out to size the battery from its specific energy instead.
         "hardwareId": "at5220-6s-380-18-16000",
+        // Cruise power. Optional. What turns the cruise propeller. A petrol engine is chosen on Equipment, and lift rotors stay electric. Jets are sized here only, and Energy does not cover them.
+        //   battery: Battery electric. Constant-mass electric sizing (Eqs. 3.52, 3.54).
+        //   reciprocating: Piston or turboprop. One petrol engine, named in engineId.
+        //   jet: Jet. Fuel-burning jet Breguet sizing (Eqs. 3.33, 3.35).
+        // "propulsionType": "battery | reciprocating | jet",
+        // Petrol engine that turns the cruise propeller, from the table under Petrol engines. Needed when propulsionType is reciprocating.
+        //   Lift rotors stay electric, so lift cannot be tilt.
+        // "engineId": "id",
+        // Engine installation, kg (above 0). Needed when propulsionType is reciprocating. Mass of the propeller, engine mount, empty fuel tank, fuel lines, throttle servo and ignition battery together. The engine maker does not publish it. Weigh the parts or add up their makers' figures.
+        //   Source: Gundlach, Eq. 6.54, and Keane et al., Table 15.1.
+        // "engineInstallKg": "kg",
+        // BSFC, g/(kW-h) (above 0). Needed when propulsionType is reciprocating. Brake specific fuel consumption: grams of fuel burned per kilowatt-hour of shaft work (1 lb/(hp-h) = 608.3 g/(kW-h)).
+        //   Usual: 426 to 608 g/(kW-h) for petrol two-stroke model engines, about 304 for four-strokes.
+        //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, Table 8.1 and section 8.3.4.
+        // "bsfcGKwh": "g/(kW-h)",
+        // Engine position. Needed when propulsionType is reciprocating. Where the engine starts on the drawing. You can still move it.
+        //   tractor: Nose (tractor). The propeller pulls.
+        //   pusher: Tail (pusher). The propeller pushes.
+        // "engineMount": "tractor | pusher",
+        // Battery for the lift rotors and electronics when propulsionType is reciprocating, from the table under Batteries. Optional.
+        //   Leave out to size it from its specific energy instead.
+        // "liftBatteryId": "id",
         // Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.
         //   Needed when lift is separate (four rotors) or tilt (the rear two). Its voltage has to match the battery.
         "liftSystemId": "mn5008-340-18-6s",
@@ -348,13 +371,14 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Position of a part's centre in mm, from the leading edge of the wing root: x backwards, y to the right, z up.
         //   The same three entries exist for battery, payload, computer, receiver, companion, powerboard, systems,
         //   structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3.
+        //   With a petrol engine there is engine and fuel in place of motor0 to motor3 and esc0 to esc3.
         //   With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.
         //   A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.
         //   With liftLayout x no lift motor has a y. It is half the front to rear spacing.
         //   A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.
         //   Leave them all out unless the person gave positions. The app suggests a layout to confirm.
         "equipment.battery.x": "60",
-        // Size of a part in mm, with .width and .height, for computer, receiver, companion, powerboard, left and right.
+        // Size of a part in mm, with .width and .height, for computer, receiver, companion, powerboard, left, right, engine and fuel (the tank).
         //   Leave out to use a named reference product.
         "equipment.computer.length": "84.8",
         // Foremost balance point allowed, mm behind the leading edge of the wing root. Optional.
@@ -398,7 +422,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   The app suggests 5.
         //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, Example 3.1.
         "subsystemsShare": "5",
-        // Propulsion, % (0 or more, below 100). Needed when hardwareId is left out. Motor, controller and propeller as a share of loaded mass, without the battery.
+        // Propulsion, % (0 or more, below 100). Needed when hardwareId and engineId are left out. Motor, controller and propeller as a share of loaded mass, without the battery.
         //   The app suggests 10.
         //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, Example 3.2.
         "propulsionShare": "10",
@@ -412,7 +436,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   The app suggests 0.8.
         //   Source: Raymer, Aircraft Design, 6th ed., p. 444.
         "spanEfficiency": "0.8",
-        // Battery specific energy, Wh/kg (above 0). Needed when hardwareId is left out. Energy stored per kilogram of complete pack, with its casing and wiring. A bare cell stores more.
+        // Battery specific energy, Wh/kg (above 0). Needed when hardwareId is left out, unless liftBatteryId names a battery. Energy stored per kilogram of complete pack, with its casing and wiring. A bare cell stores more.
         //   The app suggests 130.
         //   Source: Gudmundsson, General Aviation Aircraft Design, Example 20-4.
         "specificEnergy": "130",
@@ -420,11 +444,11 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "usableShare": "80",
         // Discharge efficiency, % (above 0, up to 100). Share of the drawn energy that reaches the pack terminals rather than heating the pack. Take it from the pack's test data.
         "packEfficiency": "95",
-        // Controller efficiency, % (above 0, up to 100). Electrical power out of the speed controller over power in.
+        // Controller efficiency, % (above 0, up to 100). Needed when propulsionType is battery, or lift is separate. Electrical power out of the speed controller over power in.
         //   The app suggests 98.
         //   Source: Raymer, Aircraft Design, 6th ed., p. 756.
         "controllerEfficiency": "98",
-        // Motor efficiency, % (above 0, up to 100). Shaft power out over electrical power in, at the cruise setting.
+        // Motor efficiency, % (above 0, up to 100). Needed when propulsionType is battery, or lift is separate. Shaft power out over electrical power in, at the cruise setting.
         //   The app suggests 95.
         //   Source: Raymer, Aircraft Design, 6th ed., p. 756.
         "motorEfficiency": "95",
@@ -432,6 +456,10 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   The app suggests 80.
         //   Source: Raymer, Aircraft Design, 6th ed., p. 756.
         "propellerEfficiency": "80",
+        // Sustained turn n, g (1 or more). Needed when propulsionType is reciprocating. Average load factor during loiter or banked cruise. Leave blank for 1 g level flight.
+        //   Usual: 1.0 level; 1.15 to 1.4 loiter.
+        //   Source: Gundlach, Designing Unmanned Aircraft Systems, 2012, p. 70.
+        // "sizingLoadFactor": "g",
 
         // ----- Component drag -----
         // Wing laminar share, % (0 or more, up to 100). Optional. Share of wing chord with laminar boundary layer before transition. Leave blank for 25% (smooth composite UAV wing).
@@ -464,9 +492,9 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "auxiliaryPower": "43",
         // Headwind, km/h (0 or more). Wind against the aircraft, taken on the way out and on the way back. Enter 0 for still air.
         "headwind": "0",
-        // Reserve, % (0 or more, below 100). Share of the usable battery energy that must be left at landing.
+        // Reserve, % (0 or more, below 100). Share of the usable battery energy that must be left at landing. With a petrol engine the same share of the fuel is kept as well.
         "reserveShare": "10",
-        // Battery power limit, W/kg (above 0). Needed when hardwareId is left out. The most power the pack can give continuously, per kilogram of pack. From the cell maker: rated continuous current times voltage, over pack mass.
+        // Battery power limit, W/kg (above 0). Needed when hardwareId is left out, unless liftBatteryId names a battery. The most power the pack can give continuously, per kilogram of pack. From the cell maker: rated continuous current times voltage, over pack mass.
         "packPower": "600",
         // Hover time, s (0 or more). Needed when launch is vtol. Time spent in hover for each battery charge, takeoff and landing together. Enter 0 or clear it to leave hover out of the energy budget.
         "hoverTimeS": "24",
@@ -506,7 +534,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // ----- Cost -----
         // Airframe and materials, USD (0 or more). Optional. Composites, foam, printed parts, spars, fasteners, and fabrication labour for one airframe.
         // "costAirframeUsd": "USD",
-        // Forward propulsion, USD (0 or more). Optional. Cruise motors, speed controllers, and propellers.
+        // Forward propulsion, USD (0 or more). Optional. Cruise motors, speed controllers and propellers, or the petrol engine, propeller and tank.
         // "costPropulsionUsd": "USD",
         // VTOL lift system, USD (0 or more). Needed when lift is separate or tilt. Lift motors, controllers, propellers, and booms.
         // "costLiftUsd": "USD",
@@ -518,6 +546,8 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "costBatteryUsd": "USD",
         // Battery cycle life, cycles (above 0). Optional. Useful charge cycles before pack capacity falls below mission reserve (typically 200-400 for LiPo).
         // "costBatteryCycles": "cycles",
+        // Petrol price, USD/L (0 or more). Needed when propulsionType is reciprocating. Price of a litre of petrol, with the oil mixed into it.
+        // "costFuelUsdL": "USD/L",
         // Maintenance and spares, USD/h (0 or more). Optional. Routine inspection, propeller replacement, and airframe upkeep per flight hour.
         // "costMaintenanceUsdHr": "USD/h",
         // Flight hours per year, h/yr (above 0). Optional. Planned annual utilization used to amortize the airframe over its service life.
@@ -530,9 +560,9 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "spanLimit": "3.54",
         // Heaviest takeoff allowed, kg (above 0). Optional. From the launcher, the operating rules or who has to lift it. Leave blank for no limit.
         // "massLimit": "kg",
-        // Low takeoff mass, 0 to 100. Optional, taken as 0. Mass as it leaves the ground, with payload and battery.
+        // Low takeoff mass, 0 to 100. Optional, taken as 0. Mass as it leaves the ground, with payload, battery and fuel.
         "weight.mass": "100",
-        // Low energy use, 0 to 100. Optional, taken as 0. Energy drawn from the battery over the whole flight.
+        // Low energy use, 0 to 100. Optional, taken as 0. Energy taken from the battery over the whole flight. Petrol counts with its full heat of burning, 44.3 MJ/kg.
         "weight.energy": "100",
         // Endurance, 0 to 100. Optional, taken as 0. Judged by average power in flight. The battery is sized to the mission, so a design that draws less power is the one that would stay up longer on the same battery.
         // "weight.power": "0 to 100",
@@ -698,9 +728,82 @@ For hardwareId. Thrust is on a test stand at full throttle, for one motor.
 | x2820-920-11-16000 | X2820 920 KV, APC 11x5.5E, 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.36 |
 | x2820-800-12-16000 | X2820 800 KV, APC 12x6E, 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.24 |
 | x2820-920-12-16000 | X2820 920 KV, APC 12x6E, 4S 16000 mAh | 14.8 | 237 | 1.59 | 2.86 |
+| x2820-920-11-16000-1s2p | X2820 920 KV, APC 11x5.5E, 4S 32000 mAh (2 x 4S 16000 mAh in parallel) | 14.8 | 474 | 2.702 | 2.36 |
+| x2820-800-12-16000-1s2p | X2820 800 KV, APC 12x6E, 4S 32000 mAh (2 x 4S 16000 mAh in parallel) | 14.8 | 474 | 2.702 | 2.24 |
+| x2820-920-12-16000-1s2p | X2820 920 KV, APC 12x6E, 4S 32000 mAh (2 x 4S 16000 mAh in parallel) | 14.8 | 474 | 2.702 | 2.86 |
 | at5220-6s-380-18-16000 | AT5220-A 380 KV, APC 18x8E, 6S 16000 mAh | 22.2 | 355 | 1.988 | 6.73 |
+| at5220-6s-380-18-30000 | AT5220-A 380 KV, APC 18x8E, 6S 30000 mAh | 22.2 | 666 | 3.505 | 6.73 |
+| at5220-6s-380-18-30000-1s2p | AT5220-A 380 KV, APC 18x8E, 6S 60000 mAh (2 x 6S 30000 mAh in parallel) | 22.2 | 1332 | 7.01 | 6.73 |
 | at5220-12s-220-18-16000 | AT5220-A 220 KV, APC 18x8E, 12S 16000 mAh | 44.4 | 710 | 4.141 | 8.19 |
 | at5220-12s-220-18-22000 | AT5220-A 220 KV, APC 18x8E, 12S 22000 mAh | 44.4 | 977 | 5.8 | 8.19 |
+| at5220-12s-220-18-30000-2s1p | AT5220-A 220 KV, APC 18x8E, 12S 30000 mAh (2 x 6S 30000 mAh in series) | 44.4 | 1332 | 7.01 | 8.19 |
+| at5220-12s-220-18-22000-1s2p | AT5220-A 220 KV, APC 18x8E, 12S 44000 mAh (2 x 12S 22000 mAh in parallel) | 44.4 | 1954 | 12 | 8.19 |
+| at3520-6s-550-14-8000 | AT3520 long shaft 550 KV, APC 14x7E, 6S 8000 mAh | 22.2 | 178 | 1.16 | 4.12 |
+| at3520-6s-550-14-8000-1s2p | AT3520 long shaft 550 KV, APC 14x7E, 6S 16000 mAh (2 x 6S 8000 mAh in parallel) | 22.2 | 355 | 2.32 | 4.12 |
+| at4130-6s-450-18-8000-1s2p | AT4130 long shaft 450 KV, APC 18x8E, 6S 16000 mAh (2 x 6S 8000 mAh in parallel) | 22.2 | 355 | 2.32 | 7.02 |
+| at4130-6s-450-18-30000 | AT4130 long shaft 450 KV, APC 18x8E, 6S 30000 mAh | 22.2 | 666 | 3.505 | 7.02 |
+| at4130-6s-450-18-30000-1s2p | AT4130 long shaft 450 KV, APC 18x8E, 6S 60000 mAh (2 x 6S 30000 mAh in parallel) | 22.2 | 1332 | 7.01 | 7.02 |
+| at4130-12s-230-16-8000-2s1p | AT4130 long shaft 230 KV, APC 16x8E, 12S 8000 mAh (2 x 6S 8000 mAh in series) | 44.4 | 355 | 2.32 | 6.39 |
+| at4130-12s-230-16-30000-2s1p | AT4130 long shaft 230 KV, APC 16x8E, 12S 30000 mAh (2 x 6S 30000 mAh in series) | 44.4 | 1332 | 7.01 | 6.39 |
+| at4130-12s-230-16-22000-1s2p | AT4130 long shaft 230 KV, APC 16x8E, 12S 44000 mAh (2 x 12S 22000 mAh in parallel) | 44.4 | 1954 | 12 | 6.39 |
+| at7215-12s-200-19-22000 | AT7215 long shaft 200 KV, APC 19x10E, 12S 22000 mAh | 44.4 | 977 | 6 | 10.55 |
+| at7215-12s-200-19-30000-2s1p | AT7215 long shaft 200 KV, APC 19x10E, 12S 30000 mAh (2 x 6S 30000 mAh in series) | 44.4 | 1332 | 7.01 | 10.55 |
+| at7215-12s-200-19-22000-1s2p | AT7215 long shaft 200 KV, APC 19x10E, 12S 44000 mAh (2 x 12S 22000 mAh in parallel) | 44.4 | 1954 | 12 | 10.55 |
+| at8020-12s-180-24-22000 | AT8020 180 KV, T-MOTOR AMZ 24x10, 12S 22000 mAh | 44.4 | 977 | 6 | 16.89 |
+| at8020-12s-180-24-22000-1s2p | AT8020 180 KV, T-MOTOR AMZ 24x10, 12S 44000 mAh (2 x 12S 22000 mAh in parallel) | 44.4 | 1954 | 12 | 16.89 |
+| at8025-12s-160-24-22000 | AT8025 160 KV, T-MOTOR AMZ 24x10, 12S 22000 mAh | 44.4 | 977 | 6 | 15.42 |
+| at8025-12s-160-24-30000-2s1p | AT8025 160 KV, T-MOTOR AMZ 24x10, 12S 30000 mAh (2 x 6S 30000 mAh in series) | 44.4 | 1332 | 7.01 | 15.42 |
+| at8025-12s-160-24-22000-1s2p | AT8025 160 KV, T-MOTOR AMZ 24x10, 12S 44000 mAh (2 x 12S 22000 mAh in parallel) | 44.4 | 1954 | 12 | 15.42 |
+| at8025-12s-160-24-22000-1s5p | AT8025 160 KV, T-MOTOR AMZ 24x10, 12S 110000 mAh (5 x 12S 22000 mAh in parallel) | 44.4 | 4884 | 30 | 15.42 |
+| at8025-14s-160-23-22000 | AT8025 160 KV, T-MOTOR AMZ 23x10, 14S 22000 mAh | 51.8 | 1140 | 7 | 17.77 |
+| at8025-14s-160-23-22000-1s2p | AT8025 160 KV, T-MOTOR AMZ 23x10, 14S 44000 mAh (2 x 14S 22000 mAh in parallel) | 51.8 | 2279 | 14 | 17.77 |
+| at8025-14s-160-23-22000-1s5p | AT8025 160 KV, T-MOTOR AMZ 23x10, 14S 110000 mAh (5 x 14S 22000 mAh in parallel) | 51.8 | 5698 | 35 | 17.77 |
+
+## Petrol engines
+
+For engineId. The weight covers the engine, exhaust and ignition. The makers do not publish fuel consumption, so ask the person for bsfcGKwh.
+
+| engineId | Engine | Rated W | At rpm | Weight kg | Propellers, inch |
+| --- | --- | --- | --- | --- | --- |
+| dle20ra | DLE20RA | 1839 | 9000 | 0.88 | 14x10, 15x8, 16x6, 17x6 |
+| dle30 | DLE30 | 2721 | 8500 | 1.11 | 18x8, 18x10, 19x8, 20x8 |
+| dle35ra | DLE35RA | 3016 | 8500 | 1.19 | 18x10, 19x8, 20x8, 20x10 |
+| dle40 | DLE40 | 3530 | 8500 | 1.45 | 19x8, 19x10, 20x8, 20x10 |
+| dle55ra | DLE55RA | 4045 | 8500 | 1.62 | 22x8, 22x10, 23x8, 23x10 |
+| dle61 | DLE61 | 4413 | 7500 | 1.66 | 22x10, 23x8, 23x10, 24x8 |
+| dle60 | DLE60 | 5149 | 8500 | 1.95 | 22x10, 23x8, 23x10, 24x8 |
+| dle65 | DLE65 | 4781 | 7500 | 1.75 | 23x10, 24x8, 24x9, 24x10 |
+| dle85 | DLE85 | 6252 | 9000 | 2.33 | 25x10, 26x9, 27x8 |
+| dle111 | DLE111 | 8238 | 7500 | 2.84 | 26x12, 27x10, 28x10, 28x12 |
+| dle120 | DLE120 | 8826 | 7500 | 2.89 | 26x10, 26x12, 27x10, 28x10 |
+| dle130 | DLE130 | 9562 | 8500 | 3.04 | 27x12, 28x10, 28x11, 29x9 |
+| dle170 | DLE170 | 10770 | 7500 | 4.28 | 30x12, 32x10 |
+| dle222 | DLE222 | 11760 | 7523 | 5.71 | 32x10, 32x12, 34x10 |
+
+## Batteries
+
+For liftBatteryId, with a petrol engine. The voltage has to match the lift motors.
+
+| liftBatteryId | Battery | V | Wh | Weight kg |
+| --- | --- | --- | --- | --- |
+| 4s-3700 | Tattu 4S 3700 mAh 45C | 14.8 | 55 | 0.361 |
+| 4s-5200 | Tattu 4S 5200 mAh 35C | 14.8 | 77 | 0.4365 |
+| 4s-16000 | Tattu 4S 16000 mAh 30C | 14.8 | 237 | 1.59 |
+| 4s-16000-1s2p | Tattu 4S 32000 mAh (2 x 4S 16000 mAh in parallel) 30C | 14.8 | 474 | 2.702 |
+| 6s-8000 | Tattu 6S 8000 mAh 25C | 22.2 | 178 | 1.16 |
+| 6s-16000 | Tattu 6S 16000 mAh 30C | 22.2 | 355 | 1.988 |
+| 6s-8000-1s2p | Tattu 6S 16000 mAh (2 x 6S 8000 mAh in parallel) 25C | 22.2 | 355 | 2.32 |
+| 6s-30000 | Tattu 6S 30000 mAh 25C | 22.2 | 666 | 3.505 |
+| 6s-30000-1s2p | Tattu 6S 60000 mAh (2 x 6S 30000 mAh in parallel) 25C | 22.2 | 1332 | 7.01 |
+| 12s-8000-2s1p | Tattu 12S 8000 mAh (2 x 6S 8000 mAh in series) 25C | 44.4 | 355 | 2.32 |
+| 12s-16000 | Tattu 12S 16000 mAh 15C | 44.4 | 710 | 4.141 |
+| 12s-22000 | Tattu 12S 22000 mAh 25C | 44.4 | 977 | 6 |
+| 12s-30000-2s1p | Tattu 12S 30000 mAh (2 x 6S 30000 mAh in series) 25C | 44.4 | 1332 | 7.01 |
+| 12s-22000-1s2p | Tattu 12S 44000 mAh (2 x 12S 22000 mAh in parallel) 25C | 44.4 | 1954 | 12 |
+| 12s-22000-1s5p | Tattu 12S 110000 mAh (5 x 12S 22000 mAh in parallel) 25C | 44.4 | 4884 | 30 |
+| 14s-22000 | Tattu 14S 22000 mAh 25C | 51.8 | 1140 | 7 |
+| 14s-22000-1s2p | Tattu 14S 44000 mAh (2 x 14S 22000 mAh in parallel) 25C | 51.8 | 2279 | 14 |
+| 14s-22000-1s5p | Tattu 14S 110000 mAh (5 x 14S 22000 mAh in parallel) 25C | 51.8 | 5698 | 35 |
 
 ## Lift motors
 
@@ -712,3 +815,12 @@ For liftSystemId. Four are fitted. Together they have to lift more than the take
 | mn3508-380-15-6s | MN3508 380 KV, P15x5, 6S | 22.2 | 7.5 |
 | mn5008-340-18-6s | MN5008 340 KV, P18x6.1, 6S | 22.2 | 16.9 |
 | mn601-170-21-12s | MN601-S 170 KV, P21x6.3, 12S | 44.4 | 26.4 |
+| vl5009-275-17-12s | VL5009 275 KV, DZ17x6.2, 12S | 44.4 | 34.5 |
+| u10ii-100-28-12s | U10 II 100 KV, G28x9.2, 12S | 44.4 | 34.5 |
+| vl6011-180-22-12s | VL6011 180 KV, VZ22x7.4, 12S | 44.4 | 41.2 |
+| u10ii-100-30-12s | U10 II 100 KV, G30x10.5, 12S | 44.4 | 42.4 |
+| vl6013-210-22-12s | VL6013 210 KV, VZ22x7.4, 12S | 44.4 | 51.6 |
+| vl1028-190-29-12s | VL1028 190 KV, VZ29x11, 12S | 44.4 | 101.9 |
+| vl1032-180-30-12s | VL1032 180 KV, G30x10.5, 12S | 44.4 | 117.1 |
+| vl1035-150-32-14s | VL1035 150 KV, PL32x11, 14S | 51.8 | 132.1 |
+| vl1040-150-32-14s | VL1040 150 KV, VZ32x12, 14S | 51.8 | 157.2 |

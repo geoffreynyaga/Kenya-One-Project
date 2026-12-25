@@ -1,5 +1,4 @@
-import { motorCount } from "../model/powerSystem";
-import { selectedHardware } from "../model/hardware";
+import { drivesLabel } from "../model/powerSystem";
 import { evaluate } from "../model/evaluate";
 import {
   createColumnHelper,
@@ -64,21 +63,23 @@ export function RevisionsStep() {
         const { spanM, areaM2 } = geometryOf(revision.draft);
         const { parent } = revision.draft;
         const result = evaluate(revision.draft);
-        const kit = selectedHardware(revision.draft);
         return {
           revision,
           label: revisionLabel(study, revision.id),
           from: parent ? revisionLabel(study, parent) : "",
           span: spanM === null ? "Not known" : `${toText(spanM, 3)} m`,
           area: areaM2 === null ? "Not known" : `${toText(areaM2, 3)} m²`,
-          power:
-            motorCount(revision.draft) + " × " + (kit?.name ?? "Estimated"),
+          power: drivesLabel(revision.draft),
           energy:
             result.status === "ok"
               ? toText(
                   result.energy.packs.reduce((s, p) => s + p.drawnWh, 0),
                   1
-                ) + " Wh"
+                ) +
+                " Wh" +
+                (result.energy.fuel
+                  ? ` and ${toText(result.energy.fuel.burnedKg, 2)} kg of petrol`
+                  : "")
               : "Not known",
           pinned: study.pins.includes(revision.id),
         };

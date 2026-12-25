@@ -14,6 +14,7 @@ export const LEGEND: Record<Kind, LegendEntry> = {
   lift: { label: "Lift motor", color: "#2a9db0" },
   esc: { label: "ESC", color: "#8a6cc2" },
   battery: { label: "Battery", color: "#dc8a1f" },
+  fuel: { label: "Fuel tank", color: "#7a4a2b" },
   powerboard: { label: "Power board", color: "#c9b22e" },
   cargo: PAYLOAD,
   camera: PAYLOAD,

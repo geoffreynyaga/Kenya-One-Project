@@ -42,7 +42,7 @@ export const PROPULSION_TYPE: ChoiceField = {
   step: "sizing",
   label: "Propulsion type",
   fallback: "battery",
-  hint: "Energy source used for the Gundlach chapter 3 takeoff mass closure. Multi-phase electric Energy checks apply to battery studies.",
+  hint: "What turns the cruise propeller. A petrol engine is chosen on Equipment, and lift rotors stay electric. Jets are sized here only, and Energy does not cover them.",
   options: [
     {
       value: "battery",
@@ -247,8 +247,9 @@ export const BSFC_G_KWH = field(
   positive,
   "Brake specific fuel consumption: grams of fuel burned per kilowatt-hour of shaft work (1 lb/(hp·h) = 608.3 g/(kW·h)).",
   {
-    typical: "270 to 450 g/(kW·h) for small piston UAS engines",
-    cite: `${GUNDLACH}, Eqs. 3.25 and 3.27`,
+    typical:
+      "426 to 608 g/(kW·h) for petrol two-stroke model engines, about 304 for four-strokes",
+    cite: `${GUNDLACH}, Table 8.1 and section 8.3.4`,
   }
 );
 export const TSFC_PER_H = field(
@@ -380,7 +381,8 @@ export const SIZING_FIELDS = SIZING_GROUPS.flatMap(({ fields }) => fields);
 /** Active sizing groups for the current propulsion type and sizing mode. */
 export function sizingGroupsFor(
   draft: Draft,
-  hasInstalledKit: boolean
+  hasInstalledKit: boolean,
+  hasEngine = false
 ): { title: string; fields: FieldSpec[] }[] {
   const propulsionType = hasInstalledKit ? "battery" : propulsionTypeOf(draft);
   const propulsionMode = hasInstalledKit ? "share" : propulsionSizingOf(draft);
@@ -429,7 +431,7 @@ export function sizingGroupsFor(
         AVIONICS_MASS,
         STRUCTURE_SHARE,
         SUBSYSTEMS_SHARE,
-        ...(hasInstalledKit
+        ...(hasInstalledKit || hasEngine
           ? []
           : [
               PROPULSION_SIZING,
@@ -457,9 +459,10 @@ export function sizingGroupsFor(
 /** Required numeric sizing fields for the active propulsion mode. */
 export function sizingFieldsFor(
   draft: Draft,
-  hasInstalledKit = false
+  hasInstalledKit = false,
+  hasEngine = false
 ): NumberField[] {
-  return sizingGroupsFor(draft, hasInstalledKit)
+  return sizingGroupsFor(draft, hasInstalledKit, hasEngine)
     .flatMap(({ fields }) => fields)
     .filter((item): item is NumberField => item.kind === "number");
 }

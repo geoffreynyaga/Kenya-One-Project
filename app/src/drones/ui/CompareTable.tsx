@@ -1,5 +1,3 @@
-import { motorCount } from "../model/powerSystem";
-import { selectedHardware } from "../model/hardware";
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -7,8 +5,10 @@ import {
 } from "@tanstack/react-table";
 import { useMemo } from "react";
 
+import { isPetrol } from "../model/engine";
 import { toText } from "../model/fields";
 import { OBJECTIVES, weightOf, type Judged } from "../model/objectives";
+import { drivesLabel } from "../model/powerSystem";
 import type { Draft } from "../model/study";
 import { DataTable } from "./DataTable";
 
@@ -40,20 +40,15 @@ export function CompareTable({
       column.accessor("label", { header: "Design" }),
       ...(rows.some(
         (r) =>
-          r.judged.draft.choices.motorCount || r.judged.draft.choices.hardwareId
+          r.judged.draft.choices.motorCount ||
+          r.judged.draft.choices.hardwareId ||
+          isPetrol(r.judged.draft)
       )
         ? [
-            column.accessor(
-              (row) => {
-                const d = row.judged.draft;
-                return (
-                  motorCount(d) +
-                  " × " +
-                  (selectedHardware(d)?.name ?? "Estimated")
-                );
-              },
-              { id: "drives", header: "Drives and battery" }
-            ),
+            column.accessor((row) => drivesLabel(row.judged.draft), {
+              id: "drives",
+              header: "Drives and battery",
+            }),
           ]
         : []),
       ...OBJECTIVES.map((objective, index) =>

@@ -19,6 +19,7 @@ import {
   COST_AVIONICS,
   COST_BATTERY,
   COST_BATTERY_CYCLES,
+  COST_FUEL,
   COST_LIFE_YEARS,
   COST_LIFT,
   COST_MAINTENANCE_HR,
@@ -26,6 +27,13 @@ import {
   COST_PROPULSION,
 } from "../model/cost";
 import { DRAG_FIELDS } from "../model/dragBuildup";
+import {
+  ENGINE,
+  ENGINE_INSTALL_KG,
+  ENGINE_MOUNT,
+  ENGINES,
+  LIFT_BATTERY,
+} from "../model/engine";
 import { ENVELOPE_FIELDS } from "../model/envelope";
 import {
   BODY,
@@ -55,7 +63,7 @@ import {
 import { OPTIONAL_PARTS } from "../model/equipment";
 import { LAUNCH_SPEED, MAX_LIFT } from "../model/evidenceFields";
 import type { FieldSpec, NumberField } from "../model/fields";
-import { HARDWARE } from "../model/hardware";
+import { BATTERIES, HARDWARE } from "../model/hardware";
 import { LANDING, LAUNCH } from "../model/launchFields";
 import { LAYOUT, LIFT, LIFT_LAYOUT, MATERIAL_ID } from "../model/layoutFields";
 import { LIMITS, MASS_LIMIT } from "../model/limitFields";
@@ -77,7 +85,12 @@ import { commercialWing } from "../model/referenceAirframes";
 import { exportStudy } from "../model/revisions";
 import { METHOD, REACH, SEED } from "../model/searchFields";
 import {
+  BSFC_G_KWH,
+  CONTROLLER_EFFICIENCY,
+  MISSION_LOAD_FACTOR,
+  MOTOR_EFFICIENCY,
   PROPULSION_SHARE,
+  PROPULSION_TYPE,
   SIZING_FIELDS,
   SPECIFIC_ENERGY,
 } from "../model/sizingFields";
@@ -126,7 +139,8 @@ const BACK = "profile is return or station-return";
 const STAYS = "profile is station-return or overhead";
 const LOADED = "the aircraft carries a load at any point";
 const BROKEN = "outline is cranked, or layout is bwb";
-const NO_KIT = "hardwareId is left out";
+const NO_KIT = "hardwareId and engineId are left out";
+const PETROL = `${PROPULSION_TYPE.id} is reciprocating`;
 
 /** What makes the app ask for an entry. Anything not here is always asked. */
 export const WHEN: Record<string, string> = {
@@ -152,7 +166,27 @@ export const WHEN: Record<string, string> = {
   [BODY_SECTIONS.id]: "bodyShape is sections",
   ...each(ids(TAILPLANE), "layout is conventional"),
   ...each(ids(FOREPLANE), "layout is canard"),
-  ...each([PROPULSION_SHARE.id, SPECIFIC_ENERGY.id, PACK_POWER.id], NO_KIT),
+  [PROPULSION_SHARE.id]: NO_KIT,
+  ...each(
+    [SPECIFIC_ENERGY.id, PACK_POWER.id],
+    `hardwareId is left out, unless ${LIFT_BATTERY.id} names a battery`
+  ),
+  ...each(
+    [
+      ENGINE,
+      ENGINE_INSTALL_KG,
+      ENGINE_MOUNT,
+      LIFT_BATTERY,
+      BSFC_G_KWH,
+      MISSION_LOAD_FACTOR,
+      COST_FUEL,
+    ].map(({ id }) => id),
+    PETROL
+  ),
+  ...each(
+    [CONTROLLER_EFFICIENCY.id, MOTOR_EFFICIENCY.id],
+    `${PROPULSION_TYPE.id} is battery, or lift is separate`
+  ),
   [LAUNCH_SPEED.id]: "launch is not vtol",
   ...each(
     [LIFT_LAYOUT, ...BOOM_FIELDS].map(({ id }) => id),
@@ -178,12 +212,16 @@ const ALL_COST_FIELDS = [
   COST_PAYLOAD,
   COST_BATTERY,
   COST_BATTERY_CYCLES,
+  COST_FUEL,
   COST_MAINTENANCE_HR,
   COST_ANNUAL_HOURS,
   COST_LIFE_YEARS,
 ];
 
 const OPTIONAL = new Set([
+  PROPULSION_TYPE.id,
+  ENGINE_MOUNT.id,
+  LIFT_BATTERY.id,
   ALTITUDE_UNIT.id,
   TIME_UNIT.id,
   MASS_LIMIT.id,
@@ -376,7 +414,34 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "hardwareId",
         [
           "Matched motor, propeller, controller and battery, from the table under Power systems.",
+          `  Ignored when ${PETROL}.`,
           "  Leave out to size the battery from its specific energy instead.",
+        ],
+        "id"
+      ),
+      entryOf({
+        ...PROPULSION_TYPE,
+        label: "Cruise power",
+        options: PROPULSION_TYPE.options.map((option) =>
+          option.value === "reciprocating"
+            ? { ...option, note: "One petrol engine, named in engineId" }
+            : option
+        ),
+      }),
+      other(
+        ENGINE.id,
+        [
+          `Petrol engine that turns the cruise propeller, from the table under Petrol engines. Needed when ${PETROL}.`,
+          "  Lift rotors stay electric, so lift cannot be tilt.",
+        ],
+        "id"
+      ),
+      ...[ENGINE_INSTALL_KG, BSFC_G_KWH, ENGINE_MOUNT].map(entryOf),
+      other(
+        LIFT_BATTERY.id,
+        [
+          `Battery for the lift rotors and electronics when ${PETROL}, from the table under Batteries. Optional.`,
+          "  Leave out to size it from its specific energy instead.",
         ],
         "id"
       ),
@@ -403,6 +468,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "Position of a part's centre in mm, from the leading edge of the wing root: x backwards, y to the right, z up.",
         "  The same three entries exist for battery, payload, computer, receiver, companion, powerboard, systems,",
         "  structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3.",
+        "  With a petrol engine there is engine and fuel in place of motor0 to motor3 and esc0 to esc3.",
         "  With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.",
         "  A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.",
         "  With liftLayout x no lift motor has a y. It is half the front to rear spacing.",
@@ -412,7 +478,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       other(
         "equipment.computer.length",
         [
-          "Size of a part in mm, with .width and .height, for computer, receiver, companion, powerboard, left and right.",
+          "Size of a part in mm, with .width and .height, for computer, receiver, companion, powerboard, left, right, engine and fuel (the tank).",
           "  Leave out to use a named reference product.",
         ],
         "mm"
@@ -429,7 +495,10 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
     ],
   },
   { title: "Control surfaces", entries: CONTROLS_FIELDS.map(entryOf) },
-  { title: "Flight, mass and efficiency", entries: SIZING_FIELDS.map(entryOf) },
+  {
+    title: "Flight, mass and efficiency",
+    entries: [...SIZING_FIELDS, MISSION_LOAD_FACTOR].map(entryOf),
+  },
   { title: "Component drag", entries: DRAG_FIELDS.map(entryOf) },
   { title: "Performance constraints", entries: CONSTRAINT_FIELDS.map(entryOf) },
   {
@@ -650,7 +719,7 @@ Links here are relative to the site that served this file.
 
 ## What the app does not work out
 
-- Fuel. Only battery flight is calculated.
+- Jet fuel. Energy covers batteries and petrol engines only.
 - Energy used in the change between hover and forward flight. A VTOL needs more battery than the result shows.
 - Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
 - More or fewer than four rotors in hover, such as a tilting tricopter with one motor at the back.
@@ -726,6 +795,37 @@ ${table(
     battery.wh.toFixed(0),
     battery.kg,
     (motor.testThrustG / 1000).toFixed(2),
+  ])
+)}
+
+## Petrol engines
+
+For ${ENGINE.id}. The weight covers the engine, exhaust and ignition. The makers do not publish fuel consumption, so ask the person for bsfcGKwh.
+
+${table(
+  [ENGINE.id, "Engine", "Rated W", "At rpm", "Weight kg", "Propellers, inch"],
+  ENGINES.map(({ id, name, ratedW, rpm, kg, props }) => [
+    id,
+    name,
+    Math.round(ratedW),
+    rpm,
+    kg,
+    props,
+  ])
+)}
+
+## Batteries
+
+For ${LIFT_BATTERY.id}, with a petrol engine. The voltage has to match the lift motors.
+
+${table(
+  [LIFT_BATTERY.id, "Battery", "V", "Wh", "Weight kg"],
+  BATTERIES.map(({ id, name, volts, wh, kg }) => [
+    id,
+    name,
+    volts,
+    wh.toFixed(0),
+    kg,
   ])
 )}
 
