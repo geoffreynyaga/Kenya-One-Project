@@ -106,9 +106,9 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         //   tilt: Tilting front rotors. The front pair lifts, then tilts to push. The rear pair only lifts.
         //   tail-sitter: Tail-sitter. The whole aircraft pitches over.
         "lift": "separate",
-        // Lift motor layout. Needed when lift is separate or tilt. How the four lift motors are spaced, seen from above. X puts them at the corners of a square, so they are as far apart side to side as front to rear. H lets the two distances differ. The booms run straight front to rear in both. This sets the spacing only, not which way each propeller turns.
+        // Lift motor layout. Needed when lift is separate or tilt. How the four lift motors are spaced, seen from above. X puts them at the corners of a square, so they are as far apart side to side as front to rear. H lets the two distances differ, and is usually longer front to rear. The booms run straight front to rear in both. This sets the spacing only, not which way each propeller turns.
         //   x: X layout. Motors at the corners of a square.
-        //   h: H layout. Motors at the corners of a rectangle.
+        //   h: H layout. Motors at the corners of a rectangle, longer front to rear.
         // "liftLayout": "x | h",
         // A real aircraft to size from. Optional. Its published figures become estimates for entries left out.
         //   Use the id of a design listed under Existing designs, or mission to size from the mission alone.

@@ -89,9 +89,11 @@ test("a lift rotor near the curved leading edge matches the smooth displayed win
   expect(check(7.0)).toEqual([]);
 });
 
-test("no suggested position puts a propeller into the airframe", () => {
+test.each(["h", "x"])("no suggested position puts a propeller of an %s layout into the airframe", (liftLayout) => {
   for (const design of DESIGNS) {
-    const { preview } = startsOf(createStudy("Any", design.choices).draft);
+    const { preview } = startsOf(
+      createStudy("Any", { ...design.choices, liftLayout }).draft
+    );
     const plan = geometryOf(preview);
     const drawn = equipment(preview, plan, null).map((part) => ({
       ...part,

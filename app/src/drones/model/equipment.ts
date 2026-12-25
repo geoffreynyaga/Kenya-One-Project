@@ -3,6 +3,7 @@ import { z } from "zod";
 import { readBoom } from "./boom";
 import {
   FOREPLANE,
+  TAILPLANE,
   type Body,
   type Geometry,
   type Surface,
@@ -234,47 +235,24 @@ const isClear = (drives: Part[], at: number, reach: number) =>
       Math.abs(at - Math.abs(part.point[1])) >= reach + drawnRadius(part) - 1e-9
   );
 
-/**
- * Distance out for the lift rotors nearest to `base` where no cruise propeller
- * reaches them, or `base` when the wing has no such place.
- */
-function clearOf(
-  drives: Part[],
-  base: number,
-  reach: number,
-  range: [number, number]
-) {
-  const beside = drives.flatMap((part) => {
-    const gap = reach + drawnRadius(part);
-    return [-gap, gap].map((side) => Math.abs(part.point[1]) + side);
-  });
-  const free = [base, ...beside]
-    .filter((at) => at >= range[0] && at <= range[1])
-    .filter((at) => isClear(drives, at, reach));
-  return free.sort((a, b) => Math.abs(a - base) - Math.abs(b - base))[0] ?? base;
-}
-
-const SQUARE_STEPS = 200;
+const OUT_STEPS = 200;
 
 /**
- * Least distance out where a square of lift rotors is as long as the wing
- * between them needs, away from the cruise propellers where there is room.
+ * Least distance out for the lift rotors within `range` that meets each rule,
+ * the most important first. A rule that leaves no place is dropped.
  */
-function squareOut(
-  drives: Part[],
-  spacing: (at: number) => number,
-  reach: number,
-  [inner, outer]: [number, number]
+function leastOut(
+  [inner, outer]: [number, number],
+  rules: ((at: number) => boolean)[]
 ) {
-  const roomy = Array.from(
-    { length: SQUARE_STEPS + 1 },
-    (_, i) => inner + (i / SQUARE_STEPS) * (outer - inner)
-  ).filter((at) => 2 * at >= spacing(at));
-  return (
-    roomy.find((at) => isClear(drives, at, reach)) ??
-    roomy[0] ??
-    spacing(outer) / 2
+  const places = Array.from(
+    { length: OUT_STEPS + 1 },
+    (_, i) => inner + (i / OUT_STEPS) * (outer - inner)
   );
+  return rules.reduce((left, rule) => {
+    const kept = left.filter(rule);
+    return kept.length ? kept : left;
+  }, places)[0];
 }
 
 function startingEnvelope(preview: Draft): SizeEstimate | null {
@@ -512,8 +490,8 @@ export function equipment(
   for (let i = 0; i < motors && !tilts; i++) {
     const centreline = motors === 1 || (motors === 3 && i === 2);
     const clear = body ? body.width / 2 + sweptM * (1 + ROTOR_GAP) : 0;
-    // A square of lift motors takes the inner wing, so a pair starts outside it.
-    const near = i < 2 && !(square && motors < 4);
+    // The lift motors take the inner wing, so a pair starts outside them.
+    const near = i < 2 && !(hasLiftRotors(draft) && motors < 4);
     const out = Math.min(half, Math.max(half * (near ? 0.32 : 0.68), clear));
     const y = centreline ? 0 : (i % 2 ? 1 : -1) * out;
     const suffix = motors === 1 ? "" : " " + (i + 1);
@@ -551,14 +529,19 @@ export function equipment(
     );
     const reach = radius * (1 + ROTOR_GAP);
     const inner = Math.min(half, (body?.width ?? 0) / 2 + reach);
-    const drives = parts.filter(({ kind }) => kind === "motor");
-    const onWing = drives.some(({ point }) => point[1] !== 0);
-    const aftAt = (y: number, inFront: boolean) => {
+    const edgesAt = (y: number, fraction: number) => {
       const beside = Math.min(half, Math.abs(y));
-      const edges = [beside - radius, beside + radius].map(
-        (at) => wingAt(Math.min(half, Math.max(0, at)), inFront ? 0 : 1)[0]
+      return [beside - radius, beside + radius].map(
+        (at) => wingAt(Math.min(half, Math.max(0, at)), fraction)[0]
       );
-      if (!inFront) return Math.max(...edges) + reach;
+    };
+    // A propeller well ahead of the front pair, as on a long nose, is no obstacle.
+    const drives = parts.filter(
+      ({ kind, point: [x, y] }) =>
+        kind === "motor" && x > Math.min(...edgesAt(y, 0)) - 2 * reach
+    );
+    const aftAt = (y: number, inFront: boolean) => {
+      if (!inFront) return Math.max(...edgesAt(y, 1)) + reach;
       // Without a clear place along the wing, the front pair goes further ahead.
       const foremost =
         Math.min(
@@ -571,21 +554,29 @@ export function equipment(
         ) - reach;
       return Math.min(
         foremost,
-        Math.min(...edges) - reach,
+        Math.min(...edgesAt(y, 0)) - reach,
         // Balances the hover, as the centre of gravity is ahead of the wing.
         foreplane ? behind(foreplane) + reach : Infinity
       );
     };
     const spacing = (y: number) => aftAt(y, false) - aftAt(y, true);
-    const out = square
-      ? squareOut(drives, spacing, reach, [inner, half])
-      : clearOf(
-          drives,
-          Math.max(half * (onWing ? 0.5 : 0.32), inner),
-          reach,
-          [inner, half]
-        );
-    const stretch = square ? Math.max(0, out - spacing(out) / 2) : 0;
+    const stretchAt = (y: number) =>
+      square ? Math.max(0, y - spacing(y) / 2) : 0;
+    const tail = geometry.surfaces.find(({ id }) => id === TAILPLANE.id);
+    const out = leastOut(
+      [inner, half],
+      [
+        (y) => !square || 2 * y >= spacing(y),
+        (y) => isClear(drives, y, reach),
+        // The rear pair stays ahead of the tailplane, or outside its tips.
+        (y) =>
+          !tail ||
+          y - reach >= tail.stations[tail.stations.length - 1].y ||
+          aftAt(y, false) + stretchAt(y) + reach <=
+            Math.min(...tail.stations.map(({ x }) => x)),
+      ]
+    );
+    const stretch = stretchAt(out);
     const entered = (id: string, axis: "x" | "y", suggested: number) => {
       const entry = readText(draft.choices[keyFor(id, axis)] ?? "", coordinate);
       return entry.status === "ok" ? entry.value / 1000 : suggested;
@@ -632,7 +623,7 @@ export function equipment(
           "esc",
           "Propulsion",
           // Beside the boom, which runs through the wing.
-          wingAt(side * Math.max(0, beside - 0.05), 0.4),
+          wingAt(side * Math.min(half, beside + 0.05), 0.4),
           359 / 1201 / motors
         );
         continue;
