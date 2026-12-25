@@ -67,7 +67,7 @@ export function NameForm({
         {children}
         {hideSubmit ? null : (
           <div className="mt-5">
-            <Button primary type="submit" disabled={pending}>
+            <Button go type="submit" disabled={pending}>
               {submitLabel}
             </Button>
           </div>

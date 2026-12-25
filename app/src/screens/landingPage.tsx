@@ -10,6 +10,7 @@ import {
 import { useAtomValue, useSetAtom } from "jotai";
 import { Link, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 
+import { CHOICE_OPTION, CHOICE_TRACK } from "../components/choiceOption";
 import { COMPACT_BUTTON, PAGE_FOCUS } from "../components/pageButton";
 import { aircraftTypeKeys, AircraftType } from "../api/aircraftTypes";
 import { getCalculationClient } from "../api/client";
@@ -401,7 +402,7 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
         <div
           role="group"
           aria-label="Show"
-          className="flex gap-[3px] rounded-lg bg-studio-trough p-[3px]"
+          className={`flex gap-[3px] rounded-lg p-[3px] ${CHOICE_TRACK}`}
         >
           {(
             [
@@ -415,11 +416,7 @@ function ProjectsIndex({ always = false }: { always?: boolean }) {
               type="button"
               aria-pressed={track === value}
               onClick={() => selectTrack(value)}
-              className={`min-h-[30px] rounded-md px-3 text-[13px] font-medium ${PAGE_FOCUS} ${
-                track === value
-                  ? "bg-ink text-white"
-                  : "text-ink-body hover:bg-studio-rule"
-              }`}
+              className={`min-h-[30px] rounded-md px-3 text-[13px] font-medium ${PAGE_FOCUS} ${CHOICE_OPTION}`}
             >
               {label}
             </button>

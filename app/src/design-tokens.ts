@@ -145,6 +145,8 @@ const boxShadow = {
   carried: `inset 2px 0 0 ${colors.accent.DEFAULT}`,
   // Lifts a floating panel off the drawing behind it.
   panel: "0 1px 2px rgba(20,23,26,0.08)",
+  // Raises the chosen option in a set off its track.
+  chosen: "0 1px 3px rgba(20,23,26,0.22)",
 };
 
 export default {

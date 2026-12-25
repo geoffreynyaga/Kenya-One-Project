@@ -1,3 +1,4 @@
+import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
 import { optionLabel, type ChoiceField } from "../model/fields";
 import type { Start } from "../model/starts";
 import { EstimateNote } from "./Estimate";
@@ -29,7 +30,7 @@ export function Segmented({
       <div
         role="group"
         aria-labelledby={`${field.id}-label`}
-        className="flex gap-0.5 rounded-md bg-studio-fill p-0.5"
+        className={`flex gap-0.5 rounded-md p-0.5 ${CHOICE_TRACK}`}
       >
         {field.options.map((option) => (
           <button
@@ -37,7 +38,7 @@ export function Segmented({
             type="button"
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
-            className="min-h-[32px] rounded px-2.5 py-1 text-ink-body hover:bg-studio-rule hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:bg-ink aria-pressed:text-white"
+            className={`min-h-[32px] rounded px-2.5 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${CHOICE_OPTION}`}
           >
             {optionLabel(field, option.value)}
           </button>

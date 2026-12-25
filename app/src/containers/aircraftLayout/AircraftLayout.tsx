@@ -1,6 +1,7 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
 import { QUIET_BUTTON } from "../../components/sheet/quietButton";
 import { SheetShell } from "../../components/sheet/SheetFrame";
 import { ViewChoice, ViewToggles } from "../../components/scene/ViewControls";
@@ -140,7 +141,7 @@ function FinishChoice({
       <div
         role="group"
         aria-labelledby="layout-finish"
-        className="flex gap-0.5 rounded-md bg-studio-trough p-0.5"
+        className={`flex gap-0.5 rounded-md p-0.5 ${CHOICE_TRACK}`}
       >
         {FINISHES.map(({ id, label }) => (
           <button
@@ -148,7 +149,7 @@ function FinishChoice({
             type="button"
             aria-pressed={finish === id}
             onClick={() => onChange(id)}
-            className="min-h-[32px] flex-1 rounded px-2.5 py-1 text-ink-body hover:bg-studio-rule hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:bg-ink aria-pressed:text-white"
+            className={`min-h-[32px] flex-1 rounded px-2.5 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${CHOICE_OPTION}`}
           >
             {label}
           </button>

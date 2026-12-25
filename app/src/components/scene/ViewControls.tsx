@@ -1,5 +1,7 @@
+import { CHOICE_OPTION, CHOICE_TRACK } from "../choiceOption";
+
 const BUTTON =
-  "min-h-[36px] whitespace-nowrap rounded-md px-[13px] hover:bg-studio-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-ink-muted";
+  "min-h-[36px] whitespace-nowrap rounded-md px-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-ink-muted";
 
 /** Options of which exactly one is in force. */
 export function ViewChoice<Id extends string>({
@@ -14,7 +16,11 @@ export function ViewChoice<Id extends string>({
   onChange: (id: Id) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="studio-panel flex gap-0.5 p-1">
+    <div
+      role="group"
+      aria-label={label}
+      className={`flex gap-0.5 rounded-lg p-1 ${CHOICE_TRACK}`}
+    >
       {options.map((option) => (
         <button
           key={option.id}
@@ -22,7 +28,7 @@ export function ViewChoice<Id extends string>({
           aria-pressed={option.id === value}
           disabled={option.disabled}
           onClick={() => onChange(option.id)}
-          className={`${BUTTON} aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-white`}
+          className={`${BUTTON} ${CHOICE_OPTION}`}
         >
           {option.label}
         </button>
@@ -49,7 +55,7 @@ export function ViewToggles<Id extends string>({
           type="button"
           aria-pressed={on}
           onClick={() => onChange(id, !on)}
-          className={`${BUTTON} text-ink-muted aria-pressed:bg-studio-fill aria-pressed:text-ink`}
+          className={`${BUTTON} text-ink-muted hover:bg-studio-fill aria-pressed:bg-studio-fill aria-pressed:text-ink`}
         >
           {name}
         </button>

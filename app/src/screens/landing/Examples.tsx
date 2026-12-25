@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
 import { PAGE_FOCUS } from "../../components/pageButton";
 import { DroneOutline } from "./DroneOutline";
 import {
@@ -232,7 +233,7 @@ function Results({ example }: { example: PictureExample }) {
       <div
         role="group"
         aria-label="Choose results"
-        className="flex gap-[3px] rounded-lg bg-studio-fill p-[3px]"
+        className={`flex gap-[3px] rounded-lg p-[3px] ${CHOICE_TRACK}`}
       >
         {example.tabs.map(({ label }, i) => (
           <button
@@ -240,9 +241,7 @@ function Results({ example }: { example: PictureExample }) {
             type="button"
             aria-pressed={tab === i}
             onClick={() => setTab(i)}
-            className={`min-h-[44px] flex-1 rounded-md font-medium ${PAGE_FOCUS} ${
-              tab === i ? "bg-ink text-white" : "text-ink hover:bg-studio-rule"
-            }`}
+            className={`min-h-[44px] flex-1 rounded-md font-medium ${PAGE_FOCUS} ${CHOICE_OPTION}`}
           >
             {label}
           </button>
