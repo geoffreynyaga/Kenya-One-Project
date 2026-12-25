@@ -4,6 +4,8 @@
  * Tauri desktop shell compute locally.
  */
 
+import { liftingLine } from "../compute/wingAerodynamics";
+import { bladeElements } from "../compute/propulsion";
 import { calculateCosts } from "../compute/costAnalysis";
 import { calculateMtowSizing } from "../compute/mtowSizing";
 import { calculateSref } from "../compute/srefSizing";
@@ -17,6 +19,8 @@ import { STALL_LIMITS } from "../data/stallLimits";
 import type { CalculationClient } from "./client";
 
 export const localCalculationClient: CalculationClient = {
+  liftingLine: async (request) => liftingLine(request),
+  bladeElements: async (...args) => bladeElements(...args),
   srefSizing: async (request) => calculateSref(request),
   srefEngines: async () => [...ENGINE_CATALOG],
   costAnalysis: async (request) => calculateCosts(request),

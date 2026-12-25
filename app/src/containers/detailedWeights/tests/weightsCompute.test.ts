@@ -84,7 +84,7 @@ function close(actual: number, expected: number): boolean {
 }
 
 describe("weightsCompute parity with the Detailed Weights sheet", () => {
-  const result = weightsBreakdown(WORKBOOK_INPUTS);
+  const result = weightsBreakdown(WORKBOOK_INPUTS, "workbook");
   const row = (key: ComponentKey) => result.rows.find((r) => r.key === key)!;
 
   it.each(METHOD_CELLS)(

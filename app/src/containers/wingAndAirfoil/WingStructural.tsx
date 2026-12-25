@@ -1,6 +1,7 @@
 /*
  * Structure: sizes the wing box and weighs it.
  */
+import { FT2_PER_M2 } from "../../domain/constants";
 import { useAtomValue } from "jotai";
 import { useMemo } from "react";
 
@@ -94,6 +95,8 @@ export default function WingStructural() {
         ? {
             ...view.inputs,
             spanM: planform.span,
+            aspectRatio: planform.aspect,
+            wingAreaFt2: planform.area * FT2_PER_M2,
             meanChordM: planform.mean,
             rootChordM: planform.root ?? view.inputs.rootChordM,
           }

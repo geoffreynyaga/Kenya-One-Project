@@ -11,7 +11,7 @@ function close(actual: number, expected: number): boolean {
 }
 
 describe("structureCompute parity with the Wing Structural sheet", () => {
-  const result = wingStructure(WORKBOOK_INPUTS);
+  const result = wingStructure(WORKBOOK_INPUTS, "workbook");
 
   it("sizes the spar caps on B11:B14", () => {
     expect(close(result.maxBendingMomentLbf, 163279.11956697705)).toBe(true);

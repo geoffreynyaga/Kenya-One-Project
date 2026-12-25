@@ -3,6 +3,9 @@
  * different ideas of what "cruise" means, how long the aeroplane can stay up,
  * and what each mile costs in fuel.
  */
+import { crewedPropulsionAtom } from "../../../domain/atoms";
+import { useAtomValue } from "jotai";
+import { ElectricSizing } from "../../InitialSizing/ElectricSizing";
 import { useMemo } from "react";
 
 import { SheetChart } from "../../../components/chart/SheetChart";
@@ -94,6 +97,15 @@ const METHODS: Array<{
 ];
 
 export default function Range() {
+  const { electric } = useAtomValue(crewedPropulsionAtom);
+  return electric ? (
+    <ElectricSizing stage="performance/range" />
+  ) : (
+    <FuelRange />
+  );
+}
+
+function FuelRange() {
   const sheet = useRangeSheet();
   const { inputs } = sheet;
 
@@ -107,7 +119,8 @@ export default function Range() {
     } catch (error) {
       return {
         result: null,
-        error: error instanceof Error ? error.message : "No range solution exists.",
+        error:
+          error instanceof Error ? error.message : "No range solution exists.",
       };
     }
   }, [inputs, issues, sheet.waiting]);
@@ -387,16 +400,10 @@ export default function Range() {
       "The same once the fuel is burnt. Lower, because there is less to hold up.",
     ],
     [
-      "CL, mean",
-      nf(result.clCruise, 4),
-      "B14",
-      "The mean of the two. The constant-attitude cases hold it for the whole cruise.",
-    ],
-    [
-      "CD at the mean",
+      "CD at cruise entry",
       nf(result.cdCruise, 5),
       "B15",
-      "Drag coefficient on the polar at that lift coefficient.",
+      "The constant-attitude cases hold the entry lift and drag coefficients throughout cruise.",
     ],
     [
       "Lift to drag in the cruise",
@@ -472,7 +479,11 @@ export default function Range() {
               {method.label}
               <Hint
                 inputId={`rg-method-${method.key}`}
-                spec={{ label: method.label, body: method.body, cell: method.cell }}
+                spec={{
+                  label: method.label,
+                  body: method.body,
+                  cell: method.cell,
+                }}
               />
             </span>
           ),
@@ -631,9 +642,7 @@ export default function Range() {
         </div>
       </div>
 
-      <Folded
-        title={`Drag polar at ${result.polar.length} lift coefficients`}
-      >
+      <Folded title={`Drag polar at ${result.polar.length} lift coefficients`}>
         <DataTable columns={polarColumns} rows={polarRows} />
       </Folded>
 

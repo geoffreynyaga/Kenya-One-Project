@@ -10,6 +10,8 @@ import {
 import { localCalculationClient } from "./localCalculationClient";
 
 const OPERATIONS: (keyof CalculationClient)[] = [
+  "liftingLine",
+  "bladeElements",
   "srefSizing",
   "srefEngines",
   "costAnalysis",
@@ -39,7 +41,7 @@ describe("calculation client", () => {
     );
   });
 
-  it("executes all 11 operations locally without calling fetch", async () => {
+  it("executes sheet operations locally without calling fetch", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const client = getCalculationClient();
 
@@ -105,7 +107,9 @@ describe("calculation client", () => {
     expect(aeroClasses).toHaveLength(13);
     expect(stallLimits.length).toBeGreaterThan(0);
     expect(rudderRefs.rows).toHaveLength(11);
-    expect(costs.development.breakdown.minimum_selling_price).toBeGreaterThan(0);
+    expect(costs.development.breakdown.minimum_selling_price).toBeGreaterThan(
+      0
+    );
     expect(sref.curves).toHaveLength(19);
     expect(mtow.Status).toBe("Success");
     expect(mtow.finalMTOW).toBeGreaterThan(2800);

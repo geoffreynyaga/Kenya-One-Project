@@ -69,11 +69,19 @@ const PROPELLER_FIELDS: EntrySpec<EntryField>[] = [
 
 const RUN_FIELDS: EntrySpec<EntryField>[] = [
   {
+    field: "rollingCl",
+    label: "Ground-roll lift coefficient",
+    cell: "",
+    body: "Lift coefficient at the ground attitude before rotation. Use the wing lift curve at the ground incidence.",
+    cite: "Gudmundsson (2013), Ch. 17, p. 806",
+  },
+  {
     field: "propEfficiencyRapid",
     label: "Efficiency, rapid estimate",
     cell: "D61",
     body: "Low-speed propeller efficiency used by the rapid piston estimate. It depends on propeller type; it is not a universal method coefficient.",
-    typical: "0.45–0.50 fixed-pitch climb; 0.35–0.45 fixed-pitch cruise; 0.45–0.60 constant-speed.",
+    typical:
+      "0.45–0.50 fixed-pitch climb; 0.35–0.45 fixed-pitch cruise; 0.45–0.60 constant-speed.",
     cite: "Gudmundsson §17.3.2, Eq. 17-21",
   },
   {
@@ -139,13 +147,18 @@ export default function TakeOff() {
           body:
             `${spec.body} The selected engine's rated power gives a ` +
             `${nf(diameterEstimate.threeBladeFt, 2)} ft three-blade starting point. ` +
-            `At rated rpm its rotational tip speed is Mach ${nf(diameterEstimate.threeBladeTipMach, 2)}; forward speed raises the helical value and must be checked with clearance before catalogue selection.`,
+            `For three metal blades use ${nf(diameterEstimate.threeBladeMetalFt, 2)} ft. ` +
+            (diameterEstimate.forwardSpeedKtas
+              ? `The generic estimate gives Mach ${nf(diameterEstimate.threeBladeTipMach, 2)} at rated rpm and maximum sea-level speed.`
+              : "Confirm maximum speed to check helical tip Mach."),
           typical:
             `Selected-engine power estimate: ${nf(diameterEstimate.powerRangeFt.minimum, 2)}–` +
             `${nf(diameterEstimate.powerRangeFt.maximum, 2)} ft for four-plus to two blades. ` +
-            `Metal/composite Mach 0.75–0.80 at rated rpm corresponds to ` +
-            `${nf(diameterEstimate.metalCompositeTipDiameterFt.atMach075, 2)}–` +
-            `${nf(diameterEstimate.metalCompositeTipDiameterFt.atMach080, 2)} ft before forward speed.`,
+            (diameterEstimate.metalCompositeTipDiameterFt.atMach075 === 0
+              ? "Forward speed alone reaches Mach 0.75."
+              : `Metal/composite Mach 0.75–0.80 at rated rpm corresponds to ` +
+                `${nf(diameterEstimate.metalCompositeTipDiameterFt.atMach075, 2)}–` +
+                `${nf(diameterEstimate.metalCompositeTipDiameterFt.atMach080, 2)} ft ${diameterEstimate.forwardSpeedKtas ? "at maximum sea-level speed" : "at rest"}.`),
         }
       : spec
   );
@@ -191,7 +204,8 @@ export default function TakeOff() {
       cell: "B28",
       origin: "SHEET 02",
       body: "Low-speed propeller-efficiency estimate selected with the Sref propulsion requirements. The closed ground-run and one-engine-inoperative field-length methods both use it.",
-      typical: "0.45–0.50 fixed-pitch climb; 0.35–0.45 fixed-pitch cruise; 0.45–0.60 constant-speed.",
+      typical:
+        "0.45–0.50 fixed-pitch climb; 0.35–0.45 fixed-pitch cruise; 0.45–0.60 constant-speed.",
       cite: "Gudmundsson §17.3.2",
     },
     {
@@ -308,7 +322,7 @@ export default function TakeOff() {
       value: inputs.cdTakeoff,
       cell: "B26",
       origin: "SHEET 02",
-      body: "Drag coefficient through the roll: parasite drag with the gear and flap penalty, plus the induced drag at the takeoff lift coefficient.",
+      body: "Drag with the gear and flap penalty at the takeoff lift coefficient. Ground roll uses the induced drag at the entered ground attitude.",
     },
     {
       field: "groundFrictionCoefficient",
@@ -701,7 +715,11 @@ export default function TakeOff() {
             </dl>
           </Panel>
           <Panel title="Field length with one engine out">
-            <Readings prefix="to-bfl" rows={fieldLength.filter(([, value]) => value !== "—")} formulas={FORMULAS} />
+            <Readings
+              prefix="to-bfl"
+              rows={fieldLength.filter(([, value]) => value !== "—")}
+              formulas={FORMULAS}
+            />
           </Panel>
         </div>
       </div>
@@ -709,16 +727,16 @@ export default function TakeOff() {
       <Folded
         title={
           <>
-          Every step of the integration
-          <Hint
-            inputId="to-integration-explainer"
-            spec={{
-              label: "Ground-run integration",
-              body: result.reachesLiftOff
-                ? "Forward Euler at 0.5-second resolution. Forces use entry speed; the highlighted row is the last sample at or below liftoff speed."
-                : "Forward Euler at 0.5-second resolution. The run stopped when acceleration became negligible before liftoff speed.",
-            }}
-          />
+            Every step of the integration
+            <Hint
+              inputId="to-integration-explainer"
+              spec={{
+                label: "Ground-run integration",
+                body: result.reachesLiftOff
+                  ? "Forward Euler at 0.5-second resolution. Forces use entry speed; the highlighted row interpolates the time and distance at liftoff."
+                  : "Forward Euler at 0.5-second resolution. The run stopped when acceleration became negligible before liftoff speed.",
+              }}
+            />
           </>
         }
       >

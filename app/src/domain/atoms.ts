@@ -1,3 +1,4 @@
+import type { ElectricRequest } from "./crewedElectric";
 import { atom, WritableAtom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
@@ -108,7 +109,28 @@ export const aircraftTypeAtom = persisted("aircraftType", "GA_Twin");
 
 // Project record choices. The name is intentionally blank on a fresh install.
 export const projectNameAtom = persisted("projectName", "");
+const activeProjectIdAtom = persisted("activeProjectId", "");
 export const projectsAtom = persisted<ProjectRecord[]>("projects:v1", []);
+
+// Store electric design choices separately so switching propulsion cannot
+// overwrite a fuel design or carry a fuel fraction into battery endurance.
+type ElectricDraft = {
+  electric: boolean;
+  fields: Partial<Record<keyof ElectricRequest, string>>;
+};
+const propulsionByProject = persisted<Record<string, ElectricDraft>>(
+  "crewed-propulsion",
+  {}
+);
+const fuelDraft: ElectricDraft = { electric: false, fields: {} };
+export const crewedPropulsionAtom = atom(
+  (get) => get(propulsionByProject)[get(activeProjectIdAtom)] ?? fuelDraft,
+  (get, set, next: ElectricDraft) =>
+    set(propulsionByProject, {
+      ...get(propulsionByProject),
+      [get(activeProjectIdAtom)]: next,
+    })
+);
 
 export const createProjectAtom = atom(
   null,
@@ -121,6 +143,7 @@ export const createProjectAtom = atom(
     };
 
     set(projectsAtom, [...projects, record]);
+    set(activeProjectIdAtom, record.id);
     set(projectNameAtom, record.name);
     set(aircraftTypeAtom, record.aircraftType);
     return record;
@@ -130,6 +153,7 @@ export const createProjectAtom = atom(
 export const activateProjectAtom = atom(null, (get, set, projectId: string) => {
   const project = get(projectsAtom).find(({ id }) => id === projectId);
   if (!project) return;
+  set(activeProjectIdAtom, project.id);
   set(projectNameAtom, project.name);
   set(aircraftTypeAtom, project.aircraftType);
 });
@@ -141,11 +165,20 @@ export const deleteProjectAtom = atom(null, (get, set, projectId: string) => {
 
   const remaining = projects.filter(({ id }) => id !== projectId);
   set(projectsAtom, remaining);
+  const drafts = { ...get(propulsionByProject) };
+  delete drafts[projectId];
+  set(propulsionByProject, drafts);
 
   if (remaining.length === 0) {
+    set(activeProjectIdAtom, "");
     set(projectNameAtom, "");
-  } else if (get(projectNameAtom) === target.name) {
+  } else if (
+    get(activeProjectIdAtom)
+      ? get(activeProjectIdAtom) === target.id
+      : get(projectNameAtom) === target.name
+  ) {
     const fallback = remaining[0];
+    set(activeProjectIdAtom, fallback.id);
     set(projectNameAtom, fallback.name);
     set(aircraftTypeAtom, fallback.aircraftType);
   }

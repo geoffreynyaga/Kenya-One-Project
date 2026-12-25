@@ -3,6 +3,8 @@
  * loading, the design point chosen on it, and the engine that covers it.
  */
 
+import { crewedPropulsionAtom } from "../../domain/atoms";
+import { ElectricSizing } from "../InitialSizing/ElectricSizing";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -214,6 +216,11 @@ const LINK =
   "text-left font-medium text-ink underline underline-offset-4 hover:text-ink-body focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 export default function SrefDesign() {
+  const { electric } = useAtomValue(crewedPropulsionAtom);
+  return electric ? <ElectricSizing stage="sref" /> : <FuelSrefDesign />;
+}
+
+function FuelSrefDesign() {
   const {
     values,
     setField,
@@ -263,10 +270,8 @@ export default function SrefDesign() {
     [values, wingAreaM2]
   );
 
-  const [submitted, setSubmitted] = usePersistentValue<SrefSizingRequest | null>(
-    SOLVED_KEY,
-    null
-  );
+  const [submitted, setSubmitted] =
+    usePersistentValue<SrefSizingRequest | null>(SOLVED_KEY, null);
 
   const query = useQuery({
     queryKey: ["sref-sizing", submitted],
@@ -372,7 +377,7 @@ export default function SrefDesign() {
 
   const feasibility = useMemo(
     () =>
-      (result
+      result
         ? evaluatePoint(
             result.curves,
             result.stall_limit_wing_loading,
@@ -380,15 +385,15 @@ export default function SrefDesign() {
             Number(values.wingLoading),
             Number(values.powerLoading)
           )
-        : null),
+        : null,
     [result, senses, values.wingLoading, values.powerLoading]
   );
 
   const region = useMemo(
     () =>
-      (result
+      result
         ? feasibleRegion(result.curves, result.stall_limit_wing_loading, senses)
-        : null),
+        : null,
     [result, senses]
   );
 
@@ -458,17 +463,18 @@ export default function SrefDesign() {
   };
 
   const guideConfirmed = Boolean(submitted && committedStages.sref);
-  const srefGuideValues: Partial<Record<WingGuideField, string>> = guideConfirmed
-    ? {
-        wingLoading: `${formatNumber(Number(values.wingLoading), 2)} lb/ft²`,
-        aspectRatio: formatNumber(Number(values.aspectRatio), 2),
-        wingAreaM2: `${formatNumber(wingAreaM2, 2)} m²`,
-        spanM: `${formatNumber(
-          Math.sqrt(wingAreaM2 * Number(values.aspectRatio)),
-          2
-        )} m`,
-      }
-    : {};
+  const srefGuideValues: Partial<Record<WingGuideField, string>> =
+    guideConfirmed
+      ? {
+          wingLoading: `${formatNumber(Number(values.wingLoading), 2)} lb/ft²`,
+          aspectRatio: formatNumber(Number(values.aspectRatio), 2),
+          wingAreaM2: `${formatNumber(wingAreaM2, 2)} m²`,
+          spanM: `${formatNumber(
+            Math.sqrt(wingAreaM2 * Number(values.aspectRatio)),
+            2
+          )} m`,
+        }
+      : {};
 
   const srefGuide = (active: WingGuideField | null = activeGuideField) => (
     <WingGeometryGuide

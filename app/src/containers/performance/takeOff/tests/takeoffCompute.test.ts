@@ -145,6 +145,19 @@ describe("takeoffCompute parity with the take-off sheet", () => {
 });
 
 describe("a ground run the sheet's 37 rows do not cover", () => {
+  it("applies ground-attitude drag only during the roll", () => {
+    const baseline = takeoff(WORKBOOK_INPUTS);
+    const reduced = takeoff({
+      ...WORKBOOK_INPUTS,
+      rollingCd: WORKBOOK_INPUTS.cdTakeoff / 2,
+    });
+    expect(reduced.meanDragLbf).toBeCloseTo(baseline.meanDragLbf / 2, 9);
+    expect(reduced.groundRunIntegratedFt).toBeLessThan(
+      baseline.groundRunIntegratedFt
+    );
+    expect(reduced.dragAtV2Lbf).toEqual(baseline.dragAtV2Lbf);
+  });
+
   it("keeps integrating instead of stopping at the tabulated rows", () => {
     const result = takeoff({ ...WORKBOOK_INPUTS, maxRatedPowerBhp: 400 });
 

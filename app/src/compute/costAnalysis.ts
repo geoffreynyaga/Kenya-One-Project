@@ -108,6 +108,9 @@ export const costAnalysisRequestSchema = z.object({
  */
 const MATERIALS_EQUIPMENT_COEFFICIENT = 24.89;
 const DAPCA_CPI_BASE_FACTOR = 2.0969;
+// Gudmundsson (2013), pp. 36–37, Eq. 2-1, Eastlake experience curve.
+const EXPERIENCE_EFFECTIVENESS = 0.95;
+const WORKBOOK_MANUFACTURING_COMPOSITE_FACTOR = 1;
 const BREAK_EVEN_CHART_STEPS = 22;
 
 function validateCostInputs(request: CostAnalysisRequest): CostAnalysisRequest {
@@ -122,7 +125,8 @@ function validateCostInputs(request: CostAnalysisRequest): CostAnalysisRequest {
 }
 
 function calculateDevelopment(
-  inputs: CostAnalysisRequest
+  inputs: CostAnalysisRequest,
+  workbook: boolean
 ): CostAnalysisResult["development"] {
   const { aircraft, development: assumptions } = inputs;
   const weight = aircraft.airframe_weight_lb;
@@ -163,7 +167,9 @@ function calculateDevelopment(
     quantity ** 0.524 *
     certification *
     flap *
-    composite;
+    (1 +
+      (workbook ? WORKBOOK_MANUFACTURING_COMPOSITE_FACTOR : 0.25) *
+        assumptions.composite_fraction);
 
   const engineering =
     DAPCA_CPI_BASE_FACTOR *
@@ -232,18 +238,24 @@ function calculateDevelopment(
 
   const avionics = assumptions.avionics_cost_per_aircraft * quantity;
 
+  const discount = workbook
+    ? 1
+    : EXPERIENCE_EFFECTIVENESS ** Math.log2(quantity);
+  const fleet_purchases =
+    discount *
+    (fixed_gear_discount +
+      avionics +
+      (engines + propellers) * (workbook ? 1 : quantity));
   const total_to_produce =
     certification_cost +
     manufacturing_labor +
     quality_control +
     materials_and_equipment +
-    fixed_gear_discount +
-    engines +
-    propellers +
-    avionics;
+    fleet_purchases;
 
   const minimum_selling_price =
-    total_to_produce + assumptions.liability_insurance;
+    total_to_produce / (workbook ? 1 : quantity) +
+    assumptions.liability_insurance;
 
   const breakdown: CostBreakdown = {
     engineering,
@@ -259,6 +271,7 @@ function calculateDevelopment(
     propellers,
     avionics,
     liability_insurance: assumptions.liability_insurance,
+    fleet_purchases,
     total_to_produce,
     minimum_selling_price,
   };
@@ -279,19 +292,14 @@ function calculateDevelopment(
 
 function calculateBreakEven(
   inputs: CostAnalysisRequest,
-  development: CostAnalysisResult["development"]
+  development: CostAnalysisResult["development"],
+  workbook: boolean
 ): CostAnalysisResult["break_even"] {
   const { breakdown } = development;
   const fixed_cost = breakdown.certification;
   const variable_cost =
-    breakdown.manufacturing_labor +
-    breakdown.quality_control +
-    breakdown.materials_and_equipment +
-    breakdown.fixed_gear_discount +
-    breakdown.engines +
-    breakdown.propellers +
-    breakdown.avionics +
-    breakdown.liability_insurance;
+    breakdown.minimum_selling_price -
+    fixed_cost / (workbook ? 1 : inputs.development.production_quantity);
 
   const scenarios = inputs.selling_prices.map((selling_price) => {
     const feasible = selling_price > variable_cost;
@@ -302,8 +310,14 @@ function calculateBreakEven(
     };
   });
 
+  const chartLimit = scenarios.reduce(
+    (max, row) => Math.max(max, row.units ?? 0),
+    inputs.development.production_quantity
+  );
   const chart = Array.from({ length: BREAK_EVEN_CHART_STEPS }, (_, step) => {
-    const units = step / 2;
+    const units = workbook
+      ? step / 2
+      : (step * chartLimit) / (BREAK_EVEN_CHART_STEPS - 1);
     return {
       units,
       total_cost: fixed_cost + variable_cost * units,
@@ -398,15 +412,27 @@ function calculateOperating(
   };
 }
 
+function costWarnings(workbook: boolean): string[] {
+  return workbook
+    ? [
+        "Workbook manufacturing hours apply the full composite fraction. Engineering estimates use a quarter of that fraction.",
+        "Workbook pricing combines production totals with individual engine and propeller quotes. Use engineering mode for unit prices and break-even estimates.",
+      ]
+    : [];
+}
+
 export function calculateCosts(
-  request: CostAnalysisRequest
+  request: CostAnalysisRequest,
+  options: { mode?: "engineering" | "workbook" } = {}
 ): CostAnalysisResult {
+  const workbook = options.mode === "workbook";
   const inputs = validateCostInputs(request);
-  const development = calculateDevelopment(inputs);
-  const break_even = calculateBreakEven(inputs, development);
+  const development = calculateDevelopment(inputs, workbook);
+  const break_even = calculateBreakEven(inputs, development, workbook);
   const financing = calculateFinancing(inputs, development);
   const operating = calculateOperating(inputs, financing);
   return {
+    warnings: costWarnings(workbook),
     development,
     break_even,
     financing,

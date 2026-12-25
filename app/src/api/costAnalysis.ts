@@ -62,11 +62,13 @@ export interface CostBreakdown {
   propellers: number;
   avionics: number;
   liability_insurance: number;
+  fleet_purchases: number;
   total_to_produce: number;
   minimum_selling_price: number;
 }
 
 export interface CostAnalysisResult {
+  warnings: string[];
   development: {
     engineering_hours: number;
     tooling_hours: number;

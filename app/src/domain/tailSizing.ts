@@ -303,3 +303,13 @@ export function wettedAreaCurve(
     return { arm, ...at };
   });
 }
+
+// Gudmundsson (2013), Example 11-10, p. 517. Two identical booms double
+// the wetted area per unit length. Vertical area is for both fins together.
+export function twinBoomSizing(inputs: TailSizingInputs) {
+  return combinedTailSizing({
+    ...inputs,
+    rootRadius: 2 * inputs.rootRadius,
+    tipRadius: 2 * inputs.tipRadius,
+  });
+}

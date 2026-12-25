@@ -63,6 +63,7 @@ function renderValidTakeoff() {
     ENTRY_KEY,
     JSON.stringify({
       propEfficiencyMax: WORKBOOK_INPUTS.propEfficiencyMax,
+      rollingCl: WORKBOOK_INPUTS.rollingCl,
       propEfficiencyRapid: WORKBOOK_INPUTS.propEfficiencyRapid,
       obstacleHeightFt: WORKBOOK_INPUTS.obstacleHeightFt,
     })
