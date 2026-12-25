@@ -43,10 +43,25 @@ const COLUMNS = [
   }),
 ];
 
+const FUEL_COLUMNS = [
+  ...COLUMNS.slice(0, 4),
+  column.accessor(({ engine }) => engine?.levelW ?? 0, {
+    id: "shaftW",
+    header: "Level shaft W",
+    cell: ({ getValue }) => wattHours(getValue()),
+  }),
+  column.accessor(({ engine }) => engine?.fuelKg ?? 0, {
+    id: "fuelKg",
+    header: "Fuel kg",
+    cell: ({ getValue }) => toText(getValue(), 3),
+  }),
+  ...COLUMNS.slice(-1),
+];
+
 export function PhaseTable({ phases }: { phases: PhaseEnergy[] }) {
   const table = useReactTable({
     data: phases,
-    columns: COLUMNS,
+    columns: phases.some(({ engine }) => engine) ? FUEL_COLUMNS : COLUMNS,
     getCoreRowModel: getCoreRowModel(),
   });
   return (

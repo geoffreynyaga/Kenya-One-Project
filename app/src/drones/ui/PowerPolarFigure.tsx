@@ -6,13 +6,14 @@ import {
 import type { PowerPolar } from "../model/energy";
 import { toText } from "../model/fields";
 
-/** Electrical power in level flight against airspeed, with the cruise point. */
+/** Power in level flight against airspeed, with the cruise point. */
 export function PowerPolarFigure({ polar }: { polar: PowerPolar }) {
   const cap = Math.max(polar.cruiseW * 2.5, polar.minPowerW * 3, 50);
   const points = polar.points
     .filter(({ totalW }) => totalW <= cap)
     .map(({ speedKmh, totalW }): Point => [speedKmh, totalW]);
   if (points.length < 2) return null;
+  const name = polar.source === "shaft" ? "Shaft power" : "Electrical power";
   const watts = `${Math.round(polar.cruiseW)} W`;
 
   return (
@@ -28,14 +29,14 @@ export function PowerPolarFigure({ polar }: { polar: PowerPolar }) {
         </p>
       </figcaption>
       <LineChart
-        label={`Electrical power in level flight against airspeed. Cruise at ${toText(polar.cruiseKmh, 0)} kilometres per hour needs ${Math.round(polar.cruiseW)} watts.`}
+        label={`${name} in level flight against airspeed. Cruise at ${toText(polar.cruiseKmh, 0)} kilometres per hour needs ${Math.round(polar.cruiseW)} watts.`}
         x={[
           Math.min(points[0][0], polar.stallKmh * 0.95),
           polar.points[polar.points.length - 1].speedKmh,
         ]}
         y={niceDomain(0, Math.max(...points.map(([, y]) => y)), 5)}
         xLabel="True airspeed, km/h"
-        yLabel="Electrical power, W"
+        yLabel={`${name}, W`}
         series={[{ label: "Total", points, main: true }]}
         limit={{ x: polar.stallKmh, label: "Stall", below: true }}
         point={{

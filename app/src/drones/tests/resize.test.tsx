@@ -84,12 +84,12 @@ test("an unsized battery is drawn to suit the wing, never used as a mass", () =>
 test("each power system matches its pack, controller and bench test", () => {
   expect(new Set(HARDWARE.map(({ id }) => id)).size).toBe(HARDWARE.length);
   expect(new Set(HARDWARE.map(({ battery }) => battery.volts))).toEqual(
-    new Set([14.8, 22.2, 44.4])
+    new Set([14.8, 22.2, 44.4, 51.8])
   );
   for (const { motor, esc, battery } of HARDWARE) {
     expect(motor.testA).toBeLessThanOrEqual(esc.maxA);
     expect(motor.testV).toBeLessThanOrEqual(battery.volts);
-    expect(motor.testA).toBeLessThanOrEqual(battery.maxA);
+    expect(motor.testA).toBeLessThanOrEqual(battery.pulseA ?? battery.maxA);
   }
 });
 

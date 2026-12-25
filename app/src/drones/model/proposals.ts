@@ -1,5 +1,6 @@
 import { SECTIONS_FORMAT } from "./bodySections";
-import { counts, changeDriveCount } from "./powerSystem";
+import { counts, changeDriveCount, changeEngineMount } from "./powerSystem";
+import { ENGINE_MOUNT, isPetrol, ruledOut } from "./engine";
 import { HARDWARE } from "./hardware";
 import {
   hasLiftRotors,
@@ -28,6 +29,7 @@ import {
   unitOf,
 } from "./requirements";
 import { digestOf } from "./revisions";
+import { PROPULSION_TYPE } from "./sizingFields";
 import type { Draft } from "./study";
 
 const FORMAT = "ostrich-drone-proposal";
@@ -71,7 +73,8 @@ function proposalFields(draft: Draft): FieldSpec[] {
   );
   return [
     ...fieldsOf(draft),
-    ...(tiltsFront(draft)
+    { ...PROPULSION_TYPE, step: "equipment" },
+    ...(tiltsFront(draft) || isPetrol(draft)
       ? []
       : [
           {
@@ -106,7 +109,7 @@ function proposalFields(draft: Draft): FieldSpec[] {
             kind: "choice" as const,
             step: "equipment" as const,
             label: "Lift motors",
-            hint: "Motor, propeller and controller at each position that only lifts: four with separate lift rotors, the rear two when the front pair tilts. They share the battery of the power system.",
+            hint: "Motor, propeller and controller at each position that only lifts: four with separate lift rotors, the rear two when the front pair tilts. They share the one battery on board.",
             options: LIFT_SYSTEMS.map(({ id, name, test }) => ({
               value: id,
               label: name,
@@ -235,9 +238,12 @@ export async function reviewProposal(
     );
 
   const count = String(changes.motorCount?.value ?? "");
-  const baseDraft = counts.some((n) => n === count)
+  const counted = counts.some((n) => n === count)
     ? changeDriveCount(draft, count)
     : draft;
+  const mount = changes[ENGINE_MOUNT.id]?.value;
+  const baseDraft =
+    mount === undefined ? counted : changeEngineMount(counted, String(mount));
   const next = writeChoices(
     baseDraft,
     Object.fromEntries(
@@ -260,7 +266,8 @@ export async function reviewProposal(
       return;
     }
     const expected = fieldUnit(draft, field);
-    const problem = problemWith(next, field);
+    const problem =
+      problemWith(next, field) ?? ruledOut(next, id, next.choices[id]);
     if (draft.locked.includes(id)) problems.push(`${field.label}: Locked.`);
     else if (unit !== expected)
       problems.push(

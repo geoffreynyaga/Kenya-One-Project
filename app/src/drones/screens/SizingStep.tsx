@@ -1,7 +1,6 @@
-import { installedPower, powerFields } from "../model/powerSystem";
+import { activeSizingGroups, installedPower } from "../model/powerSystem";
 import { toText } from "../model/fields";
 import { firstEstimate } from "../model/sizing";
-import { sizingGroupsFor } from "../model/sizingFields";
 import { useStudy } from "../state/StudyProvider";
 import { CalculationGate } from "../ui/CalculationGate";
 import { Notice } from "../ui/controls";
@@ -44,7 +43,11 @@ export function SizingStep() {
     } else if (ok.propulsionType === "battery") {
       summaryNote = `One battery covers ${toText(ok.distanceKm, 1)} km of still air, flown the whole way at the best lift to drag. Climb, electronics power and reserve are not in this figure, so the aircraft will come out heavier.`;
     } else {
-      summaryNote = `Fuel mass covers ${toText(ok.distanceKm, 1)} km of still air at the best lift to drag using Gundlach chapter 3 Breguet sizing. The multi-phase Energy step currently models battery electric flight only.`;
+      summaryNote = `Fuel mass covers ${toText(ok.distanceKm, 1)} km of still air at the best lift to drag using Gundlach chapter 3 Breguet sizing. ${
+        ok.propulsionType === "jet"
+          ? "Energy does not cover jets."
+          : "Climb, reserve and a battery you have not chosen yet are not in this figure. Energy adds them."
+      }`;
     }
   }
 
@@ -93,14 +96,7 @@ export function SizingStep() {
             ]
           : []),
       ]}
-      rail={
-        <FieldGroups
-          groups={sizingGroupsFor(draft, Boolean(installed)).map((group) => ({
-            ...group,
-            fields: powerFields(draft, group.fields),
-          }))}
-        />
-      }
+      rail={<FieldGroups groups={activeSizingGroups(draft)} />}
       after={
         check && deltaPts !== null ? (
           <PanelSection

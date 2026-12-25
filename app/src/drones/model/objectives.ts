@@ -1,9 +1,16 @@
 import { designFields, SPAN } from "./designFields";
 import { evaluate, type Evaluation, type EvaluationResult } from "./evaluate";
 import { readNumber, writeChoices, type NumberField } from "./fields";
+import {
+  ENGINE,
+  ENGINE_INSTALL_KG,
+  ENGINE_MOUNT,
+  LIFT_BATTERY,
+} from "./engine";
 import { LAYOUT } from "./layoutFields";
 import { LIMITS, MASS_LIMIT, SPAN_LIMIT } from "./limitFields";
 import { LIFT_ID } from "./liftSystem";
+import { BSFC_G_KWH, PROPULSION_TYPE } from "./sizingFields";
 import type { Draft } from "./study";
 
 export interface Objective {
@@ -19,8 +26,12 @@ export interface Objective {
   read: (result: Evaluation, draft: Draft) => number;
 }
 
-const levelEnergy = ({ energy }: Evaluation) =>
-  energy.packs.reduce((sum, { drawnWh }) => sum + drawnWh, 0);
+/** 44.3 MJ/kg. IPCC 2006 Guidelines, Volume 2, Table 1.2, motor gasoline. */
+const PETROL_WH_PER_KG = 44.3e6 / 3600;
+
+const energyUsed = ({ energy }: Evaluation) =>
+  energy.packs.reduce((sum, { drawnWh }) => sum + drawnWh, 0) +
+  (energy.fuel?.burnedKg ?? 0) * PETROL_WH_PER_KG;
 
 /** Every one is above zero for a solved design, which the score relies on. */
 export const OBJECTIVES: Objective[] = [
@@ -29,7 +40,7 @@ export const OBJECTIVES: Objective[] = [
     label: "Low takeoff mass",
     quantity: "Takeoff mass",
     unit: "kg",
-    hint: "Mass as it leaves the ground, with payload and battery.",
+    hint: "Mass as it leaves the ground, with payload, battery and fuel.",
     better: -1,
     decimals: 2,
     read: ({ takeoffKg }) => takeoffKg,
@@ -39,10 +50,10 @@ export const OBJECTIVES: Objective[] = [
     label: "Low energy use",
     quantity: "Energy",
     unit: "Wh",
-    hint: "Energy drawn from the battery over the whole flight.",
+    hint: "Energy taken from the battery over the whole flight. Petrol counts with its full heat of burning, 44.3 MJ/kg.",
     better: -1,
     decimals: 0,
-    read: levelEnergy,
+    read: energyUsed,
   },
   {
     id: "power",
@@ -52,7 +63,7 @@ export const OBJECTIVES: Objective[] = [
     hint: "Judged by average power in flight. The battery is sized to the mission, so a design that draws less power is the one that would stay up longer on the same battery.",
     better: -1,
     decimals: 0,
-    read: (result) => levelEnergy(result) / (result.energy.minutes / 60),
+    read: (result) => energyUsed(result) / (result.energy.minutes / 60),
   },
   {
     id: "glide",
@@ -200,6 +211,12 @@ export function withAssemblyOf(draft: Draft, other: Draft): Draft {
       "equipmentSetup",
       "hardwareId",
       LIFT_ID,
+      PROPULSION_TYPE.id,
+      ENGINE.id,
+      ENGINE_INSTALL_KG.id,
+      ENGINE_MOUNT.id,
+      LIFT_BATTERY.id,
+      BSFC_G_KWH.id,
       "payloadShape",
     ].includes(key);
   const choices = Object.fromEntries([

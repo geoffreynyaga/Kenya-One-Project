@@ -44,6 +44,12 @@ import {
   PACK_POWER,
   RESERVE_SHARE,
 } from "./energyFields";
+import {
+  ENGINE_INSTALL_KG,
+  installationKg,
+  isPetrol,
+  selectedEngine,
+} from "./engine";
 import { evaluate, LAUNCH_MARGIN } from "./evaluate";
 import { LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
 import {
@@ -95,6 +101,7 @@ import {
 import { METHOD, REACH } from "./searchFields";
 import {
   AVIONICS_MASS,
+  BSFC_G_KWH,
   CRUISE_SPEED,
   PACK_EFFICIENCY,
   PROPULSION_SHARE,
@@ -344,6 +351,19 @@ function startFlight(fill: Filler) {
         : "Average of the lift motor bench tests here"
     );
   }
+  if (isPetrol(fill.draft))
+    fill.put(
+      BSFC_G_KWH,
+      517,
+      `Middle of 0.7 to 1 lb/(hp·h) for petrol two-stroke model engines, ${GUNDLACH} Table 8.1`
+    );
+  const engine = selectedEngine(fill.draft);
+  if (engine)
+    fill.put(
+      ENGINE_INSTALL_KG,
+      Number(installationKg(engine).toFixed(2)),
+      `Propeller for ${engine.name} from ${GUNDLACH} Eq. 6.54. Tank, mount, servo and battery scaled with engine mass from ${KEANE} Table 15.1`
+    );
   fill.put(
     USABLE_SHARE,
     80,

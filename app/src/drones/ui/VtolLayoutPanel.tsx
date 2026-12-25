@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { CHOICE_OPTION, CHOICE_TRACK } from "../../components/choiceOption";
 import { boomPairs } from "../model/boom";
 import type { Geometry } from "../model/designFields";
+import { ruledOut } from "../model/engine";
 import {
   coordinate,
   keyFor,
@@ -44,6 +45,8 @@ function ToggleRow({
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
+  const { draft } = useStudy().study;
+  const refusal = (option: string) => ruledOut(draft, field.id, option);
   return (
     <div className="mb-2.5 flex flex-col gap-1.5">
       <span id={`vtol-${field.id}-label`} className="text-copy text-ink">
@@ -58,7 +61,7 @@ function ToggleRow({
           <button
             key={option.value}
             type="button"
-            disabled={disabled}
+            disabled={disabled || refusal(option.value) !== null}
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
             className={`min-h-[32px] rounded px-2 py-1 text-small focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${CHOICE_OPTION}`}
@@ -67,6 +70,13 @@ function ToggleRow({
           </button>
         ))}
       </div>
+      {field.options.map(({ value: option }) =>
+        refusal(option) ? (
+          <p key={option} className="m-0 text-small text-ink-muted">
+            {refusal(option)}
+          </p>
+        ) : null
+      )}
     </div>
   );
 }

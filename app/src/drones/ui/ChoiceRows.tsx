@@ -1,4 +1,5 @@
 import { Hint } from "../../components/sheet/Hint";
+import { ruledOut } from "../model/engine";
 import { readChoice, writeChoices, type ChoiceField } from "../model/fields";
 import { useStudy } from "../state/StudyProvider";
 import { EstimateNote, useEstimate } from "./Estimate";
@@ -22,34 +23,38 @@ export function ChoiceRows({ field }: { field: ChoiceField }) {
           </span>
         )}
       </legend>
-      {field.options.map((option) => (
-        <label
-          key={option.value}
-          className="clear-both flex cursor-pointer items-start gap-2.5 py-1 text-copy text-ink"
-        >
-          <input
-            type="radio"
-            name={field.id}
-            value={option.value}
-            checked={selected === option.value}
-            onChange={() =>
-              update((current) => ({
-                ...current,
-                draft: writeChoices(current.draft, {
-                  [field.id]: option.value,
-                }),
-              }))
-            }
-            className="mt-[3px] accent-ink"
-          />
-          <span>
-            {option.label}
-            <span className="block text-small text-ink-muted">
-              {option.note}
+      {field.options.map((option) => {
+        const refusal = ruledOut(study.draft, field.id, option.value);
+        return (
+          <label
+            key={option.value}
+            className="clear-both flex cursor-pointer items-start gap-2.5 py-1 text-copy text-ink has-[:disabled]:cursor-not-allowed"
+          >
+            <input
+              type="radio"
+              name={field.id}
+              value={option.value}
+              checked={selected === option.value}
+              disabled={refusal !== null}
+              onChange={() =>
+                update((current) => ({
+                  ...current,
+                  draft: writeChoices(current.draft, {
+                    [field.id]: option.value,
+                  }),
+                }))
+              }
+              className="mt-[3px] accent-ink"
+            />
+            <span>
+              {option.label}
+              <span className="block text-small text-ink-muted">
+                {refusal ?? option.note}
+              </span>
             </span>
-          </span>
-        </label>
-      ))}
+          </label>
+        );
+      })}
       {start ? (
         <EstimateNote
           label={field.label}

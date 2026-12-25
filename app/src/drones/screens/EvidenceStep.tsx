@@ -30,6 +30,14 @@ export function EvidenceStep() {
           value: ok && `${toText(ok.takeoffKg, 2)} kg`,
         },
         { label: "Battery", value: ok && `${toText(ok.batteryKg, 2)} kg` },
+        ...(ok?.energy.fuel
+          ? [
+              {
+                label: "Fuel",
+                value: `${toText(ok.energy.fuel.loadedKg, 2)} kg`,
+              },
+            ]
+          : []),
         {
           label: "Stalling speed",
           value: ok && `${toText(ok.stallKmh, 1)} km/h`,
@@ -58,8 +66,9 @@ export function EvidenceStep() {
               </>
             ) : (
               <>
-                Mass and battery were solved together in {result.rounds} rounds,
-                until the mass changed by less than one part in a billion.
+                {result.energy.fuel ? "Mass, fuel" : "Mass"} and battery were
+                solved together in {result.rounds} rounds, until the mass
+                changed by less than one part in a billion.
               </>
             )}
           </p>

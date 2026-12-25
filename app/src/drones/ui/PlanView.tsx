@@ -147,6 +147,7 @@ function Drive({ part }: { part: Part }) {
       </g>
     );
   const front = x - length / 2;
+  const blades = part.pusher ? x + length / 2 : front;
   return (
     <g data-drive={part.id}>
       <rect
@@ -159,7 +160,7 @@ function Drive({ part }: { part: Part }) {
       />
       <path
         vectorEffect="non-scaling-stroke"
-        d={`M${y - radius} ${front}H${y + radius}`}
+        d={`M${y - radius} ${blades}H${y + radius}`}
       />
     </g>
   );

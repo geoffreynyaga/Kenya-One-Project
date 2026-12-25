@@ -1,3 +1,9 @@
+import {
+  ENGINE_INSTALL_KG,
+  installedEngine,
+  selectedEngine,
+  selectedLiftBattery,
+} from "./engine";
 import { installedPower } from "./powerSystem";
 import { liftMotors, selectedLift } from "./liftSystem";
 import { calculateUasSizing } from "../../compute/uasSizing";
@@ -128,10 +134,11 @@ const optionalNumber = (draft: Draft, field: Parameters<typeof readNumber>[1]) =
  */
 export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
   const installed = installedPower(draft);
+  const hasEngine = selectedEngine(draft) !== null;
   const blocked = blockedBy(
     draft,
-    [],
-    sizingFieldsFor(draft, Boolean(installed))
+    hasEngine ? [ENGINE_INSTALL_KG] : [],
+    sizingFieldsFor(draft, Boolean(installed), hasEngine)
   );
   if (blocked) return blocked;
   const { wingAreaM2, wettedM2, aspectRatio } = needGeometry(draft);
@@ -195,10 +202,14 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
 
   const propulsionType = propulsionTypeOf(draft);
   const propulsionMode = propulsionSizingOf(draft);
+  const engineKg = installedEngine(draft)?.kg ?? 0;
+  const liftBatteryKg = selectedLiftBattery(draft)?.kg ?? 0;
   const installFactor = optionalNumber(draft, INSTALL_FACTOR) ?? 1.0;
 
   let propulsion: UasPropulsion;
-  if (propulsionMode === "share") {
+  if (hasEngine) {
+    propulsion = { type: propulsionType, mass_fraction: 0 };
+  } else if (propulsionMode === "share") {
     propulsion = {
       type: propulsionType,
       mass_fraction: needShare(draft, PROPULSION_SHARE),
@@ -291,7 +302,7 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
       fixed_weights: {
         payload_lb: heaviestPayload(draft) / KG_PER_LB,
         avionics_lb: need(draft, AVIONICS_MASS) / KG_PER_LB,
-        other_lb: liftKg / KG_PER_LB,
+        other_lb: (liftKg + engineKg + liftBatteryKg) / KG_PER_LB,
       },
       fractions: {
         structure: needShare(draft, STRUCTURE_SHARE),
@@ -343,8 +354,9 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
     items: [
       { label: "Payload", kg: inKg(weights.payload_lb) },
       { label: energyLabel, kg: inKg(weights.energy_lb) },
+      ...(liftBatteryKg ? [{ label: "Lift battery", kg: liftBatteryKg }] : []),
       { label: "Structure", kg: inKg(weights.structure_lb) },
-      { label: "Propulsion", kg: inKg(weights.propulsion_lb) },
+      { label: "Propulsion", kg: engineKg || inKg(weights.propulsion_lb) },
       ...lifted,
       { label: "Subsystems", kg: inKg(weights.subsystems_lb) },
       { label: "Avionics", kg: inKg(weights.avionics_lb) },

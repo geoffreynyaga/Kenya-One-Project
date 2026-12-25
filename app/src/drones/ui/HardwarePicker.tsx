@@ -13,6 +13,8 @@ import { motorCount } from "../model/powerSystem";
 import type { Draft } from "../model/study";
 import { CalculationGate } from "./CalculationGate";
 import { Button, SELECT } from "./controls";
+import { massLabel } from "./PartsList";
+import { massAndSize, Specs } from "./Specs";
 
 function issueCount(option: HardwareOption) {
   if (option.wh === null) return "unavailable";
@@ -222,24 +224,29 @@ export function HardwarePicker({
       )}
 
       {kit && (
-        <dl className="m-0 mt-2.5 flex flex-col gap-1 text-small [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:text-right [&_dd]:text-ink [&_dt]:shrink-0 [&_dt]:text-ink-muted">
-          <div>
-            <dt>Drive</dt>
-            <dd>
-              {count} × {kit.motor.name}, {kit.prop.name}
-            </dd>
-          </div>
-          <div>
-            <dt>ESC</dt>
-            <dd>{kit.esc.name}</dd>
-          </div>
-          <div>
-            <dt>Battery</dt>
-            <dd>
-              {kit.battery.name} per charge ({toText(kit.battery.wh, 1)} Wh)
-            </dd>
-          </div>
-        </dl>
+        <Specs
+          about={kit.about}
+          rows={[
+            {
+              label: "Drive",
+              value: `${count} × ${kit.motor.name}, ${kit.prop.name}`,
+              note: `Motor ${massAndSize(kit.motor.kg - kit.prop.kg, kit.motor.sizeMm)}. Propeller ${massLabel(kit.prop.kg)}`,
+            },
+            ...(kit.props
+              ? [{ label: "Propellers tested", value: `${kit.props} inch` }]
+              : []),
+            {
+              label: "ESC",
+              value: kit.esc.name,
+              note: massAndSize(kit.esc.kg, kit.esc.sizeMm),
+            },
+            {
+              label: "Battery",
+              value: `${kit.battery.name} per charge (${toText(kit.battery.wh, 1)} Wh)`,
+              note: massAndSize(kit.battery.kg, kit.battery.sizeMm),
+            },
+          ]}
+        />
       )}
 
       {(fitting.length > 0 || kit) && unconfirmedPositions && (

@@ -13,16 +13,16 @@ export const turns = ({ kind, tilts }: Part): ("level" | "upright")[] => {
 
 /** The flat discs that the blades of a part sweep, in metres. */
 function discsOf(part: Part) {
-  const { kind, point, sizeMm, propDiameterMm } = part;
+  const { kind, point, sizeMm, propDiameterMm, pusher } = part;
   if (!sizeMm || !propDiameterMm) return [];
   return turns(part).map((turn) => {
-    // A lift rotor turns on top of its motor, any other ahead of its motor.
+    // A lift rotor turns on top of its motor, a pusher behind, others ahead.
     const level = turn === "level";
     const axis = level ? 2 : 0;
     const lengthMm = sizeMm[kind === "lift" ? 2 : 0];
     return {
       axis,
-      level: point[axis] + ((level ? 1 : -1) * lengthMm) / 2000,
+      level: point[axis] + ((level || pusher ? 1 : -1) * lengthMm) / 2000,
       centre: point,
       radius: propDiameterMm / 2000,
     };

@@ -2,12 +2,22 @@ import { hoverBalance } from "./hover";
 import { balance, equipment, setupId } from "./equipment";
 import { largestCut, stretchHolding } from "./geometry";
 import { cgLimits, cgKeys, clashes } from "./packaging";
-import { installedPower } from "./powerSystem";
+import {
+  ENGINE_MOUNT,
+  installedEngine,
+  isPetrol,
+  petrolFields,
+  selectedEngine,
+} from "./engine";
+import { installedPack, installedPower } from "./powerSystem";
 import {
   hasLiftRotors,
   liftChecks,
+  LIFT_ID,
   liftMotors,
+  LIFT_SYSTEMS,
   selectedLift,
+  thrustToWeight,
   tiltsFront,
 } from "./liftSystem";
 import { GRAVITY_MPS2, SECONDS_PER_HOUR } from "../../domain/constants";
@@ -15,7 +25,7 @@ import { altitudeProfile } from "./altitudeFields";
 import { densityKgM3, flightModel, type EnergyResult } from "./energy";
 import { ENERGY_FIELDS, PACK_POWER, RESERVE_SHARE } from "./energyFields";
 import { evidenceFields, LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
-import { readChoice, type NumberField } from "./fields";
+import { readChoice, writeChoices, type NumberField } from "./fields";
 import {
   blockedBy,
   heaviestPayload,
@@ -32,6 +42,7 @@ import type { MassItem } from "./sizing";
 import {
   AVIONICS_MASS,
   PROPULSION_SHARE,
+  sizingFieldsFor,
   SPECIFIC_ENERGY,
   STRUCTURE_SHARE,
   SUBSYSTEMS_SHARE,
@@ -227,6 +238,15 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
           ),
         ]
       : []),
+    ...(isPetrol(draft) && selectedLift(draft) && !installedPack(draft)
+      ? [
+          item(
+            "lift-supply",
+            "Battery suits the lift motors",
+            "Choose a lift and electronics battery on Equipment to compare its voltage and current"
+          ),
+        ]
+      : []),
     ...(tiltsFront(draft) && !selectedHardware(draft)
       ? [
           item(
@@ -267,16 +287,25 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
  * Solves loaded mass and battery together. The battery is as big as the
  * hungriest charge with its reserve needs, or as the power limit needs if that
  * is more; a bigger battery makes a heavier aircraft, which needs more energy.
+ * Petrol joins the same loop, and the battery then feeds lift and electronics.
  */
 export function evaluateFlight(
   draft: Draft,
   alsoNeeded: NumberField[] = []
 ): EvaluationResult {
-  const blocked = blockedBy(draft, [
-    ...ENERGY_FIELDS,
-    ...evidenceFields(draft),
-    ...alsoNeeded,
-  ]);
+  const petrol = isPetrol(draft);
+  const blocked = blockedBy(
+    draft,
+    [
+      ...ENERGY_FIELDS,
+      ...evidenceFields(draft),
+      ...petrolFields(draft),
+      ...alsoNeeded,
+    ],
+    petrol
+      ? sizingFieldsFor(draft, false, selectedEngine(draft) !== null)
+      : undefined
+  );
   if (blocked) return blocked;
 
   const payloadKg = heaviestPayload(draft);
@@ -284,17 +313,13 @@ export function evaluateFlight(
   const structure = needShare(draft, STRUCTURE_SHARE);
   const subsystems = needShare(draft, SUBSYSTEMS_SHARE);
   const installed = installedPower(draft);
-  const propulsion = installed ? 0 : needShare(draft, PROPULSION_SHARE);
+  const pack = installedPack(draft);
+  const driveKg = installed?.driveKg ?? installedEngine(draft)?.kg ?? null;
+  const propulsion = driveKg === null ? needShare(draft, PROPULSION_SHARE) : 0;
   const free = 1 - structure - subsystems - propulsion;
   const lift = selectedLift(draft);
   const liftKg = lift ? liftMotors(draft) * lift.kg : 0;
-  const fixedKg =
-    payloadKg + avionicsKg + (installed?.driveKg ?? 0) + liftKg;
-  const tooHeavy: Failed = {
-    status: "failed",
-    message:
-      "No mass closes. Each added kilogram of battery needs more than a kilogram of battery to carry it. Shorten the mission, improve the battery, lower the drag or reduce a mass share.",
-  };
+  const fixedKg = payloadKg + avionicsKg + (driveKg ?? 0) + liftKg;
   if (free <= 0 || fixedKg <= 0)
     return {
       status: "failed",
@@ -305,19 +330,68 @@ export function evaluateFlight(
     };
 
   const wattHoursPerKg =
-    (installed?.whPerKg ?? need(draft, SPECIFIC_ENERGY)) *
+    (pack?.whPerKg ?? need(draft, SPECIFIC_ENERGY)) *
     needShare(draft, USABLE_SHARE) *
     (1 - needShare(draft, RESERVE_SHARE));
-  const packPower = installed?.wattsPerKg ?? need(draft, PACK_POWER);
+  const packPower = pack?.wattsPerKg ?? need(draft, PACK_POWER);
   const fly = flightModel(draft);
   if (typeof fly !== "function") return fly;
-  const batteryFor = (loadedKg: number): number => {
+  const storesFor = (loadedKg: number) => {
     const flight = fly(loadedKg - payloadKg, 1);
-    const drawn = Math.max(...flight.packs.map(({ drawnWh }) => drawnWh));
-    const peak = Math.max(
-      ...flight.packs.flatMap(({ phases }) => phases.map(({ peakW }) => peakW))
+    const fuelKg = flight.fuel?.loadedKg ?? 0;
+    const drawnWh = Math.max(...flight.packs.map((use) => use.drawnWh));
+    const peakW = Math.max(
+      ...flight.packs.flatMap(({ phases }) =>
+        phases.map((phase) => phase.peakW)
+      ),
+      petrol ? (flight.hoverW ?? 0) : 0
     );
-    return Math.max(drawn / wattHoursPerKg, peak / packPower);
+    const forEnergyKg = drawnWh / wattHoursPerKg;
+    const forPowerKg = peakW / packPower;
+    return {
+      batteryKg: pack?.battery.kg ?? Math.max(forEnergyKg, forPowerKg),
+      fuelKg,
+      drawnWh,
+      peakW,
+      hoverWh: flight.hoverWh,
+      powerLimited: forPowerKg > forEnergyKg,
+    };
+  };
+  /** Names what outgrows the aircraft, at the mass that comes closest. */
+  const tooHeavy = (): Failed => {
+    const tried = Array.from({ length: 100 }, (_, step) => {
+      const loadedKg = (fixedKg / free) * 1.05 ** step;
+      const stores = storesFor(loadedKg);
+      const roomKg = loadedKg * free - fixedKg;
+      const neededKg = stores.batteryKg + stores.fuelKg;
+      return { ...stores, loadedKg, roomKg, neededKg };
+    });
+    const at = tried.reduce((best, next) =>
+      next.neededKg - next.roomKg < best.neededKg - best.roomKg ? next : best
+    );
+    const kg = (value: number) => `${value.toFixed(2)} kg`;
+    const supplies = at.powerLimited
+      ? `${Math.round(at.peakW)} W`
+      : `${Math.round(at.drawnWh)} Wh (${Math.round(wattHoursPerKg)} usable Wh per kg)`;
+    const battery = pack
+      ? `${kg(at.batteryKg)} for the chosen battery`
+      : `${kg(at.batteryKg)} of battery to supply ${supplies}`;
+    let advice = "Shorten the mission, lower the drag or improve the battery.";
+    if (petrol && (pack || at.fuelKg > at.batteryKg))
+      advice = "Shorten the mission, lower the drag or lower the BSFC.";
+    else if (at.powerLimited)
+      advice = petrol
+        ? "Choose a battery with a higher current rating, or larger lift propellers. A shorter hover does not help, because the power sets the battery mass."
+        : "Raise the battery power limit or lower the climb rate.";
+    else if (petrol)
+      advice =
+        at.hoverWh > at.drawnWh / 2
+          ? "Shorten the hover, choose larger lift propellers, or check the battery's specific energy, usable charge and reserve."
+          : "Lower the electronics power or shorten the mission.";
+    return {
+      status: "failed",
+      message: `No mass closes. The closest is ${kg(at.loadedKg)}, which leaves ${kg(at.roomKg)} for ${petrol ? "battery and fuel" : "the battery"} but needs ${kg(at.neededKg)}: ${battery}${petrol ? ` and ${kg(at.fuelKg)} of fuel` : ""}. ${advice} Less fixed mass or a smaller mass share also helps.`,
+    };
   };
 
   const solved = installed
@@ -326,17 +400,18 @@ export function evaluateFlight(
         rounds: 0,
         residual: 0,
       }
-    : settle(
-        fixedKg / free,
-        fixedKg * RUNAWAY,
-        (loadedKg) => (fixedKg + batteryFor(loadedKg)) / free
-      );
-  if (solved === null) return tooHeavy;
+    : settle(fixedKg / free, fixedKg * RUNAWAY, (loadedKg) => {
+        const { batteryKg, fuelKg } = storesFor(loadedKg);
+        return (fixedKg + batteryKg + fuelKg) / free;
+      });
+  if (solved === null) return tooHeavy();
   if (solved === "unsettled")
     return { status: "not-converged", rounds: MAX_ROUNDS };
 
   const loadedKg = solved.value;
-  const batteryKg = installed?.kit.battery.kg ?? loadedKg * free - fixedKg;
+  const batteryKg = petrol
+    ? storesFor(loadedKg).batteryKg
+    : (installed?.kit.battery.kg ?? loadedKg * free - fixedKg);
   const energy = fly(loadedKg - payloadKg, batteryKg);
 
   const { wingAreaM2 } = needGeometry(draft);
@@ -369,7 +444,8 @@ export function evaluateFlight(
           lift,
           installed?.kit ?? null,
           takeoffKg,
-          tiltsFront(draft)
+          tiltsFront(draft),
+          pack?.battery
         ).map(
           ({ passed, ...check }): EvidenceItem => ({
             ...check,
@@ -395,8 +471,9 @@ export function evaluateFlight(
     items: [
       { label: "Payload", kg: payloadKg },
       { label: "Battery", kg: batteryKg },
+      ...(energy.fuel ? [{ label: "Fuel", kg: energy.fuel.loadedKg }] : []),
       { label: "Structure", kg: structure * loadedKg },
-      { label: "Propulsion", kg: installed?.driveKg ?? propulsion * loadedKg },
+      { label: "Propulsion", kg: driveKg ?? propulsion * loadedKg },
       ...(lift ? [{ label: "Lift rotors", kg: liftKg }] : []),
       { label: "Subsystems", kg: subsystems * loadedKg },
       { label: "Avionics", kg: avionicsKg },
@@ -405,6 +482,28 @@ export function evaluateFlight(
 
   result.comparable = evidence.every(passes);
   return result;
+}
+
+/**
+ * The lift motors that give the lightest aircraft, for a study where no mass
+ * closes. Null when none closes and also passes the lift motor checks.
+ */
+export function liftThatCloses(draft: Draft) {
+  const closing = LIFT_SYSTEMS.flatMap((system) => {
+    const result = evaluateFlight(
+      writeChoices(draft, { [LIFT_ID]: system.id })
+    );
+    if (
+      result.status !== "ok" ||
+      result.evidence.some(
+        ({ id, finding }) => id.startsWith("lift-") && finding === "not-met"
+      )
+    )
+      return [];
+    const { takeoffKg } = result;
+    return [{ system, takeoffKg, ratio: thrustToWeight(system, takeoffKg) }];
+  });
+  return closing.sort((a, b) => a.takeoffKg - b.takeoffKg)[0] ?? null;
 }
 
 function passes({ finding, blocksComparison }: EvidenceItem) {
@@ -428,6 +527,7 @@ export function checkAssembly(
   const evidence = [...result.evidence];
   if (
     draft.choices.hardwareId ||
+    selectedEngine(draft) ||
     draft.choices.equipmentSetup ||
     cgKeys.some((key) => draft.choices[key])
   ) {
@@ -492,7 +592,13 @@ export function checkAssembly(
 export function flightInputs(draft: Draft): Draft {
   const affectsFlight = (id: string) =>
     !id.startsWith("equipment.") &&
-    !["equipmentSetup", "cgForwardMm", "cgAftMm", "payloadShape"].includes(id);
+    ![
+      "equipmentSetup",
+      "cgForwardMm",
+      "cgAftMm",
+      "payloadShape",
+      ENGINE_MOUNT.id,
+    ].includes(id);
   return {
     ...draft,
     choices: Object.fromEntries(

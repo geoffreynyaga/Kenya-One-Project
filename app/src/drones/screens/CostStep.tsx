@@ -11,6 +11,7 @@ import {
   droneCostSummary,
   type CostItem,
 } from "../model/cost";
+import { isPetrol } from "../model/engine";
 import { useStudy } from "../state/StudyProvider";
 import { EntryRow } from "../ui/EntryRow";
 import { StepFrame } from "../ui/StepFrame";
@@ -166,6 +167,16 @@ export function CostStep() {
                 : "Not known"}
             </dd>
           </div>
+          {isPetrol(draft) ? (
+            <div>
+              <dt className="text-small text-ink-muted">Fuel</dt>
+              <dd className="m-0 font-semibold text-ink">
+                {summary.fuelPerHourUsd !== null
+                  ? `${usd(summary.fuelPerHourUsd)}/h`
+                  : "Not known"}
+              </dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-small text-ink-muted">Airframe amortization</dt>
             <dd className="m-0 font-semibold text-ink">

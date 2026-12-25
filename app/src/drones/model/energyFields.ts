@@ -49,7 +49,7 @@ export const RESERVE_SHARE = field(
     .number()
     .nonnegative("Enter a share from 0 up to 100.")
     .lt(100, "Keep the share under 100."),
-  "Share of the usable battery energy that must be left at landing."
+  "Share of the usable battery energy that must be left at landing. With a petrol engine the same share of the fuel is kept as well."
 );
 export const PACK_POWER = field(
   "packPower",

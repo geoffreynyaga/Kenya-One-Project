@@ -30,7 +30,9 @@ export function LayoutStep() {
                 key={message}
                 actions={
                   <ButtonLink to={`/drones/${study.id}/${step}`}>
-                    Change landing
+                    {step === "equipment"
+                      ? "Change cruise power"
+                      : "Change landing"}
                   </ButtonLink>
                 }
               >

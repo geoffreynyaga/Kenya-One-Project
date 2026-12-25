@@ -73,6 +73,7 @@ export function cadDrawing(
     centreMm: c,
     sizeMm: s,
     propDiameterMm: d,
+    pusher,
     kind,
     omitted,
   } of components) {
@@ -87,7 +88,7 @@ export function cadDrawing(
       );
     else if (d)
       drawing.push(
-        `<path stroke="#c34f16" stroke-width="3" d="M${x(c[1] - d / 2)} ${front}h${d * scale}"/>`
+        `<path stroke="#c34f16" stroke-width="3" d="M${x(c[1] - d / 2)} ${pusher ? y(c[0] + s[0] / 2) : front}h${d * scale}"/>`
       );
   }
   const left = x(-tip.y * 1000),

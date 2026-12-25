@@ -12,9 +12,12 @@ import {
   tiltsFront,
   type LiftSystem,
 } from "../model/liftSystem";
+import { installedPack } from "../model/powerSystem";
 import { firstEstimate } from "../model/sizing";
 import type { Draft } from "../model/study";
 import { SELECT } from "./controls";
+import { massLabel } from "./PartsList";
+import { massAndSize, Specs } from "./Specs";
 
 interface LiftOption {
   system: LiftSystem;
@@ -22,21 +25,22 @@ interface LiftOption {
   takeoffKg: number | null;
   ratio: number | null;
   isEstimate: boolean;
+  /** No aircraft mass closes with these motors. */
+  failed?: boolean;
   fits: boolean;
 }
 
 function liftOptionLabel(
-  { system, totalThrustKg, ratio, isEstimate }: LiftOption,
+  { system, totalThrustKg, ratio, isEstimate, failed }: LiftOption,
   tilts: boolean
 ) {
-  if (totalThrustKg !== null && ratio !== null) {
-    const basis = isEstimate ? "est. MTOW" : "MTOW";
-    return `${system.name}, ${toText(totalThrustKg, 1)} kg total (${toText(ratio, 1)}× ${basis})`;
-  }
-  if (!tilts) {
-    return `${system.name}, ${toText(LIFT_ROTORS * system.test.thrustKg, 1)} kg total`;
-  }
-  return `${system.name}, ${toText(system.test.thrustKg, 2)} kg each`;
+  const label = `${system.name}, ${massLabel((tilts ? LIFT_ROTORS / 2 : LIFT_ROTORS) * system.kg)}`;
+  if (failed) return `${label}, no mass closes`;
+  if (totalThrustKg !== null && ratio !== null)
+    return `${label}, lifts ${toText(ratio, 1)}× ${isEstimate ? "est. MTOW" : "MTOW"}`;
+  return tilts
+    ? `${label}, lifts ${toText(system.test.thrustKg, 2)} kg each`
+    : `${label}, lifts ${toText(LIFT_ROTORS * system.test.thrustKg, 1)} kg`;
 }
 
 function liftOptionElement(option: LiftOption, tilts: boolean) {
@@ -63,6 +67,7 @@ export function LiftPicker({
   const lift = selectedLift(draft);
   const tilts = tiltsFront(draft);
   const kit = selectedHardware(draft);
+  const battery = installedPack(draft)?.battery;
   const front = (tilts && kit) || undefined;
   const locked = isLocked(draft, LIFT_ID);
 
@@ -96,6 +101,16 @@ export function LiftPicker({
           fits: ratio > 1,
         };
       }
+      if (evaluation.status === "failed")
+        return {
+          system,
+          totalThrustKg,
+          takeoffKg: null,
+          ratio: null,
+          isEstimate: false,
+          failed: true,
+          fits: false,
+        };
       const estimate = firstEstimate(candidate);
       if (estimate.status === "ok") {
         const ratio = totalThrustKg / estimate.loadedKg;
@@ -125,11 +140,11 @@ export function LiftPicker({
   const belowMtow = canFilter ? options.filter(({ fits }) => !fits) : [];
   const active = options.find(({ system }) => system === lift);
 
-  const matched = kit
-    ? fitting.filter(({ system }) => system.volts === kit.battery.volts)
+  const matched = battery
+    ? fitting.filter(({ system }) => system.volts === battery.volts)
     : fitting;
-  const otherVoltages = kit
-    ? fitting.filter(({ system }) => system.volts !== kit.battery.volts)
+  const otherVoltages = battery
+    ? fitting.filter(({ system }) => system.volts !== battery.volts)
     : [];
 
   const ratio =
@@ -137,17 +152,19 @@ export function LiftPicker({
       ? thrustToWeight(lift, result.takeoffKg, front)
       : active?.ratio ?? null;
   const ratioIsEstimate = !result && Boolean(active?.isEstimate);
+  const count = liftMotors(draft);
+  const motor = lift?.sources[0];
 
   let primaryOptions = fitting.map((option) =>
     liftOptionElement(option, tilts)
   );
-  if (kit && otherVoltages.length > 0) {
+  if (battery && otherVoltages.length > 0) {
     primaryOptions = [
       ...(matched.length > 0
         ? [
             <optgroup
               key="matched"
-              label={`Matches ${packCells(kit.battery.volts)}S battery`}
+              label={`Matches ${packCells(battery.volts)}S battery`}
             >
               {matched.map((option) => liftOptionElement(option, tilts))}
             </optgroup>,
@@ -186,7 +203,13 @@ export function LiftPicker({
           </option>
           {primaryOptions}
           {canFilter && !showAll && active && !active.fits ? (
-            <optgroup label="Selected, below MTOW">
+            <optgroup
+              label={
+                active.failed
+                  ? "Selected, no mass closes"
+                  : "Selected, below MTOW"
+              }
+            >
               {liftOptionElement(active, tilts)}
             </optgroup>
           ) : null}
@@ -218,58 +241,78 @@ export function LiftPicker({
         </label>
       ) : null}
 
-      {lift ? (
+      {lift && motor ? (
         <>
           {tilts && !front ? (
             <p className="m-0 mt-1.5 text-small text-ink-muted">
               Choose a power system to check hover thrust.
             </p>
           ) : null}
-          {ratio !== null ? (
-            <p
-              className={`m-0 mt-1.5 text-small ${
-                ratio <= 1 ? "text-accent-dark" : "text-ink-body"
-              }`}
+          <Specs
+            rows={[
+              ...(ratio === null
+                ? []
+                : [
+                    {
+                      label: front ? "All rotors lift" : `${count} rotors lift`,
+                      value: (
+                        <span className={ratio <= 1 ? "text-accent-dark" : ""}>
+                          {toText(ratio, 2)} times the{" "}
+                          {ratioIsEstimate
+                            ? "estimated MTOW"
+                            : "takeoff weight"}
+                          {ratio <= 1 ? ", too weak" : ""}
+                        </span>
+                      ),
+                    },
+                  ]),
+              {
+                label: `Weight of ${count}`,
+                value: massLabel(count * lift.kg),
+              },
+            ]}
+          />
+          <p className="m-0 mt-2 text-small text-ink-muted">
+            <a
+              className="underline"
+              href={motor.url}
+              target="_blank"
+              rel="noreferrer"
             >
-              {front
-                ? `Tilting pair and ${liftMotors(draft)} rear rotors: `
-                : `${liftMotors(draft)} rotors: `}
-              <span className="font-medium">
-                {toText(ratio, 2)} times the{" "}
-                {ratioIsEstimate ? "estimated MTOW" : "takeoff weight"}
-              </span>{" "}
-              on the bench
-              {ratio <= 1 ? " (cannot lift MTOW)." : "."}
-            </p>
-          ) : null}
+              {motor.name}
+            </a>
+          </p>
           <details className="mt-1.5 text-small text-ink-muted">
-            <summary className="cursor-pointer">Specs and sources</summary>
-            <dl className="m-0 mt-1.5 flex flex-col gap-1 [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:text-right [&_dd]:text-ink">
-              <div>
-                <dt>Bench max</dt>
-                <dd>
-                  {toText(lift.test.thrustKg, 2)} kg at {lift.test.volts} V,{" "}
-                  {lift.test.amps} A
-                </dd>
-              </div>
-              <div>
-                <dt>Each unit</dt>
-                <dd>{Math.round(lift.kg * 1000)} g (motor, prop, ESC)</dd>
-              </div>
-            </dl>
-            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-              {lift.sources.map(({ name, url }) => (
-                <a
-                  key={name}
-                  className="underline"
-                  href={url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {name}
-                </a>
-              ))}
-            </div>
+            <summary className="cursor-pointer">Lift motor specs</summary>
+            <Specs
+              about={lift.about}
+              rows={[
+                ...lift.sources.map(({ name, grams, url }, index) => ({
+                  label: ["Motor", "Propeller", "ESC"][index],
+                  value: (
+                    <a
+                      className="underline"
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {name}
+                    </a>
+                  ),
+                  note:
+                    index === 0
+                      ? massAndSize(grams / 1000, lift.sizeMm)
+                      : massLabel(grams / 1000),
+                })),
+                ...(lift.props
+                  ? [{ label: "Propellers advised", value: lift.props }]
+                  : []),
+                {
+                  label: "Most thrust in the bench test",
+                  value: `${toText(lift.test.thrustKg, 2)} kg at ${lift.test.volts} V, ${lift.test.amps} A`,
+                },
+              ]}
+            />
           </details>
         </>
       ) : null}

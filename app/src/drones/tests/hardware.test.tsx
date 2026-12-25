@@ -119,7 +119,9 @@ test("when nothing fits a VTOL with 6S lift motors, the closest 6S kit leads and
   });
   const { fitting, excluded } = compareHardware(draft);
   expect(fitting).toHaveLength(0);
-  expect(excluded[0].kit.id).toBe("at5220-6s-380-18-16000");
+  const { kit: closest } = excluded[0];
+  expect(closest.battery.volts).toBe(22.2);
+  const others = HARDWARE.filter(({ battery }) => battery.volts !== 22.2);
 
   render(<HardwarePicker draft={draft} result={null} write={vi.fn()} />);
 
@@ -129,10 +131,14 @@ test("when nothing fits a VTOL with 6S lift motors, the closest 6S kit leads and
     screen.getByText(`None of the ${HARDWARE.length} catalogue systems fit.`)
   ).toBeVisible();
   expect(
-    screen.getByText(/Closest: AT5220-A 380 KV, APC 18×8E, 6S 16000 mAh/)
+    screen.getByText((text) => text.startsWith(`Closest: ${closest.name}`))
   ).toBeVisible();
   expect(
-    screen.getByText(/11 systems use 4S or 12S batteries and do not match the 6S lift motors/)
+    screen.getByText((text) =>
+      new RegExp(
+        `^${others.length} systems use .* batteries and do not match the 6S lift motors`
+      ).test(text)
+    )
   ).toBeInTheDocument();
   expect(
     screen.getByText("Not checked: vertical flight and transition.")

@@ -1,6 +1,8 @@
+import { ruledOut } from "./engine";
 import { optionLabel, readChoice } from "./fields";
 import { landingField, landingOf, LAUNCH } from "./launchFields";
 import { LAYOUT, LIFT } from "./layoutFields";
+import { PROPULSION_TYPE } from "./sizingFields";
 import type { Draft } from "./study";
 
 export interface Component {
@@ -66,7 +68,13 @@ export interface Conflict {
 /** Combinations whose parts contradict each other, whatever their size. */
 export function configurationConflicts(draft: Draft): Conflict[] {
   const field = landingField(draft);
-  return field && draft.choices.landing && !landingOf(draft)
-    ? [{ step: "launch", message: "Choose a net or parachute for catapult recovery." }]
-    : [];
+  const conflicts =
+    field && draft.choices.landing && !landingOf(draft)
+      ? [{ step: "launch", message: "Choose a net or parachute for catapult recovery." }]
+      : [];
+  const power = readChoice(draft, PROPULSION_TYPE);
+  const refusal = power && ruledOut(draft, PROPULSION_TYPE.id, power);
+  return refusal
+    ? [...conflicts, { step: "equipment", message: refusal }]
+    : conflicts;
 }

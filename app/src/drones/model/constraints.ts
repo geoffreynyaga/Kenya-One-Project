@@ -4,6 +4,7 @@ import { GRAVITY_MPS2 } from "../../domain/constants";
 import { altitudeProfile } from "./altitudeFields";
 import { geometryOf } from "./designFields";
 import { densityKgM3 } from "./energy";
+import { isPetrol, selectedEngine } from "./engine";
 import { CLIMB_RATE } from "./energyFields";
 import { evaluate, LAUNCH_MARGIN } from "./evaluate";
 import { LAUNCH_SPEED, MAX_LIFT } from "./evidenceFields";
@@ -62,6 +63,8 @@ export interface ConstraintAnalysis {
   status: "ok";
   currentWingLoadingKgM2: number;
   stallLimitKgM2: number;
+  /** Shaft power of an engine, or electrical power from the battery. */
+  source: "shaft" | "electrical";
   availableWPerKg: number | null;
   requiredAtDesign: {
     cruiseWPerKg: number;
@@ -86,8 +89,8 @@ const numOr = (draft: Draft, field: NumberField, fallback: number) => {
 };
 
 /**
- * SI electrical power-to-mass (W/kg) vs. wing-loading (kg/m²) constraint plot
- * (Gudmundsson Ch. 3 & Gundlach Ch. 4). Sweep bounds are derived from the
+ * SI power-to-mass (W/kg), shaft or electrical, vs. wing-loading (kg/m²)
+ * constraint plot (Gudmundsson Ch. 3 & Gundlach Ch. 4). Sweep bounds are derived from the
  * study's own wing loading and stall limit — never hardcoded to GA ranges.
  */
 export function constraintAnalysis(
@@ -123,10 +126,13 @@ export function constraintAnalysis(
     geometry.aspectRatio,
     numOr(draft, SPAN_EFFICIENCY, 0.8)
   );
+  const petrol = isPetrol(draft);
   const toThrust =
     (numOr(draft, PROPELLER_EFFICIENCY, 80) / 100) *
-    (numOr(draft, MOTOR_EFFICIENCY, 95) / 100) *
-    (numOr(draft, CONTROLLER_EFFICIENCY, 98) / 100);
+    (petrol
+      ? 1
+      : (numOr(draft, MOTOR_EFFICIENCY, 95) / 100) *
+        (numOr(draft, CONTROLLER_EFFICIENCY, 98) / 100));
 
   const { elevationM, ceilingM, phases } = altitudeProfile(draft);
   const launchAlt = Math.max(0, elevationM ?? 0);
@@ -219,14 +225,16 @@ export function constraintAnalysis(
   );
 
   const installed = installedPower(draft);
-  const availableWPerKg = installed
-    ? (installed.kit.battery.volts * installed.kit.battery.maxA) / ev.takeoffKg
-    : null;
+  const availableW = installed
+    ? installed.kit.battery.volts * installed.kit.battery.maxA
+    : selectedEngine(draft)?.ratedW;
+  const availableWPerKg = availableW ? availableW / ev.takeoffKg : null;
 
   return {
     status: "ok",
     currentWingLoadingKgM2: currentWS,
     stallLimitKgM2,
+    source: petrol ? "shaft" : "electrical",
     availableWPerKg,
     requiredAtDesign: {
       cruiseWPerKg: atDesign.cruiseWPerKg,
