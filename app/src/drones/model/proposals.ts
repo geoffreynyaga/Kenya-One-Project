@@ -55,17 +55,19 @@ const fieldUnit = (draft: Draft, field: FieldSpec): string =>
 
 function proposalFields(draft: Draft): FieldSpec[] {
   const positions = equipment(draft, geometryOf(draft), null).flatMap((part) =>
-    axisKeys.map(
-      (axis): FieldSpec => ({
-        id: keyFor(part.id, axis),
-        kind: "number",
-        label: part.name + " " + axis.toUpperCase(),
-        unit: "mm",
-        step: "equipment",
-        schema: coordinate,
-        hint: "Component centre from the wing root leading edge. X aft, Y right and Z up.",
-      })
-    )
+    axisKeys
+      .filter((axis) => keyFor(part.id, axis).startsWith(`equipment.${part.id}.`))
+      .map(
+        (axis): FieldSpec => ({
+          id: keyFor(part.id, axis),
+          kind: "number",
+          label: part.name + " " + axis.toUpperCase(),
+          unit: "mm",
+          step: "equipment",
+          schema: coordinate,
+          hint: "Component centre from the wing root leading edge. X aft, Y right and Z up.",
+        })
+      )
   );
   return [
     ...fieldsOf(draft),
