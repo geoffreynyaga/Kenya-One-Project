@@ -1,4 +1,3 @@
-import type { Part } from "../model/equipment";
 import { geometryOf } from "../model/designFields";
 import {
   hoverBalance,
@@ -9,15 +8,7 @@ import {
 } from "../model/hover";
 import type { Point } from "../model/mesh";
 import { testStudy } from "./renderDrones";
-
-const rotor = (id: string, x: number, y: number) =>
-  ({ id, kind: "lift", point: [x, y, 0], propDiameterMm: 400 }) as Part;
-const QUAD = [
-  rotor("a", -0.25, -0.5),
-  rotor("b", 0.55, -0.5),
-  rotor("c", -0.25, 0.5),
-  rotor("d", 0.55, 0.5),
-];
+import { QUAD, rotor } from "./hoverRotors";
 
 test("the rotors hold the weight up without tipping about the balance point", () => {
   const cg: Point = [0.07, 0.02, 0];
@@ -71,20 +62,6 @@ test("an asymmetric layout still balances both pitch and roll, and respects thru
     rotors: null,
   });
   expect(hoverRotors(skewed, [4, 0, 0], 4, 1.225)).toBeNull();
-});
-
-// Gudmundsson, General Aviation Aircraft Design, Example 14-15: 1633 lbf on a
-// 76 inch propeller at sea level draws air through the disc at 104.4 ft/s.
-test("the speed through the disc matches the published example", () => {
-  const pounds = 1633 * 4;
-  const parts = QUAD.map((part) => ({ ...part, propDiameterMm: 76 * 25.4 }));
-  const [{ discMps }] = hoverRotors(
-    parts,
-    [0.15, 0, 0],
-    pounds * 0.45359237,
-    1.2256
-  )!;
-  expect(discMps / 0.3048).toBeCloseTo(104.4, 0);
 });
 
 test("far below the rotor the air moves twice as fast in half the area", () => {

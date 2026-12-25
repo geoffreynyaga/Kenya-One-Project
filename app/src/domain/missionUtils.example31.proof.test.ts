@@ -1,5 +1,5 @@
 /**
- * Gundmundsson's Example 3-1, worked end to end against our implementation.
+ * Gudmundsson's Example 3-1, worked end to end against our implementation.
  *
  * The sheet's own parity fixture (`missionCompute.test.ts`) pins the
  * workbook, which is one aeroplane filled in one way. This pins the
@@ -67,7 +67,7 @@ const oswaldEfficiency = raymerOswaldEfficiency(DESIGN.aspectRatio);
 // something to reproduce when checking against the book.
 const k = 1 / (Math.PI * DESIGN.aspectRatio * oswaldEfficiency);
 
-describe("Gundmundsson Example 3-1", () => {
+describe("Gudmundsson Example 3-1", () => {
   it("step 1: span efficiency is 0.7831", () => {
     expect(oswaldEfficiency).toBeCloseTo(0.7831, 4);
     // The book carries more digits than it prints into step 2.
