@@ -1,0 +1,31 @@
+[
+  {
+    "name": "Two-seat trainer",
+    "rangeKm": 680, "passengers": 1, "crew": 1, "altitudeFt": 5500,
+    "cruiseKtas": 108, "vmaxKt": 136, "stallKcas": 48,
+    "aspectRatio": 7.2, "taper": 1, "cd0": 0.032, "clMax": 1.7,
+    "wingLoadingPsf": 12, "powerLoadingLbHp": 13,
+    "cruiseEfficiency": 0.81, "takeoffEfficiency": 0.61, "climbEfficiency": 0.74,
+    "taxiFraction": 0.99, "climbFraction": 0.98,
+    "ceilingFt": 14500, "ceilingRocFpm": 100, "takeoffRunFt": 1200,
+    "liftoffKcas": 54, "climbKcas": 72, "rocFpm": 850, "turnG": 1.6,
+    "friction": 0.035, "gearDrag": 0.006,
+    "htVolume": 0.7, "vtVolume": 0.045, "rootRadiusFt": 1.4, "tipRadiusFt": 0.22,
+    "htAspectRatio": 4.2, "vtAspectRatio": 1.7
+  },
+  {
+    "name": "Four-seat tourer",
+    "outsideWidthFt": 4.15, "chosenLengthM": 8.25,
+    "rangeKm": 1350, "passengers": 3, "crew": 1, "altitudeFt": 8500,
+    "cruiseKtas": 142, "vmaxKt": 177, "stallKcas": 59,
+    "aspectRatio": 8.6, "taper": 0.5, "cd0": 0.026, "clMax": 1.75,
+    "wingLoadingPsf": 18, "powerLoadingLbHp": 12.5,
+    "cruiseEfficiency": 0.82, "takeoffEfficiency": 0.62, "climbEfficiency": 0.76,
+    "taxiFraction": 0.99, "climbFraction": 0.975,
+    "ceilingFt": 17500, "ceilingRocFpm": 100, "takeoffRunFt": 1380,
+    "liftoffKcas": 66, "climbKcas": 89, "rocFpm": 1120, "turnG": 1.8,
+    "friction": 0.035, "gearDrag": 0.006,
+    "htVolume": 0.72, "vtVolume": 0.042, "rootRadiusFt": 1.65, "tipRadiusFt": 0.23,
+    "htAspectRatio": 4.4, "vtAspectRatio": 1.9
+  }
+]

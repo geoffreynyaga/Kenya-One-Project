@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 const DEFAULT_SITE_URL = "https://ostrich.geoffreynyaga.com";
 const STATIC_SEO_FILES = ["robots.txt", "sitemap.xml", "llms.txt"];
@@ -51,6 +51,10 @@ function seoSiteUrlPlugin(siteUrl: string): Plugin {
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const siteUrl = normalizeSiteUrl(process.env.VITE_SITE_URL);
 
+const proofs = "**/*.proof.test.{ts,tsx}";
+const properties = "**/*.pbt.test.{ts,tsx}";
+const benchmark = "src/drones/tests/benchmark/**/*.test.ts";
+
 export default defineConfig({
   // Relative asset paths, so the bundle also resolves when it is not served
   // from a domain root.
@@ -71,8 +75,20 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    environment: "jsdom",
-    setupFiles: "./src/setupTests.js",
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "app",
+          environment: "jsdom",
+          setupFiles: "./src/setupTests.js",
+          exclude: [...configDefaults.exclude, proofs, properties, benchmark],
+        },
+      },
+      { extends: true, test: { name: "proofs", include: [proofs] } },
+      { extends: true, test: { name: "pbt", include: [properties] } },
+      { extends: true, test: { name: "benchmark", include: [benchmark] } },
+    ],
     css: true,
   },
 });

@@ -1,72 +1,15 @@
-/*
- * Checked against Gudmundsson's worked Example 11-9, chapter 11: S_REF =
- * 130 ft², AR 16, taper 0.5, giving b = 45.6 ft and MGC = 2.956 ft, a tail
- * cone of R1 = 1.25 ft and R2 = 0.15 ft, V_HT = 0.75 and V_VT = 0.02, with the
- * HT at AR 4 and the VT at AR 2. Feet throughout, as the example is.
- */
+import { EXAMPLE_11_9 } from "./tests/tailExample";
 import {
   RAYMER_ARM_FRACTIONS,
   TAIL_VOLUMES,
-  TailSizingInputs,
   armFraction,
   combinedTailSizing,
   horizontalTailSizing,
-  isShortCoupled,
   raymerTailArm,
-  sadraeyTailArm,
   verticalTailSizing,
   wettedAreaAt,
   wettedAreaCurve,
 } from "./tailSizing";
-
-const EXAMPLE_11_9: TailSizingInputs = {
-  wingArea: 130,
-  meanChord: 2.956,
-  span: 45.6,
-  htVolume: 0.75,
-  vtVolume: 0.02,
-  rootRadius: 1.25,
-  tipRadius: 0.15,
-  htAspectRatio: 4,
-  vtAspectRatio: 2,
-};
-
-describe("Method 3, both surfaces — Example 11-9", () => {
-  const result = combinedTailSizing(EXAMPLE_11_9);
-
-  it("finds the tail arm the book finds", () => {
-    expect(result.arm).toBeCloseTo(13.6, 2);
-  });
-
-  it("sizes the horizontal tail", () => {
-    expect(result.horizontal!.area).toBeCloseTo(21.19, 2);
-  });
-
-  it("sizes the vertical tail, span and chord", () => {
-    expect(result.vertical!.area).toBeCloseTo(8.72, 2);
-    expect(result.vertical!.span).toBeCloseTo(4.18, 2);
-    expect(result.vertical!.chord).toBeCloseTo(2.09, 2);
-  });
-
-  /*
-   * The book prints b_HT = 9.74 ft and c_HT = 2.44 ft, but sqrt(4 x 21.19) is
-   * 9.21, and 9.74 x 2.44 is 23.8 ft² against the 21.19 ft² it just derived.
-   * The two printed numbers agree with each other and with nothing else, so
-   * the slip is in the square root. The vertical tail on the same page comes
-   * out right, which is what makes it a slip rather than a different area.
-   */
-  it("takes the HT span from the area, not from the book's arithmetic", () => {
-    expect(result.horizontal!.span).toBeCloseTo(9.21, 2);
-    expect(result.horizontal!.chord).toBeCloseTo(2.3, 2);
-    expect(result.horizontal!.span).not.toBeCloseTo(9.74, 1);
-
-    // Whatever the span, it has to multiply back to the area.
-    expect(result.horizontal!.span * result.horizontal!.chord).toBeCloseTo(
-      result.horizontal!.area,
-      6
-    );
-  });
-});
 
 describe("the single-surface methods", () => {
   it("Method 1 sizes for the horizontal tail alone", () => {
@@ -170,48 +113,5 @@ describe("Table 11-4 tail volumes", () => {
     expect(TAIL_VOLUMES.GA_Single).toEqual({ ht: 0.7, vt: 0.04 });
     expect(TAIL_VOLUMES.Jet_Transport).toEqual({ ht: 1.0, vt: 0.09 });
     expect(Object.keys(TAIL_VOLUMES)).toHaveLength(13);
-  });
-});
-
-/*
- * Sadraey works the same trade as Gudmundsson — least wetted area aft — but
- * models the aft fuselage as a cone of length equal to the arm, and leaves the
- * fin out. Checked against his two worked examples, §6.6 and §6.10.
- */
-describe("Sadraey's optimum tail arm, Eq. (6.47)", () => {
-  const at = (
-    wingArea: number,
-    meanChord: number,
-    htVolume: number,
-    diameter: number,
-    kc: number
-  ) =>
-    sadraeyTailArm(
-      { ...EXAMPLE_11_9, wingArea, meanChord, htVolume },
-      diameter,
-      kc
-    ).arm;
-
-  it("matches Example 6.1, a twin-seat GA aeroplane", () => {
-    // S = 10 m², c = 1 m, V_H = 0.6, D_f = 1.17 m, K_c = 1.4.
-    expect(at(10, 1, 0.6, 1.17, 1.4)).toBeCloseTo(3.577, 3);
-  });
-
-  it("matches Example 6.2, the two-seat motor glider of §6.10", () => {
-    // S = 18 m², c = 0.8 m, V_H = 0.6, D_f = 1.1 m, K_c = 1.2.
-    const arm = at(18, 0.8, 0.6, 1.1, 1.2);
-    expect(arm).toBeCloseTo(3.795, 3);
-    // The tailplane that arm requires, Eq. (6.24).
-    expect((0.6 * 18 * 0.8) / arm).toBeCloseTo(2.277, 3);
-  });
-
-  it("scales with K_c and nothing else", () => {
-    const bare = at(18, 0.8, 0.6, 1.1, 1);
-    expect(at(18, 0.8, 0.6, 1.1, 1.4)).toBeCloseTo(bare * 1.4, 6);
-  });
-
-  it("calls a tail short-coupled under three mean chords", () => {
-    expect(isShortCoupled(4.0, 1.475)).toBe(true);
-    expect(isShortCoupled(4.5, 1.475)).toBe(false);
   });
 });
