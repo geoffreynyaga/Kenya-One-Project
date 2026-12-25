@@ -26,7 +26,7 @@ import {
   liftMotors,
   selectedLift,
 } from "./liftSystem";
-import { envelopeMm, MOUNT } from "./payloadFields";
+import { envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
 import { CRUISE_SPEED, FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
 
@@ -312,7 +312,7 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
   // External payload / gimbal turret drag when not carried internally.
   const mount = readChoice(draft, MOUNT);
   const env = envelopeMm(draft);
-  if (mount && mount !== "internal" && env) {
+  if (payloadPlan(draft).carriesLoad && mount && mount !== "internal" && env) {
     const frontalM2 = (env[1] / 1000) * (env[2] / 1000);
     const cdPi = 0.5; // Semi-faired external camera/gimbal turret (Raymer Table 12.6)
     items.push({
