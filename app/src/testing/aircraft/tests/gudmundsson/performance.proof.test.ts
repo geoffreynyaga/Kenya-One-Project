@@ -1,4 +1,10 @@
 import {
+  climbMinutes,
+  ceilings,
+  levelTurn,
+  cruiseSpeedSchedule,
+} from "../../../../domain/flightPerformance";
+import {
   bestRateAt,
   climb,
 } from "../../../../containers/performance/climb/climbCompute";
@@ -132,9 +138,10 @@ describe("Climb proofs (Gudmundsson, Chapter 18)", () => {
         (Number(res.bestRateSpeedFps.toFixed(1)) * 1.1547) / 15.6);
     expect(book).toBeCloseTo(1267, 0);
     const difference = 60 * res.bestRateSpeedFps * 1.1547 * (1 / ld - 1 / 15.6);
-    expect(
-      bestRateAt(sr22ClimbInputs, 0.6, res.bestRateSpeedFps)
-    ).toBeCloseTo(book - difference, 0);
+    expect(bestRateAt(sr22ClimbInputs, 0.6, res.bestRateSpeedFps)).toBeCloseTo(
+      book - difference,
+      0
+    );
   });
 });
 
@@ -247,9 +254,7 @@ describe("Cruise proofs (Gudmundsson, Chapter 19)", () => {
   });
 
   it("Example 19-10 solves the SR22 level-flight speed at 55% power", () => {
-    const weightLb = Math.sqrt(
-      48274.421 / (4 * sr22ClimbInputs.cdMin * srK)
-    );
+    const weightLb = Math.sqrt(48274.421 / (4 * sr22ClimbInputs.cdMin * srK));
     expect(weightLb).toBeCloseTo(3360, 0);
     const envelope = solvePowerLimitedSpeedRange(
       {
@@ -317,4 +322,72 @@ describe("Descent and glide proofs (Gudmundsson, Chapter 21)", () => {
     expect(30000 * Number(bestLD.toFixed(2))).toBe(463500);
     expect((30000 * bestLD) / FT_PER_NM).toBeCloseTo(76.3, 1);
   });
+});
+
+it("Examples 18-9/10 integrate SR22 climb and distinguish absolute and service ceilings", () => {
+  const climb = climbMinutes(
+    [4000, 20000].map((altitudeFt) => ({
+      altitudeFt,
+      rocFpm: Math.round(1731 - 0.0674 * altitudeFt),
+    }))
+  );
+  expect(climb.average).toBeCloseTo(17.4, 1);
+  expect(climb.logarithmic).toBeCloseTo(19.9, 1);
+  for (const [absolute, slope, service] of [
+    [25666, 14.828, 24183],
+    [23496, 16.807, 21815],
+  ]) {
+    const c = ceilings(
+      [1200, 500, -50].map((rocFpm) => ({
+        altitudeFt: absolute - slope * rocFpm,
+        rocFpm,
+      }))
+    );
+    expect(c.absoluteFt).toBeCloseTo(absolute, 0);
+    expect(c.serviceFt).toBeCloseTo(service, 0);
+  }
+  const flat = [0, 5000, 10000].map((altitudeFt) => ({
+    altitudeFt,
+    rocFpm: 500,
+  }));
+  expect(climbMinutes(flat).logarithmic).toBe(20);
+  expect(ceilings(flat).absoluteFt).toBeNull();
+});
+it("Example 19-11 accounts for cumulative climb burn and power at each altitude", () => {
+  const points = [2000, 14000].map((h) => ({
+    altitudeFt: h,
+    burnLb: 6.2809e-8 * h * h + 0.0013875 * h + 0.90965,
+    powerFtLbS: 0.85 * 550 * 310 * ((1.132 * densityAt(h)) / sea - 0.132),
+  }));
+  const rows = cruiseSpeedSchedule({
+    initialLb: 3400,
+    wingAreaFt2: 144.9,
+    cdMin: 0.02541,
+    inducedDragFactor: 0.04207,
+    clMax: 1.45,
+    points,
+  });
+  for (const [i, r] of rows.entries()) {
+    expect(r.weightLb).toBeCloseTo(3400 - points[i].burnLb, 6);
+    expect(
+      levelFlightDragLbf(
+        {
+          weightLb: r.weightLb,
+          wingAreaFt2: 144.9,
+          cdMin: 0.02541,
+          inducedDragFactor: 0.04207,
+        },
+        densityAt(r.altitudeFt),
+        r.maxKtas!
+      ) *
+        r.maxKtas! *
+        fps
+    ).toBeCloseTo(points[i].powerFtLbS, 5);
+  }
+});
+it("Example 19-12 completes a level 2g turn at 200 KTAS", () => {
+  const t = levelTurn(200, 2);
+  expect(t.bankDeg).toBeCloseTo(60, 8);
+  expect(t.radiusFt).toBeCloseTo(2045, 0);
+  expect(t.seconds).toBeCloseTo(38, 0);
 });

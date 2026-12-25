@@ -4,6 +4,9 @@
  * Copyright (c) 2020 KENYA ONE PROJECT
  */
 
+import { crewedPropulsionAtom } from "../../domain/atoms";
+import { useAtomValue } from "jotai";
+import { ElectricSizing, PropulsionChoice } from "./ElectricSizing";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 
 import { getCalculationClient } from "../../api/client";
@@ -25,6 +28,11 @@ const pounds = (value: number) =>
   `${Math.round(value).toLocaleString("en-US")} lb`;
 
 export default function MTOWSizing() {
+  const { electric } = useAtomValue(crewedPropulsionAtom);
+  return electric ? <ElectricSizing stage="mtow" /> : <FuelMTOWSizing />;
+}
+
+function FuelMTOWSizing() {
   const { values, setField, errors, request } = useMtowSheet();
   const [storedPrimary, setPrimary] = usePersistentValue<MethodName>(
     "kenya-one:mtow:primaryMethod",
@@ -86,7 +94,14 @@ export default function MTOWSizing() {
         ) : null
       }
       entries={
-        <InitialValues errors={fieldErrors} setField={setField} values={values} />
+        <>
+          <PropulsionChoice />
+          <InitialValues
+            errors={fieldErrors}
+            setField={setField}
+            values={values}
+          />
+        </>
       }
     >
       {methods.length ? (

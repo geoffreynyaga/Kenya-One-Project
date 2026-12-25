@@ -11,12 +11,13 @@
  * cruise speed, which is the longest of the four.
  */
 
+import { passengerMilesPerLb } from "../../../domain/flightPerformance";
 import {
   AVGAS_LB_PER_GAL,
   densityAt,
   FT_PER_KM,
   FT_PER_NM,
-  FT_PER_STATUTE_MILE,
+
   HP_TO_FT_LB_PER_S,
   KNOT_TO_FPS,
   SECONDS_PER_HOUR,
@@ -69,11 +70,14 @@ function constantAttitudeRangeFt(
   speedKtas: number,
   initialWeightLb: number,
   finalWeightLb: number,
-  density: number
+  density: number,
+  workbook: boolean
 ): number {
   const speedFps = speedKtas * KNOT_TO_FPS;
   const dynamic = density * speedFps ** 2 * inputs.wingAreaFt2;
-  const cl = (initialWeightLb + finalWeightLb) / dynamic;
+  const cl =
+    (workbook ? initialWeightLb + finalWeightLb : 2 * initialWeightLb) /
+    dynamic;
   const cd = inputs.cdMin + inputs.inducedDragFactor * cl ** 2;
   const fuelPerFoot =
     inputs.cruiseSfc /
@@ -133,7 +137,7 @@ export function range(
   const dynamic = density * speedFps ** 2 * area;
   const clInitial = (2 * initialWeightLb) / dynamic;
   const clFinal = (2 * finalWeightLb) / dynamic;
-  const clCruise = (clInitial + clFinal) / 2;
+  const clCruise = mode === "workbook" ? (clInitial + clFinal) / 2 : clInitial;
   const cdCruise = cdMin + k * clCruise ** 2;
   const liftToDrag = clCruise / cdCruise;
   const liftToDragMax = Math.sqrt(1 / (4 * cdMin * k));
@@ -244,10 +248,10 @@ export function range(
     fuelFlowGalPerHr: fuelFlowLbPerHr / AVGAS_LB_PER_GAL,
     specificRangeNmPerLb,
     averageSpecificRangeNmPerLb: ranges.speedAndAttitude.nm / fuelLoadLb,
-    efficiencyPaxMilePerLb:
-      inputs.passengerCount *
-      specificRangeNmPerLb *
-      (FT_PER_NM / FT_PER_STATUTE_MILE),
+    efficiencyPaxMilePerLb: passengerMilesPerLb(
+      inputs.passengerCount,
+      specificRangeNmPerLb
+    ),
 
     polar,
     // Lift-to-drag peaks where the induced and parasite terms are equal.
@@ -265,7 +269,8 @@ export function range(
           speedKtas,
           initialWeightLb,
           finalWeightLb,
-          density
+          density,
+          mode === "workbook"
         ) / FT_PER_NM,
     })),
   };
@@ -295,7 +300,7 @@ export function rangeWarnings(
       severity: "check",
       cell: "B20",
       message:
-        "Parity mode quotes best lift-to-drag speed at maximum takeoff weight. Engineering mode evaluates it at mean cruise weight.",
+        "Parity mode averages lift coefficients for constant attitude. Engineering mode holds the entry lift coefficient. Parity mode quotes best lift-to-drag speed at maximum takeoff weight. Engineering mode evaluates it at mean cruise weight.",
     });
   }
 

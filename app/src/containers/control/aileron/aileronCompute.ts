@@ -12,8 +12,10 @@
  * Method from Sadraey, chapter 12.
  */
 
+import { z } from "zod";
 import {
   GRAVITY_MPS2,
+  KNOT_TO_FPS,
   KG_PER_LB,
   KNOT_TO_MPS,
   SEA_LEVEL_DENSITY_KG_M3,
@@ -278,4 +280,38 @@ export function aileronWarnings(
   }
 
   return warnings;
+}
+
+const rollSchema = z.object({
+  liftSlopePerRad: z.number().positive(),
+  cd0: z.number().nonnegative(),
+  taperRatio: z.number().nonnegative(),
+  clDeltaPerRad: z.number(),
+  deflectionDeg: z.number(),
+  speedKtas: z.number().positive(),
+  spanFt: z.number().positive(),
+  vlm: z
+    .object({ clp: z.number().negative(), clDeltaPerRad: z.number() })
+    .optional(),
+});
+
+// Gudmundsson (2013), pp. 958–962, Eqs. 23-5 and 23-9. The moment
+// derivative and deflection must use the same aileron convention.
+export function analyticalRoll(input: z.input<typeof rollSchema>) {
+  const x = rollSchema.parse(input);
+  const clp =
+    (-(x.liftSlopePerRad + x.cd0) * (1 + 3 * x.taperRatio)) /
+    (12 * (1 + x.taperRatio));
+  const rates = (damping: number, authority: number) => {
+    const helixDeg = (-authority * x.deflectionDeg) / damping;
+    return {
+      clp: damping,
+      helixDeg,
+      rateDegS: (helixDeg * 2 * x.speedKtas * KNOT_TO_FPS) / x.spanFt,
+    };
+  };
+  return {
+    ...rates(clp, x.clDeltaPerRad),
+    vlm: x.vlm ? rates(x.vlm.clp, x.vlm.clDeltaPerRad) : null,
+  };
 }

@@ -180,7 +180,11 @@ export function normaliseToSeaLevel(
   bhpAtAltitude: number,
   sigma: number
 ): number {
-  return bhpAtAltitude / (1.132 * sigma - 0.132);
+  return bhpAtAltitude / pistonPowerFactor(sigma);
+}
+
+export function pistonPowerFactor(sigma: number) {
+  return 1.132 * sigma - 0.132;
 }
 
 /** Workbook AH/AI/AJ: CL required to hold a stall speed at a wing loading. */

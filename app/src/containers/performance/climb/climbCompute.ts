@@ -1,3 +1,4 @@
+import { pistonPowerFactor } from "../../../domain/missionUtils";
 import {
   densityAt,
   HP_TO_FT_LB_PER_S,
@@ -333,7 +334,7 @@ export function studyConditions(inputs: ClimbInputs) {
   return {
     density,
     densityRatio,
-    powerBhp: inputs.maxRatedPowerBhp * (1.132 * densityRatio - 0.132),
+    powerBhp: inputs.maxRatedPowerBhp * pistonPowerFactor(densityRatio),
   };
 }
 

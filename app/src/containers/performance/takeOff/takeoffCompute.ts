@@ -170,7 +170,10 @@ function liftOff(inputs: TakeoffInputs) {
 }
 
 // Integrates until transition speed or a no-lift-off equilibrium.
-export function groundRun(inputs: TakeoffInputs): GroundRunStep[] {
+export function groundRun(
+  inputs: TakeoffInputs,
+  mode: TakeoffMode = "engineering"
+): GroundRunStep[] {
   const thrust = thrustModel(inputs);
   const { wingAreaFt2, cl, speedFps: liftOffSpeedFps } = liftOff(inputs);
 
@@ -180,6 +183,10 @@ export function groundRun(inputs: TakeoffInputs): GroundRunStep[] {
     1.15 * inputs.stallSpeedKcas * KNOT_TO_FPS
   );
 
+  const rollingCd =
+    mode === "workbook"
+      ? inputs.cdTakeoff
+      : (inputs.rollingCd ?? inputs.cdTakeoff);
   const steps: GroundRunStep[] = [];
   let distanceFt = 0;
 
@@ -198,10 +205,16 @@ export function groundRun(inputs: TakeoffInputs): GroundRunStep[] {
     const thrustLbf = thrust.at(entrySpeedFps / KNOT_TO_FPS);
     const dynamicPressure =
       0.5 * SEA_LEVEL_DENSITY_SLUG_FT3 * entrySpeedFps ** 2;
-    const liftLbf = dynamicPressure * wingAreaFt2 * cl;
-    const dragLbf = dynamicPressure * wingAreaFt2 * inputs.cdTakeoff;
+    const liftLbf =
+      dynamicPressure *
+      wingAreaFt2 *
+      (mode === "workbook" ? cl : inputs.rollingCl);
+    const dragLbf = dynamicPressure * wingAreaFt2 * rollingCd;
     const frictionLbf =
-      inputs.groundFrictionCoefficient * (inputs.mtowLb - liftLbf);
+      inputs.groundFrictionCoefficient *
+      (mode === "workbook"
+        ? inputs.mtowLb - liftLbf
+        : Math.max(0, inputs.mtowLb - liftLbf));
     const accelerationFps2 =
       (thrustLbf - dragLbf - frictionLbf) /
       (inputs.mtowLb / GRAVITY_FPS2_PRECISE);
@@ -298,15 +311,56 @@ export function takeoff(
     : NaN;
 
   // Method 1: numerical integration.
-  const run = groundRun(inputs);
+  const run = groundRun(inputs, mode);
+  const rollingCd = workbookParity
+    ? inputs.cdTakeoff
+    : (inputs.rollingCd ?? inputs.cdTakeoff);
+  const rollingCl = workbookParity ? clTakeoff : inputs.rollingCl;
   // Reject last-row lookups when the requested speed was never reached.
-  const reached = (speedFps: number) => run[run.length - 1].speedFps > speedFps;
-  const reachesLiftOff = reached(liftOffSpeedFps);
+  const reached = (speedFps: number) =>
+    run.some((step) => step.speedFps >= speedFps);
+  const crossing = run.findIndex((step) => step.speedFps >= liftOffSpeedFps);
+  const reachesLiftOff = crossing >= 0;
   const atLiftOff = reachesLiftOff
-    ? rowAtOrBelow(run, (step) => step.speedKtas, liftOffSpeedKtas)
+    ? run[run[crossing].speedFps === liftOffSpeedFps ? crossing : crossing - 1]
     : undefined;
-  const groundRunIntegratedFt = atLiftOff?.distanceFt ?? NaN;
-  const propEfficiencyAtLiftOff = atLiftOff?.propEfficiency ?? NaN;
+  const next = atLiftOff && run[atLiftOff.iteration];
+  const interpolate = (field: "distanceFt" | "timeS") => {
+    if (!atLiftOff) return NaN;
+    if (workbookParity || !next || atLiftOff.speedFps === liftOffSpeedFps)
+      return atLiftOff[field];
+    const fraction =
+      (liftOffSpeedFps - atLiftOff.speedFps) /
+      (next.speedFps - atLiftOff.speedFps);
+    return atLiftOff[field] + fraction * (next[field] - atLiftOff[field]);
+  };
+  const groundRunIntegratedFt = interpolate("distanceFt");
+  const propEfficiencyAtLiftOff =
+    workbookParity || !atLiftOff
+      ? (atLiftOff?.propEfficiency ?? NaN)
+      : (thrust.at(liftOffSpeedKtas) * liftOffSpeedFps) /
+        (HP_TO_FT_LB_PER_S * power);
+  // Insert the interpolated event for the table, retaining every Euler sample.
+  let liftOffIteration = atLiftOff?.iteration ?? null;
+  if (
+    !workbookParity &&
+    atLiftOff &&
+    next &&
+    atLiftOff.speedFps < liftOffSpeedFps
+  ) {
+    liftOffIteration = atLiftOff.iteration + 1;
+    run.splice(atLiftOff.iteration, 0, {
+      ...next,
+      timeS: interpolate("timeS"),
+      speedFps: liftOffSpeedFps,
+      speedKtas: liftOffSpeedKtas,
+      distanceFt: groundRunIntegratedFt,
+      propEfficiency: propEfficiencyAtLiftOff,
+    });
+    run.forEach((row, index) => {
+      row.iteration = index + 1;
+    });
+  }
   const timingDistanceFt = workbookParity
     ? (options.workbookLiftOffDistanceFt ?? 1011)
     : groundRunIntegratedFt;
@@ -315,13 +369,12 @@ export function takeoff(
   const timeToLiftOffS = liftOffSpeedFps / meanAccelerationFps2;
   const timeToLiftOffCheckS = workbookParity
     ? Math.sqrt((2 * groundRunIntegratedFt) / meanAccelerationFps2)
-    : (atLiftOff?.timeS ?? NaN);
+    : interpolate("timeS");
 
   // Method 2: forces evaluated at VLOF/√2.
   const meanSpeedFps = liftOffSpeedFps / Math.SQRT2;
-  const meanLiftLbf = 0.5 * rho * meanSpeedFps ** 2 * wingAreaFt2 * clTakeoff;
-  const meanDragLbf =
-    0.5 * rho * wingAreaFt2 * meanSpeedFps ** 2 * inputs.cdTakeoff;
+  const meanLiftLbf = 0.5 * rho * meanSpeedFps ** 2 * wingAreaFt2 * rollingCl;
+  const meanDragLbf = 0.5 * rho * wingAreaFt2 * meanSpeedFps ** 2 * rollingCd;
   const meanThrustLbf =
     (HP_TO_FT_LB_PER_S * inputs.propEfficiencyTakeoff * power) / meanSpeedFps;
   const meanAccelerationClosedFps2 =
@@ -344,7 +397,7 @@ export function takeoff(
         rho *
         liftOffSpeedFps ** 2 *
         wingAreaFt2 *
-        (mu * clTakeoff - inputs.cdTakeoff) -
+        (mu * rollingCl - rollingCd) -
       64.35 * mu * weight);
 
   // Pull-up transition at 1.15 VS1.
@@ -353,22 +406,27 @@ export function takeoff(
     (2 * weight) / (rho * wingAreaFt2 * transitionSpeedFps ** 2);
   const transitionCd = inputs.cdMin + inducedDragFactor * transitionCl ** 2;
   const transitionLiftToDrag = transitionCl / transitionCd;
-  const transitionThrustLbf = reached(transitionSpeedFps)
-    ? (rowAtOrBelow(run, (step) => step.speedFps, transitionSpeedFps)
-        ?.thrustLbf ?? NaN)
-    : NaN;
+  let transitionThrustLbf = NaN;
+  if (workbookParity && reached(transitionSpeedFps)) {
+    transitionThrustLbf =
+      rowAtOrBelow(run, (step) => step.speedFps, transitionSpeedFps)
+        ?.thrustLbf ?? NaN;
+  } else if (!workbookParity && reachesLiftOff) {
+    transitionThrustLbf = thrust.at(transitionSpeedFps / KNOT_TO_FPS);
+  }
   const excessThrust = transitionThrustLbf / weight - 1 / transitionLiftToDrag;
   const climbAngleRad = Math.asin(excessThrust);
   // Workbook parity uses 57.3 deg/rad; the distance effect is under one foot.
-  const climbAngleDeg = climbAngleRad * 57.3;
+  const climbAngleDeg = climbAngleRad * (workbookParity ? 57.3 : 180 / Math.PI);
   const climbAngleRounded = (climbAngleDeg * Math.PI) / 180;
   const transitionRadiusFt = 0.2156 * stallSpeedFps ** 2;
-  const transitionDistanceFt = transitionRadiusFt * excessThrust;
-  const transitionHeightFt =
-    transitionRadiusFt * (1 - Math.cos(climbAngleRounded));
-  const climbDistanceFt =
-    (inputs.obstacleHeightFt - transitionHeightFt) /
-    Math.tan(climbAngleRounded);
+  const { transitionDistanceFt, transitionHeightFt, climbDistanceFt } =
+    transitionSegments(
+      transitionRadiusFt,
+      excessThrust,
+      workbookParity ? climbAngleRounded : climbAngleRad,
+      inputs.obstacleHeightFt
+    );
 
   return {
     mode,
@@ -404,7 +462,7 @@ export function takeoff(
     groundRun: run,
     reachesLiftOff,
     groundRunIntegratedFt,
-    liftOffIteration: atLiftOff?.iteration ?? null,
+    liftOffIteration,
     propEfficiencyAtLiftOff,
     meanAccelerationFps2,
     timeToLiftOffS,
@@ -495,16 +553,17 @@ export function takeoffWarnings(
       "explicit integration; halving the step would show how much it costs.",
   });
 
-  warnings.push({
-    key: "lookup-not-interpolated",
-    severity: "check",
-    cell: "Q25 · Q28 · B75",
-    message:
-      "The ground run, the propeller efficiency at liftoff and the thrust in " +
-      "the transition are read off the nearest step at or below the speed " +
-      "asked for, not interpolated between the two either side. At half a " +
-      "second a step that is worth tens of feet.",
-  });
+  if (result.mode === "workbook")
+    warnings.push({
+      key: "lookup-not-interpolated",
+      severity: "check",
+      cell: "Q25 · Q28 · B75",
+      message:
+        "Parity mode uses rotated lift throughout the roll. The ground run, the propeller efficiency at liftoff and the thrust in " +
+        "the transition are read off the nearest step at or below the speed " +
+        "asked for, not interpolated between the two either side. At half a " +
+        "second a step that is worth tens of feet.",
+    });
 
   if (!result.reachesLiftOff) {
     const last = result.groundRun[result.groundRun.length - 1];
@@ -574,4 +633,20 @@ export function takeoffWarnings(
   }
 
   return warnings;
+}
+
+// Gudmundsson (2013), Ch. 17, pp. 814–815. The climb angle sets the
+// height while the excess thrust ratio gives the horizontal projection.
+export function transitionSegments(
+  radiusFt: number,
+  excessThrust: number,
+  angleRad: number,
+  obstacleFt: number
+) {
+  const transitionHeightFt = radiusFt * (1 - Math.cos(angleRad));
+  return {
+    transitionDistanceFt: radiusFt * excessThrust,
+    transitionHeightFt,
+    climbDistanceFt: (obstacleFt - transitionHeightFt) / Math.tan(angleRad),
+  };
 }

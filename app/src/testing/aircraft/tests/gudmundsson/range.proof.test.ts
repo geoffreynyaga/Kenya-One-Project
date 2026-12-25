@@ -1,3 +1,5 @@
+import { passengerMilesPerLb } from "../../../../domain/flightPerformance";
+import { electricRange } from "../../../../domain/crewedElectric";
 import { batteryMassFraction } from "../../../../compute/uasSizing";
 import {
   range,
@@ -109,8 +111,6 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
     ).toThrow(RangeNoSolutionError);
     expect(speed * KNOT_TO_FPS).toBeCloseTo(265.2, 1);
     expect(cruise.ranges.speedAndAltitude.nm).toBeCloseTo(694, 0);
-    // Ostrich evaluates constant-attitude L/D at mean cruise weight (11.27)
-    // rather than entry weight (11.77), giving 694.3 / 694.9 nm vs 702 / 725.4 nm.
     expect(cruise.ranges.altitudeAndAttitude.nm).toBeCloseTo(702, 0);
     expect(cruise.ranges.speedAndAttitude.nm).toBeCloseTo(725.4, 1);
   });
@@ -174,4 +174,37 @@ describe("Range, endurance and electric sizing proofs (Gudmundsson, Chapter 20)"
     );
     expect(segment.initialWeightLb - segment.finalWeightLb).toBeCloseTo(469, 0);
   });
+});
+
+it("Example 20-9 uses statute passenger miles per pound", () => {
+  // The book truncates 7.917 to 7.91 after rounding the specific range.
+  expect(passengerMilesPerLb(4, 1.72)).toBeCloseTo(7.917, 3);
+  expect(passengerMilesPerLb(4, 10.3 / 6)).toBeCloseTo(7.9, 2);
+});
+
+it("Example 20-4 carries crewed battery mass through stall and power constraints to cruise", () => {
+  const x = {
+    emptyKg: 430,
+    payloadKg: 170,
+    batteryKg: 200,
+    specificWhKg: 130,
+    usableFraction: 1,
+    drivetrainEfficiency: 1,
+    continuousKw: 20,
+    stallKcas: 45,
+    clMax: 1.6,
+    speedKtas: 83,
+    shaftPowerFtLbS: 10000,
+  };
+  const r = electricRange(x);
+  expect(r?.mtowKg).toBe(800);
+  expect(r?.minWingAreaFt2).toBeCloseTo(160.8, 0);
+  expect(r?.enduranceH).toBeCloseTo(1.92, 2);
+  expect(r?.rangeNm).toBeCloseTo(159, 0);
+  expect(
+    electricRange({ ...x, usableFraction: 0.8, drivetrainEfficiency: 0.9 })
+      ?.rangeNm
+  ).toBeCloseTo(r!.rangeNm * 0.72, 8);
+  expect(electricRange({ ...x, continuousKw: 10 })).toBeNull();
+  expect(() => electricRange({ ...x, batteryKg: 0 })).toThrow();
 });

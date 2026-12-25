@@ -21,6 +21,8 @@ export const WORKBOOK_INPUTS: TakeoffInputs = {
   clMax: 1.8,
   stallSpeedKcas: 61,
   groundFrictionCoefficient: 0.04,
+  // The historical roll assumes rotation from brake release.
+  rollingCl: (2 * 1.8) / 1.556 ** 2,
   cdTakeoff: 0.1496232646675819,
   seaLevelDensity: 0.002378,
 };

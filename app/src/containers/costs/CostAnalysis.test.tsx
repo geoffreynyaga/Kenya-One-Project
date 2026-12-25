@@ -13,6 +13,7 @@ vi.mock("react-plotly.js/factory", () => ({
 }));
 
 const result: CostAnalysisResult = {
+  warnings: [],
   development: {
     engineering_hours: 36699,
     tooling_hours: 23174,
@@ -33,6 +34,7 @@ const result: CostAnalysisResult = {
       propellers: 6290,
       avionics: 15000,
       liability_insurance: 300000,
+      fleet_purchases: 104270,
       total_to_produce: 988289,
       minimum_selling_price: 1288289,
     },

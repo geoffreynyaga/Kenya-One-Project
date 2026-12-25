@@ -88,13 +88,12 @@ export interface StructureInputs {
  *   B12   2.9637 blank   ->  3.4745 corrected   (+17.2%)
  *   B13   0.0065866      ->  0.0063060          (-4.3%)
  *
- * Parity comes first, so the blank is what runs. Flip this to true to size the
- * structure on the corrected term; {@link structureWarnings} says which is in
- * force and by how much they differ.
+ * Only explicit workbook requests omit this term. Engineering always includes it.
  */
 export const CORRECT_B562_TO_TAPER_SQUARED = false;
 
 export interface StructureResult {
+  mode: "engineering" | "workbook";
   /** Workbook B11 — maximum bending moment, lbf. */
   maxBendingMomentLbf: number;
   /** Workbook B12 — spar-cap area the bending demands, in². */
@@ -144,7 +143,10 @@ export interface StructureResult {
   wingWeightLbf: number;
 }
 
-export function wingStructure(inputs: StructureInputs): StructureResult {
+export function wingStructure(
+  inputs: StructureInputs,
+  mode: StructureResult["mode"] = "engineering"
+): StructureResult {
   const {
     taperRatio: lambda,
     ultimateLoadFactor: nz,
@@ -153,15 +155,19 @@ export function wingStructure(inputs: StructureInputs): StructureResult {
     thicknessToChord: tc,
   } = inputs;
 
-  const taperSquaredTerm = CORRECT_B562_TO_TAPER_SQUARED ? lambda ** 2 : 0;
+  const workbook = mode === "workbook";
+  const taperSquaredTerm =
+    !workbook || CORRECT_B562_TO_TAPER_SQUARED ? lambda ** 2 : 0;
 
   const maxBendingMomentLbf =
-    (nz * w * Math.sqrt(ar * inputs.wingAreaFt2) * ((1 + 2 * lambda) / (1 + lambda))) /
+    (nz *
+      w *
+      Math.sqrt(ar * inputs.wingAreaFt2) *
+      ((1 + 2 * lambda) / (1 + lambda))) /
     IN_PER_FT;
 
   const sparCapAreaIn2 =
-    ((nz * w * ar) /
-      (16 * 144 * inputs.ultimateCompressiveStressPsi * tc)) *
+    ((nz * w * ar) / (16 * 144 * inputs.ultimateCompressiveStressPsi * tc)) *
     ((1 + 3 * lambda + 2 * taperSquaredTerm) / (1 + lambda + lambda ** 2)) *
     144;
 
@@ -231,17 +237,21 @@ export function wingStructure(inputs: StructureInputs): StructureResult {
     inputs.aluminiumDensityLbfIn3 *
     ((spanIn * (requiredCapAreaIn2 + requiredCapAreaTipIn2)) / 2);
 
-  const ribCount = wingRibCount(inputs.spanM, inputs.meanChordM);
+  // Span divided by average chord is AR. Avoid rounding twice at whole rib counts.
+  const ribCount = workbook
+    ? wingRibCount(inputs.spanM, inputs.meanChordM)
+    : Math.trunc(ar) + 1;
   const ribWeightLbf =
     ribCount *
     inputs.aluminiumDensityLbfIn3 *
     ((cellAreaFt2 *
       144 *
-      (1 + lambda) ** 2 *
+      (workbook ? (1 + lambda) ** 2 : 1 + lambda ** 2) *
       (inputs.skinThicknessIn + inputs.skinThicknessTipIn)) /
       4);
 
   return {
+    mode,
     maxBendingMomentLbf,
     sparCapAreaIn2,
     secondMomentFt4,
@@ -264,7 +274,8 @@ export function wingStructure(inputs: StructureInputs): StructureResult {
     capWeightLbf,
     ribCount,
     ribWeightLbf,
-    wingWeightLbf: 2 * (skinWeightLbf + webWeightLbf + capWeightLbf + ribWeightLbf),
+    wingWeightLbf:
+      2 * (skinWeightLbf + webWeightLbf + capWeightLbf + ribWeightLbf),
   };
 }
 
@@ -291,19 +302,19 @@ export function structureWarnings(
 ): StructureWarning[] {
   const warnings: StructureWarning[] = [];
 
-  warnings.push({
-    key: "b562",
-    severity: "defect",
-    cell: "B12 · B13",
-    message: CORRECT_B562_TO_TAPER_SQUARED
-      ? "The spar-cap area and the second moment of area are being sized on " +
-        "the corrected taper-squared term, so they no longer match what this " +
-        "sheet has always produced."
-      : "The spar-cap area and the second moment of area both read a taper " +
-        "term that was never filled in, so it counts as zero. Reproduced as " +
-        "the sheet has always computed it; supplying the term raises the " +
-        "required cap area 17.2% and lowers the second moment 4.3%.",
-  });
+  if (result.mode === "workbook")
+    warnings.push({
+      key: "b562",
+      severity: "defect",
+      cell: "B12 · B13",
+      message: CORRECT_B562_TO_TAPER_SQUARED
+        ? "The spar-cap area and the second moment of area are being sized on " +
+          "the corrected taper-squared term, so they no longer match what this " +
+          "sheet has always produced."
+        : "The spar-cap area and the second moment of area both read a taper " +
+          "term that was never filled in, so it counts as zero. This reproduces the original calculation. " +
+          " Rib mass also uses mean aerodynamic chord and the square of the taper sum.",
+    });
 
   const skin = selectSheet(result.requiredSkinThicknessIn);
   if (skin !== null && inputs.skinThicknessIn < skin) {

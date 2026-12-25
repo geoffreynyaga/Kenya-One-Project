@@ -5,6 +5,8 @@ import {
   aspectRatioAtom,
   cd0Atom,
   clMaxAtom,
+  activateProjectAtom,
+  crewedPropulsionAtom,
   createProjectAtom,
   deleteProjectAtom,
   inducedDragFactorAtom,
@@ -215,6 +217,23 @@ describe("stages", () => {
 });
 
 describe("project deletion", () => {
+  it("isolates electric drafts by project ID and discards deleted designs", () => {
+    const s = store();
+    const project = { name: "Twin", aircraftType: "GA_Single" } as const;
+    const first = s.set(createProjectAtom, project);
+    s.set(crewedPropulsionAtom, {
+      electric: true,
+      fields: { batteryKg: "210" },
+    });
+    s.set(createProjectAtom, project);
+    expect(s.get(crewedPropulsionAtom).electric).toBe(false);
+    s.set(activateProjectAtom, first.id);
+    expect(s.get(crewedPropulsionAtom).fields.batteryKg).toBe("210");
+    s.set(deleteProjectAtom, first.id);
+    s.set(createProjectAtom, project);
+    expect(s.get(crewedPropulsionAtom).fields).toEqual({});
+  });
+
   it("removes the project, clears its saved layout, and activates a remaining project", () => {
     const s = store();
     const first = s.set(createProjectAtom, {

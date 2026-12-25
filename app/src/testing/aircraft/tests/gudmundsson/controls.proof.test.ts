@@ -1,3 +1,4 @@
+import { analyticalRoll } from "../../../../containers/control/aileron/aileronCompute";
 import { aileron } from "../../../../containers/control/aileron/aileronCompute";
 import { M_PER_FT } from "../../../../domain/constants";
 import { polhamusLiftSlopePerRad } from "../../../../domain/liftSlope";
@@ -53,4 +54,27 @@ describe("Control surface and roll authority proofs (Gudmundsson, Chapter 23)", 
     expect(cla).toBeCloseTo(5.3227, 4);
     expect((cla * Math.PI) / 180).toBeCloseTo(0.0929, 5);
   });
+});
+
+it("Examples 23-2 and 23-3 compare analytical roll rates with VLM", () => {
+  const input = {
+    liftSlopePerRad: 5.322,
+    cd0: 0.01,
+    taperRatio: 1,
+    clDeltaPerRad: 0.5936,
+    deflectionDeg: 15,
+    speedKtas: 100,
+    spanFt: 12,
+    vlm: { clp: -0.6336, clDeltaPerRad: 0.4134 },
+  };
+  const r = analyticalRoll(input);
+  expect(r.clp).toBeCloseTo(-0.8887, 4);
+  expect(r.helixDeg).toBeCloseTo(10.02, 2);
+  // The printed 282.9 deg/s is an arithmetic slip. Eq. 23-5 gives 281.88.
+  expect(r.rateDegS).toBeCloseTo(281.88, 2);
+  expect(r.vlm?.rateDegS).toBeCloseTo(275.3, 1);
+  expect(analyticalRoll({ ...input, taperRatio: 0 }).clp).toBeCloseTo(
+    r.clp / 2,
+    10
+  );
 });

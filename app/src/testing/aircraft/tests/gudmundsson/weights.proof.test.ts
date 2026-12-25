@@ -1,3 +1,8 @@
+import {
+  cgPercentMac,
+  fixedFractionMtow,
+  rankAlternatives,
+} from "../../../../domain/aircraftSizing";
 import { createStore } from "jotai/vanilla";
 import {
   completeGeometry,
@@ -117,7 +122,6 @@ describe("Weight and wing structure proofs (Gudmundsson, Chapter 6)", () => {
       oilWeightLb: 10,
     });
     const wing = result.rows.find((row) => row.key === "wing");
-    // Tracked in #211: RAYMER_WING_LAMBDA_IS_SPAN substitutes wingspan for taper ratio.
     expect(wing?.methods.raymer).toBeCloseTo(273, 0);
   });
 
@@ -172,8 +176,6 @@ describe("Weight and wing structure proofs (Gudmundsson, Chapter 6)", () => {
     expect(result.requiredCapAreaIn2).toBeCloseTo(1.5, 2);
     expect(result.requiredCapAreaTipIn2).toBeCloseTo(0.075, 3);
     expect(result.capWeightLbf).toBeCloseTo(43.1, 1);
-    // Tracked in #212: structureCompute uses (1 + lambda)^2 instead of
-    // (1 + lambda^2) and counts ribs from MGC instead of average chord.
     expect(result.ribCount).toBe(17);
     expect(result.ribWeightLbf).toBeCloseTo(3.3, 2);
     expect(result.wingWeightLbf).toBeCloseTo(152, 0);
@@ -215,7 +217,6 @@ describe("Weight and wing structure proofs (Gudmundsson, Chapter 6)", () => {
   test("Example 6-5 sizes the Bonanza A36 spar caps and moment of inertia (pp. 157–158)", () => {
     const result = bonanzaAtAr(6.2);
     expect(result.maxBendingMomentLbf).toBeCloseTo(89530, -1);
-    // Tracked in #213: CORRECT_B562_TO_TAPER_SQUARED is false, omitting lambda^2.
     expect(result.sparCapAreaIn2).toBeCloseTo(1.5, 3);
     expect(result.secondMomentFt4).toBeCloseTo(0.004394, 5);
     expect(result.secondMomentFt4 * 12 ** 4).toBeCloseTo(91.1, 1);
@@ -225,21 +226,18 @@ describe("Weight and wing structure proofs (Gudmundsson, Chapter 6)", () => {
   test("Example 6-6 scales Bonanza bending moment and spar-cap weight from AR 6.2 to 10 (p. 160)", () => {
     const base = bonanzaAtAr(6.2);
     const stretched = bonanzaAtAr(10);
-    expect(stretched.maxBendingMomentLbf / base.maxBendingMomentLbf).toBeCloseTo(
-      Math.sqrt(10 / 6.2),
-      10
-    );
+    expect(
+      stretched.maxBendingMomentLbf / base.maxBendingMomentLbf
+    ).toBeCloseTo(Math.sqrt(10 / 6.2), 10);
     expect(stretched.maxBendingMomentLbf).toBeCloseTo(113703, -1);
     expect(stretched.sparCapWeightLbf / base.sparCapWeightLbf).toBeCloseTo(
       (10 / 6.2) ** 1.5,
       10
     );
-    // Tracked in #213: baseline cap weight is 18.1% low due to omitted lambda^2.
     expect(stretched.sparCapWeightLbf).toBeCloseTo(135.9, 1);
-    expect(2247 + (stretched.sparCapWeightLbf - base.sparCapWeightLbf)).toBeCloseTo(
-      2317,
-      0
-    );
+    expect(
+      2247 + (stretched.sparCapWeightLbf - base.sparCapWeightLbf)
+    ).toBeCloseTo(2317, 0);
   });
 
   type Load = [lb: number, xFt: number, yFt: number, zFt: number];
@@ -299,4 +297,38 @@ describe("Weight and wing structure proofs (Gudmundsson, Chapter 6)", () => {
       expect(x * (60 + 5 * shift)).toBeCloseTo(moment, 1);
     }
   });
+});
+
+it("Examples 6-2 and 6-7 scale the reference fractions and convert FS to percent MAC", () => {
+  const design = {
+    emptyFraction: 1100 / 1600,
+    fuelFraction: 210 / 1600,
+    occupantsLb: [180, 180, 180, 180, 180],
+    baggageLb: 200,
+    cargoLb: 0,
+  };
+  const scaled = fixedFractionMtow(design);
+  expect(scaled.mtowLb).toBeCloseTo(6069, 0);
+  expect(scaled.emptyLb).toBeCloseTo(4172, 0);
+  expect(scaled.fuelLb).toBeCloseTo(797, 0);
+  expect(cgPercentMac(191.3, 185, 6.32 * 12)).toBeCloseTo(8.31, 2);
+  expect(() => fixedFractionMtow({ ...design, fuelFraction: 0.4 })).toThrow();
+});
+it("Example 3-2 ranks five engines with weighted power ratios", () => {
+  const engines = [
+    [125, 3500, 97, 0.48],
+    [115, 4700, 120, 0.46],
+    [135, 4250, 115, 0.47],
+    [142, 4260, 105, 0.48],
+    [126, 3950, 117, 0.47],
+  ];
+  const result = rankAlternatives(
+    [1, 0.25, 0.1],
+    engines.map(([lb, cost, hp, sfc], i) => ({
+      name: String(i + 1),
+      scores: [hp / lb, hp / cost, hp / sfc],
+    }))
+  );
+  expect(result.map((x) => x.name)).toEqual(["2", "5", "3", "4", "1"]);
+  expect(result[0].score).toBeCloseTo(27.137, 3);
 });

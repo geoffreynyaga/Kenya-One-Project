@@ -1,3 +1,10 @@
+import { twinBoomSizing } from "../tailSizing";
+import {
+  pitchingMoment,
+  longitudinalTrim,
+  neutralPointMac,
+  targetTailVolume,
+} from "../longitudinal";
 import {
   combinedTailSizing,
   horizontalTailSizing,
@@ -182,4 +189,50 @@ describe("Sadraey's optimum tail arm, Eq. (6.47)", () => {
     expect(isShortCoupled(4.0, 1.475)).toBe(true);
     expect(isShortCoupled(4.5, 1.475)).toBe(false);
   });
+});
+
+it("Examples 11-1/2 transfer NACA 4412 moments and trim the SR22", () => {
+  expect(
+    pitchingMoment(
+      0,
+      0,
+      [0.40575, 0.11885, 0.00028215, -0.00017205],
+      [-0.10076, 0.001121, 0.00025507, -0.000012469]
+    )
+  ).toBeCloseTo(-0.2022, 4);
+  const trim = longitudinalTrim({
+    weightLb: 3400,
+    areaFt2: 144.9,
+    chordFt: 3.78,
+    qPsf: 109.8,
+    thrustZFt: -0.5,
+    normalThrustLb: 50,
+    thrustXFt: 13.06,
+    thrustAngleRad: 0,
+    drag: [0.02541, 0.0863, 0.000175],
+    lift: [0.2, 4.8, 0.355],
+    moment: [0, -0.72, -0.923],
+  });
+  // Solve the given matrix without rounding its right-hand side (printed alpha 0.002409).
+  expect(trim?.alphaRad).toBeCloseTo(0.002394, 6);
+  expect(trim?.elevatorRad).toBeCloseTo(0.006225, 6);
+  expect(trim?.thrustLb).toBeCloseTo(407.58, 2);
+});
+it("Examples 11-3/4 include fuselage destabilization and estimate tail volume", () => {
+  const x = {
+    wingSlope: 5.299,
+    tailSlope: 4.516,
+    aspectRatio: 10.21,
+    acMac: 0.25,
+    tailEfficiency: 1.05,
+    volume: 0.6782,
+  };
+  expect(neutralPointMac({ ...x, fuselageCmAlpha: 0 })).toBeCloseTo(0.6564, 4);
+  expect(neutralPointMac({ ...x, fuselageCmAlpha: 1 })).toBeCloseTo(0.4677, 4);
+  expect(targetTailVolume(0.5)).toBeCloseTo(0.575, 3);
+});
+it("Example 11-10 minimises wetted area with two booms", () => {
+  const twin = twinBoomSizing(EXAMPLE_11_9);
+  expect(twin.arm).toBeCloseTo(9.61691, 5);
+  expect(twin.coneArea).toBeCloseTo(twin.wettedArea / 2, 10);
 });

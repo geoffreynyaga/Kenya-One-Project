@@ -1,4 +1,18 @@
 import {
+  effectiveAspectRatio,
+  wingletAspectRatio,
+  combinedTwistDeg,
+  flyingWingTwist,
+  rootIncidenceDeg,
+  firstSectionStall,
+  datcomStall,
+  datcomChartCoordinates,
+  highLift,
+  flapDrag,
+} from "../../../../compute/wingAerodynamics";
+import { partitionedClMax } from "../../../../compute/wingAerodynamics";
+import { getCalculationClient } from "../../../../api/client";
+import {
   aerofoil,
   threeDimensional,
   type AerofoilInputs,
@@ -175,4 +189,163 @@ describe("Wing geometry and airfoil proofs (Gudmundsson, Chapter 9)", () => {
     });
     expect(slope).toBeCloseTo(4.9, 2);
   });
+});
+
+it("Examples 9-3 through 9-7 model effective span, washout and incidence", () => {
+  expect(
+    effectiveAspectRatio({
+      cruiseCl: 0.2864,
+      cdMin: 0.02541,
+      tsfcPerS: 0.00008,
+      durationS: (900 / 174) * 3600,
+      entryLb: 3379,
+      exitLb: 2910,
+    })
+  ).toBeCloseTo(7.87, 2);
+  expect(wingletAspectRatio(10, 40, 2)).toBeCloseTo(10.95, 2);
+  expect(combinedTwistDeg(16.5, 15, -3)).toBe(-1.5);
+  expect(
+    flyingWingTwist({
+      taper: 0.5,
+      aspectRatio: 10,
+      sweepQuarterDeg: 30,
+      cl: 0.5,
+      staticMargin: 0.1,
+      rootCm: -0.1,
+      tipCm: -0.1,
+      rootZeroLiftDeg: -4,
+      tipZeroLiftDeg: -4,
+    })
+  ).toBeCloseTo(-13.3, 1);
+  const cl = (2 * 17750) / (0.001065 * (250 * 1.688) ** 2 * 350);
+  expect(rootIncidenceDeg(cl, 4.2, -2.5, 1.2, -3, 0.5)).toBeCloseTo(4.9, 1);
+});
+it("Examples 9-10/11 use the SR22 section stall limit and the high-AR DATCOM method", () => {
+  // Fig. 9-61 gives the integrated solver coefficients. The limiting
+  // section reaches the root limit at the final sampled angle.
+  const stall = firstSectionStall(
+    [1.45],
+    [
+      { alphaDeg: 10, cl: 1.1, localCl: [1.1] },
+      { alphaDeg: 12, cl: 1.287, localCl: [1.28] },
+      { alphaDeg: 14, cl: 1.468, localCl: [1.45] },
+    ]
+  );
+  expect(stall).toEqual({ clMax: 1.468, stallDeg: 14 });
+  expect(
+    firstSectionStall(
+      [1.2, 1.3],
+      [
+        { alphaDeg: 8, cl: 1, localCl: [1, 1.2] },
+        { alphaDeg: 12, cl: 1.4, localCl: [1.3, 1.4] },
+      ]
+    )?.stallDeg
+  ).toBeCloseTo(10, 8);
+  const high = datcomStall({
+    method: "high",
+    sectionClMax: 1.4,
+    wingSectionRatio: 0.89,
+    machIncrement: 0,
+    slopePerDeg: 0.08834,
+    zeroLiftDeg: -2.6,
+    vortexDeg: 1.3,
+  });
+  expect(high.clMax).toBeCloseTo(1.246, 3);
+  expect(high.stallDeg).toBeCloseTo(12.8, 1);
+  // USAF DATCOM 4.1.3.4-9, AR 1, sweep 45°, Mach 0.6.
+  const coordinates = datcomChartCoordinates({
+    aspectRatio: 1,
+    mach: 0.6,
+    sweepLeadingDeg: 45,
+    taper: 0.3,
+    c1: 0.5,
+    c2: 0.91,
+  });
+  expect(coordinates.method).toBe("low");
+  expect(coordinates.baseLift).toBeCloseTo(1.326, 3);
+  expect(coordinates.liftIncrement).toBeCloseTo(1.91, 2);
+  expect(coordinates.stallAngle).toBeCloseTo(0.962, 3);
+  const low = datcomStall({
+    method: "low",
+    baseClMax: 1.12,
+    deltaCl: -0.08,
+    baseStallDeg: 30.8,
+    deltaStallDeg: 3.5,
+  });
+  expect(low.clMax).toBeCloseTo(1.04, 2);
+  expect(low.stallDeg).toBeCloseTo(34.3, 1);
+});
+it("Examples 9-13/14 solve the symmetric span loading before and after removing the cabin", async () => {
+  const solve = (span: number, area: number, root: number, alphaDeg: number) =>
+    getCalculationClient().liftingLine({
+      span,
+      area,
+      terms: 4,
+      alphaDeg,
+      stations: [root, 2.59].map((chord, eta) => ({
+        eta,
+        chord,
+        twistDeg: 0,
+        zeroLiftDeg: -2.7,
+        slopeRad: 2 * Math.PI,
+      })),
+    });
+  const wing = await solve(38.3, 148.8, 5.18, 5);
+  expect(wing.cl).toBeCloseTo(0.6971, 3);
+  expect(wing.distribution).toHaveLength(4);
+  const reduced = await solve(
+    34.13,
+    127.2,
+    5.18 - ((5.18 - 2.59) * 4.167) / 38.3,
+    6.43
+  );
+  expect(reduced.cl).toBeCloseTo(0.8132, 2);
+  expect(reduced.cdi / wing.cdi).toBeCloseTo(1.47, 1);
+});
+it("Examples 10-1/2 scale NACA 652-415 devices and distinguish flap drag", () => {
+  const slat = {
+    baselineClMax: 1.62,
+    increment: 0.84,
+    testDeflectionDeg: 25.6,
+    testChordRatio: 0.17,
+    deflectionDeg: 25.6,
+    chordRatio: 0.17,
+    reCorrection: 1,
+    affectedAreaFraction: 1,
+    sweepDeg: 0,
+  };
+  expect(highLift(slat).deltaSectionCl).toBeCloseTo(0.84, 2);
+  expect(
+    highLift({
+      ...slat,
+      increment: 1.65,
+      testDeflectionDeg: 40,
+      testChordRatio: 0.256,
+      deflectionDeg: 32,
+      chordRatio: 0.3,
+      reCorrection: 0.9,
+    }).sectionClMax
+  ).toBeCloseTo(3.01, 2);
+  expect(
+    (["plain", "split", "slotted", "fowler"] as const).map((t) =>
+      flapDrag(t, 30)
+    )
+  ).toEqual([0.05, 0.05, 0.02, 0.032]);
+});
+
+it("Example 10-3 partitions the SR22 semi-span at the flap and aileron boundaries", () => {
+  const chord = (y: number) => 5.16 - 0.1342 * y;
+  const edges = [0, 3, 11.75, 16.42, 19.15];
+  const cl = partitionedClMax(
+    144.9,
+    edges.slice(1).map((y, i) => ({
+      width: y - edges[i],
+      innerChord: chord(edges[i]),
+      outerChord: chord(y),
+      cl: i === 1 ? 2.66 : 0.107 * (12 + 2.6),
+      hingeDeg: i === 1 ? 4 : 0,
+    }))
+  );
+  // The printed segment areas are rounded before summing.
+  expect(Math.abs(cl - 1.936)).toBeLessThan(0.002);
 });

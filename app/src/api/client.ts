@@ -26,7 +26,18 @@ import type { ServerData } from "../containers/InitialSizing/types";
 
 import { localCalculationClient } from "./localCalculationClient";
 
+type LiftingLine = typeof import("../compute/wingAerodynamics").liftingLine;
+type BladeElements = typeof import("../compute/propulsion").bladeElements;
+
 export interface CalculationClient {
+  /** Symmetric wing lift distribution and induced drag. */
+  liftingLine(
+    ...args: Parameters<LiftingLine>
+  ): Promise<ReturnType<LiftingLine>>;
+  /** Integrate propeller forces with a local section polar. */
+  bladeElements(
+    ...args: Parameters<BladeElements>
+  ): Promise<ReturnType<BladeElements>>;
   /** Constraint analysis for the wing area and power loading. */
   srefSizing(request: SrefSizingRequest): Promise<SrefSizingResult>;
   /** The engine reference table. Static, so it is cached rather than recomputed. */

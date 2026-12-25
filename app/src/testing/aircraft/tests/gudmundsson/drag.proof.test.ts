@@ -1,3 +1,15 @@
+import {
+  mixedPanelDrag,
+  inducedDragIntegral,
+  windTunnelPolar,
+  areaDrag,
+  appendageDrag,
+  trimDrag,
+  coolingDrag,
+  parachuteCd,
+  extendedGearDrag,
+  parasiteBuildUp,
+} from "../../../../compute/parasiteDrag";
 import { climb } from "../../../../containers/performance/climb/climbCompute";
 import {
   densityAt,
@@ -140,4 +152,118 @@ describe("Drag analysis proofs (Gudmundsson, Chapter 15)", () => {
     expect(-b / (2 * a)).toBeCloseTo(0.1071, 4);
     expect(c - b ** 2 / (4 * a)).toBeCloseTo(0.02796, 5);
   });
+});
+
+it("Examples 15-1 through 15-4 handle mixed boundary layers and span loading", () => {
+  const root = { re: 9667562, upper: 0.45, lower: 0.45 },
+    tip = { re: 5126287, upper: 0.6, lower: 0.5 };
+  // Step 17 uses 272.4 ft², whereas Step 15 prints 272.8.
+  const result = mixedPanelDrag(144.9, [{ root, tip, wetFt2: 272.4 }]);
+  expect(result.rows[0].cf).toBeCloseTo(0.001999, 6);
+  expect(result.cd).toBeCloseTo(0.003758, 6);
+  const split = mixedPanelDrag(144.9, [
+    { root, tip: root, wetFt2: 136.2 },
+    { root: tip, tip, wetFt2: 136.2 },
+  ]);
+  expect(split.cd).toBeCloseTo(result.cd, 12);
+  const strips = Array.from({ length: 201 }, (_, i) => ({
+    yFt: (i * 19) / 200,
+    chordFt: 4,
+    alphaRad: Math.PI / 36,
+    slopeRad: 5.73,
+    cl: 0.5 * Math.cos((Math.PI * i) / 400),
+  }));
+  // Example 15-4's last line drops the symmetry factor of two from Eq. 15-40.
+  const fullWing = inducedDragIntegral(145, strips);
+  expect(fullWing / 2).toBeCloseTo(0.003125, 5);
+  expect(fullWing).toBeCloseTo(0.0062505, 7);
+  const polar = windTunnelPolar(
+    9,
+    [-0.2, 0, 0.2, 0.6, 1].map((cl) => ({
+      cl,
+      cd: 0.045 * cl * cl - 0.0199 * cl + 0.0275,
+    }))
+  );
+  expect(polar?.cdMin).toBeCloseTo(0.0253, 5);
+  expect(polar?.clMinD).toBeCloseTo(0.2211, 4);
+});
+it("Examples 15-6 through 15-17 build up SR22 clean and additive drag", () => {
+  const s = 144.9;
+  const cooling = coolingDrag(2.7, 312.3, 199.3, 80.6, s);
+  const main = areaDrag(0.484, (15 * 6) / 144, s),
+    nose = areaDrag(0.242, (14 * 5) / 144, s);
+  const windshield = areaDrag(0.002, 14, s),
+    blister = areaDrag(0.049, 14.1 / 144, s);
+  const trim = trimDrag({
+    weightLb: 3400,
+    wingFt2: s,
+    qPsf: 115.9,
+    macFt: 3.783,
+    cgMac: 0.2,
+    acMac: 0.25,
+    tailArmFt: 14.06,
+    cm: -0.06,
+    thrustLb: 450,
+    thrustZFt: 0.6,
+    k: 0.04207,
+  });
+  const fin = appendageDrag(
+    "antenna",
+    0.0035,
+    0.25,
+    (13.5 * (4.5 + 2)) / 288,
+    s
+  );
+  const step = appendageDrag("step", 0.008, 0.333, 0.25, s);
+  expect(cooling).toBeCloseTo(0.000812, 6);
+  expect(main).toBeCloseTo(0.00209, 5);
+  expect(nose).toBeCloseTo(0.00081, 5);
+  expect(trim).toBeCloseTo(0.000358, 6);
+  expect(fin).toBeCloseTo(0.0000152, 7);
+  expect(step).toBeCloseTo(0.0002281, 7);
+  expect(appendageDrag("strut", 0.008, 0.2, (5 * 4) / 12, 160)).toBeCloseTo(
+    0.0006167,
+    7
+  );
+  expect(extendedGearDrag(22000, 300, false)).toBeCloseTo(0.02814519, 8);
+  expect(extendedGearDrag(22000, 300, true)).toBeCloseTo(0.01531, 5);
+  expect(parachuteCd(3400, sea, 1700, 55)).toBeCloseTo(1.499, 3);
+  // Table 15-16, line 42 reports already weighted equivalent areas.
+  const wing = {
+    name: "wing",
+    cf: 0.001999,
+    formFactor: 1.311,
+    interference: 1,
+    wetFt2: 272.4,
+  };
+  expect(parasiteBuildUp(s, [wing], {}, 1).skin * s).toBeCloseTo(0.714, 3);
+  const areas = {
+    wing: 0.714,
+    horizontal: 0.1762,
+    vertical: 0.112,
+    fuselage: 0.7607,
+  };
+  const result = parasiteBuildUp(
+    s,
+    Object.entries(areas).map(([name, equivalentFt2]) => ({
+      name,
+      equivalentFt2,
+    })),
+    {
+      cooling,
+      main,
+      nose,
+      trim,
+      windshield,
+      steps: 2 * step,
+      antennas: 4 * fin,
+      blisters: 4 * blister,
+      fairings: 12 * fin,
+      cowling: 0.002,
+      walkways: 0.0007,
+    },
+    1.25
+  );
+  expect(result.skin).toBeCloseTo(0.01217, 5);
+  expect(Math.abs(result.cdMin - 0.02495)).toBeLessThan(0.00001);
 });

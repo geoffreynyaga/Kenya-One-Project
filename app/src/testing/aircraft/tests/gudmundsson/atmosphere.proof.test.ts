@@ -1,3 +1,15 @@
+import {
+  humidDensitySlugFt3,
+  equivalentSpeedKeas,
+} from "../../../../domain/flightPerformance";
+import {
+  convertSfc,
+  coolingAir,
+  hotDayPower,
+  motorSizing,
+  reductionDrive,
+} from "../../../../compute/propulsion";
+import { pistonCoolingDuct } from "../../../../compute/propulsion";
 import { studyConditions } from "../../../../containers/performance/climb/climbCompute";
 import {
   densityAt,
@@ -54,4 +66,50 @@ describe("Atmosphere and engine altitude lapse proofs (Gudmundsson, Chapters 7, 
   test("Example A-2 computes the speed of sound at 8,500 ft (p. 991)", () => {
     expect(speedOfSoundMps(8500 * M_PER_FT) / M_PER_FT).toBeCloseTo(1083, 0);
   });
+});
+
+it("Examples 16-3 and 16-4 include water vapour and compressibility", () => {
+  expect(humidDensitySlugFt3(15, 0.5)).toBeCloseTo(0.002371, 6);
+  expect(equivalentSpeedKeas(381.3 / 1.688, 15000) * 1.688).toBeCloseTo(
+    377.3,
+    1
+  );
+  expect(equivalentSpeedKeas(230, 0)).toBeCloseTo(230, 10);
+  expect(humidDensitySlugFt3(30, 0)).toBeLessThan(humidDensitySlugFt3(15, 0));
+  expect(() => humidDensitySlugFt3(15, 50)).toThrow();
+});
+
+it("Examples 7-1 through 7-7 check propulsion conversions and installation", () => {
+  expect(convertSfc(1000 / 1500, "turbofan", "SI")).toBeCloseTo(18.9, 1);
+  expect(convertSfc(0.4, "piston", "SI")).toBeCloseTo(0.06756, 5);
+  for (const kind of ["turbofan", "piston"] as const)
+    expect(convertSfc(convertSfc(0.5, kind, "SI"), kind, "UK")).toBeCloseTo(
+      0.5,
+      12
+    );
+  const hot = hotDayPower(100, 10000, 30);
+  expect(hot.temperatureHp).toBeCloseTo(68.3, 1);
+  expect(hot.densityHp).toBeCloseTo(65.5, 1);
+  expect(motorSizing(10000, 1, 66.6, 30).amps).toBeCloseTo(150, 0);
+  expect(coolingAir(28000, 1000, 50, 1.223, 50).exitAreaM2).toBeCloseTo(
+    0.00916,
+    5
+  );
+  expect(reductionDrive(5800, 100, 2.43, 1).rpm).toBeCloseTo(2387, 0);
+});
+
+it("Example 7-6 sizes a piston installation from baffle losses", () => {
+  const x = {
+    ambientPsf: 1455,
+    temperatureR: 513,
+    speedFps: 312.3,
+    recovery: 0.75,
+    pressureDropPsf: 35,
+    heatRiseR: 150,
+    flowLbS: 2.7,
+  };
+  const duct = pistonCoolingDuct(x);
+  expect(duct?.inletFt2).toBeCloseTo(0.163, 3);
+  expect(duct?.exitFt2).toBeCloseTo(0.33, 2);
+  expect(pistonCoolingDuct({ ...x, pressureDropPsf: 80 })).toBeNull();
 });

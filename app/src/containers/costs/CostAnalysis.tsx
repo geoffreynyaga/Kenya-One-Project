@@ -301,7 +301,12 @@ function CostResults({
   const { chart, scenarios } = result.break_even;
   const units = chart.map((point) => point.units);
 
-  const production: [item: string, cost: number, covers: string, total?: boolean][] = [
+  const production: [
+    item: string,
+    cost: number,
+    covers: string,
+    total?: boolean,
+  ][] = [
     ["Engineering", breakdown.engineering, "Project"],
     ["Development support", breakdown.development_support, "Project"],
     ["Flight test operations", breakdown.flight_test, "Project"],
@@ -309,13 +314,26 @@ function CostResults({
     ["Before production", breakdown.certification, "Total", true],
     ["Manufacturing labor", breakdown.manufacturing_labor, "Production"],
     ["Quality control", breakdown.quality_control, "Production"],
-    ["Materials and equipment", breakdown.materials_and_equipment, "Production"],
-    ["Fixed landing gear discount", breakdown.fixed_gear_discount, "Production"],
-    ["Engines", breakdown.engines, "Production"],
-    ["Propellers", breakdown.propellers, "Production"],
+    [
+      "Materials and equipment",
+      breakdown.materials_and_equipment,
+      "Production",
+    ],
+    [
+      "Fixed landing gear discount",
+      breakdown.fixed_gear_discount,
+      "Production",
+    ],
+    ["Engines", breakdown.engines, "Unit quote"],
+    ["Propellers", breakdown.propellers, "Unit quote"],
     ["Avionics", breakdown.avionics, "Production"],
+    [
+      "Equipment after quantity discount",
+      breakdown.fleet_purchases,
+      "Production",
+    ],
     ["Total to produce", breakdown.total_to_produce, "Total", true],
-    ["Liability insurance", breakdown.liability_insurance, "Project"],
+    ["Liability insurance", breakdown.liability_insurance, "Per aircraft"],
   ];
   const labor: [item: string, hours: number, rate: number, cost: number][] = [
     [
@@ -356,10 +374,15 @@ function CostResults({
 
   return (
     <>
+      {result.warnings.map((message) => (
+        <p key={message} role="alert">
+          {message}
+        </p>
+      ))}
       <Figure
         id="cost-break-even"
         title="Cost and income by number of aircraft built"
-        body="Each price breaks even where its line crosses the total cost."
+        body="Each price breaks even where its line crosses the total cost. Purchased equipment and gear adjustments use a 95% experience curve (Gudmundsson, 2013, pp. 36–37)."
       >
         <SheetChart
           label="Total cost, fixed cost and the income at each selling price against the number of aircraft built"
@@ -392,17 +415,19 @@ function CostResults({
         <Panel flush title="Break-even at each price" className="self-start">
           <DataTable
             columns={PRICE_COLUMNS}
-            rows={scenarios.map(({ selling_price, feasible, units: count }, index) => ({
-              id: String(index),
-              cells: {
-                price: money(selling_price),
-                units: feasible ? (
-                  formatNumber(count ?? 0)
-                ) : (
-                  <span className="text-accent-dark">Never</span>
-                ),
-              },
-            }))}
+            rows={scenarios.map(
+              ({ selling_price, feasible, units: count }, index) => ({
+                id: String(index),
+                cells: {
+                  price: money(selling_price),
+                  units: feasible ? (
+                    formatNumber(count ?? 0)
+                  ) : (
+                    <span className="text-accent-dark">Never</span>
+                  ),
+                },
+              })
+            )}
           />
         </Panel>
         <Panel title="Loan" className="self-start">
@@ -547,8 +572,7 @@ const SECTIONS: Array<[key: string, title: string, typeof developmentFields]> = 
 const HINTS: Partial<Record<FormField, string>> = {
   airframeWeight:
     "Weight of the airframe without engines, avionics and other bought parts. Hours and materials both scale on it.",
-  vmax:
-    "Top speed in level flight. Hours, materials and flight testing all rise with it.",
+  vmax: "Top speed in level flight. Hours, materials and flight testing all rise with it.",
   productionQuantity:
     "Aircraft built over five years. More aircraft raise the total hours but lower the hours for each.",
   prototypeCount: "Aircraft built for testing before production.",
@@ -557,7 +581,7 @@ const HINTS: Partial<Record<FormField, string>> = {
   complexFlapFactor:
     "Raise above 1 for a complex flap system. 1 is a simple one.",
   compositeFraction:
-    "Share of the airframe made of composites, from 0 to 1.",
+    "Composite share from 0 to 1. Manufacturing hours rise by 25% at full composite construction. Gudmundsson (2013), Eq. 2-4.",
   pressurizationFactor:
     "Raise above 1 for a pressurized cabin. 1 is unpressurized.",
   taperFactor:
@@ -588,8 +612,7 @@ const HINTS: Partial<Record<FormField, string>> = {
   fuelPrice: "Price of a gallon of fuel.",
   fuelFlow: "Fuel burned in an hour of cruise by all engines together.",
   pilotCount: "Pilots paid for each flight hour.",
-  crewRate:
-    "Pay for one pilot for one flight hour. 0 is an owner who flies.",
+  crewRate: "Pay for one pilot for one flight hour. 0 is an owner who flies.",
   inspectionCost: "The annual inspection.",
   insuranceBase:
     "Part of the insurance that does not depend on the aircraft value.",

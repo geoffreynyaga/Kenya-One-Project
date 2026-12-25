@@ -2,7 +2,10 @@ import {
   landing,
   landingStallSpeedKcas,
 } from "../../../../containers/performance/landing/landingCompute";
-import { takeoff } from "../../../../containers/performance/takeOff/takeoffCompute";
+import {
+  takeoff,
+  transitionSegments,
+} from "../../../../containers/performance/takeOff/takeoffCompute";
 import {
   FT2_PER_M2_CRUISE_CL,
   KNOT_TO_FPS as fps,
@@ -31,6 +34,7 @@ const sr22Takeoff = {
   clMax: 1.69,
   stallSpeedKcas: 64,
   groundFrictionCoefficient: 0.04,
+  rollingCl: 0.59,
   cdTakeoff: 0.0414,
   seaLevelDensity: sea,
 };
@@ -47,9 +51,6 @@ describe("Takeoff and landing proofs (Gudmundsson, Chapters 17 and 22)", () => {
     expect(res.liftOffSpeedKtas).toBeCloseTo(70.4, 1);
     expect(Math.abs(res.meanThrustLbf - 1015)).toBeLessThan(1);
     expect(res.meanDragLbf).toBeCloseTo(50, 0);
-    // Fails honestly: takeoff() fixes clTakeoff = CLmax / 1.1^2 (1.396) during
-    // ground roll instead of accepting ground-attitude CL_TO (0.59), raising
-    // mean lift to 1,700 lb and under-predicting the closed-form run.
     expect(Math.abs(res.meanLiftLbf - 719)).toBeLessThan(2);
     expect(Math.abs(res.groundRunClosedTimeS - 14.6)).toBeLessThan(0.1);
     expect(Math.abs(res.groundRunClosedFt - 871)).toBeLessThan(2);
@@ -60,8 +61,6 @@ describe("Takeoff and landing proofs (Gudmundsson, Chapters 17 and 22)", () => {
     const step = res.groundRun[9];
     expect(step.thrustLbf).toBeCloseTo(1171, 0);
     expect(Math.abs(step.distanceFt - 108.2)).toBeLessThan(0.2);
-    // Fails honestly: takeoff() uses clTakeoff = 1.396 instead of 0.59 and
-    // reads the last step below V_LO rather than interpolating to V_LO.
     expect(res.groundRunIntegratedFt).toBeCloseTo(840, 0);
     expect(res.groundRunIntegratedFt + res.rotationDistanceFt).toBeCloseTo(
       959,
@@ -73,13 +72,21 @@ describe("Takeoff and landing proofs (Gudmundsson, Chapters 17 and 22)", () => {
     const res = takeoff(sr22Takeoff);
     expect(res.transitionLiftToDrag).toBeCloseTo(12.3, 1);
     expect(res.transitionRadiusFt).toBeCloseTo(2515, -1);
-    // Fails honestly: transitionThrustLbf reads rowAtOrBelow in the ground-run
-    // table (930 lbf) instead of evaluating thrust at V_TR (908 lbf), shifting
-    // climb angle (11.1° vs 10.7°), transition distance, and climb distance.
     expect(res.transitionThrustLbf).toBeCloseTo(908, 0);
     expect(res.climbAngleDeg).toBeCloseTo(10.7, 1);
-    expect(res.transitionDistanceFt).toBeCloseTo(467, 0);
-    expect(res.climbDistanceFt).toBeCloseTo(33, 0);
+    // The printed solution uses 108 ft/s, 908 lbf, L/D 12.3 and 10.7 degrees.
+    // Check its rounded steps as well as the full precision projection.
+    const printed = transitionSegments(
+      Math.round(0.2156 * Math.round(res.stallSpeedFps) ** 2),
+      Math.round(res.transitionThrustLbf) / sr22Takeoff.mtowLb -
+        1 / Number(res.transitionLiftToDrag.toFixed(1)),
+      (Number(res.climbAngleDeg.toFixed(1)) * Math.PI) / 180,
+      sr22Takeoff.obstacleHeightFt
+    );
+    expect(printed.transitionDistanceFt).toBeCloseTo(467, 0);
+    expect(printed.climbDistanceFt).toBeCloseTo(33, 0);
+    expect(res.transitionDistanceFt).toBeCloseTo(468.09, 2);
+    expect(res.climbDistanceFt).toBeCloseTo(32.11, 2);
   });
 
   it("Example 17-1 checks Learjet 45XR stall speed (p. 796)", () => {

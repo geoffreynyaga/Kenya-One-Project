@@ -41,10 +41,19 @@ export const takeoffInputsSchema = z
     clMax: positive("Maximum lift coefficient"),
     stallSpeedKcas: positive("Stall speed"),
     groundFrictionCoefficient: nonnegative("Rolling friction"),
+    rollingCl: z.number().finite(),
+    // A single supplied takeoff CD applies to both phases unless the roll is specified separately.
+    rollingCd: nonnegative("Ground-roll drag coefficient").optional(),
     cdTakeoff: nonnegative("Takeoff drag coefficient"),
     seaLevelDensity: positive("Air density"),
   })
   .superRefine((inputs, context) => {
+    if (inputs.rollingCl > inputs.clMax)
+      context.addIssue({
+        code: "custom",
+        path: ["rollingCl"],
+        message: "Rolling lift coefficient exceeds maximum lift.",
+      });
     if (inputs.stallSpeedKcas >= inputs.cruiseSpeedKcas) {
       context.addIssue({
         code: "custom",
@@ -100,6 +109,7 @@ export const takeoffEntrySchemas = {
       .gt(0, "Use an efficiency greater than 0 and no more than 1.")
       .max(1, "Use an efficiency greater than 0 and no more than 1.")
   ),
+  rollingCl: formNumber(z.number().finite()),
   obstacleHeightFt: formNumber(
     z.number().positive("Use a value greater than 0.")
   ),

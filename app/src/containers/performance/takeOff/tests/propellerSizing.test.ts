@@ -16,6 +16,20 @@ describe("initial propeller diameter sizing", () => {
     });
   });
 
+  it("rejects invalid speed or RPM and reports no diameter above the speed limit", () => {
+    const engine = { ratedPowerBhp: 180, ratedRpm: 2700 };
+    expect(() =>
+      estimatePropellerDiameter({ ...engine, forwardSpeedKtas: -2 })
+    ).toThrow();
+    expect(() =>
+      estimatePropellerDiameter({ ...engine, ratedRpm: 0 })
+    ).toThrow();
+    expect(
+      estimatePropellerDiameter({ ...engine, forwardSpeedKtas: 550 })
+        .metalCompositeTipDiameterFt.atMach080
+    ).toBe(0);
+  });
+
   it("reports the rotational tip-speed check at rated rpm", () => {
     const estimate = estimatePropellerDiameter({
       ratedPowerBhp: 180,

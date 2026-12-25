@@ -10,7 +10,8 @@ function expectClose(actual: number, expected: number) {
 
 describe("calculateCosts workbook parity", () => {
   it("matches every cached workbook cost result to 1e-12 relative tolerance", () => {
-    const result = calculateCosts(WORKBOOK_COST_INPUTS);
+    const result = calculateCosts(WORKBOOK_COST_INPUTS, { mode: "workbook" });
+    expect(result.warnings).toHaveLength(2);
     const { development, break_even, financing, operating } = result;
     const { breakdown } = development;
 

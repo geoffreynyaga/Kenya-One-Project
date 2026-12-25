@@ -9,7 +9,8 @@ const price = 380065;
 
 function project(
   composite_fraction: number,
-  selling_prices: number[] = [price]
+  selling_prices: number[] = [price],
+  production_quantity = 1000
 ) {
   const request: CostAnalysisRequest = {
     aircraft: {
@@ -21,7 +22,7 @@ function project(
       fuel_flow_gallons_per_hour: 16,
     },
     development: {
-      production_quantity: 1000,
+      production_quantity,
       certification_factor: 1,
       complex_flap_factor: 1,
       composite_fraction,
@@ -81,7 +82,6 @@ describe("Cost analysis proofs (Gudmundsson, Chapter 2)", () => {
     expect(Math.abs(b.tooling_hours / 95150 - 1)).toBeLessThan(0.0015);
     expect(b.manufacturing_hours).toBeCloseTo(1093303, 0);
     expect(b.manufacturing_hours_per_aircraft).toBeCloseTo(1093, 0);
-    // Tracked in #207: Ostrich uses 1 + f (2.0) instead of 1 + 0.25f (1.25).
     expect(a.manufacturing_hours).toBeCloseTo(1366628, 0);
     expect(a.manufacturing_hours_per_aircraft).toBeCloseTo(1367, 0);
   });
@@ -107,8 +107,6 @@ describe("Cost analysis proofs (Gudmundsson, Chapter 2)", () => {
   });
 
   it("Example 2-4 finds break-even volumes at $350k, $400k and $450k", () => {
-    // Tracked in #208: calculateBreakEven sums 1,000-aircraft fleet totals
-    // directly with per-aircraft costs, marking every price infeasible.
     const { scenarios } = project(1, [350000, 400000, 450000]).break_even;
     expect(scenarios[0].feasible).toBe(true);
     expect(scenarios[0].units).toBeCloseTo(1000, -1);
@@ -117,6 +115,27 @@ describe("Cost analysis proofs (Gudmundsson, Chapter 2)", () => {
     expect(scenarios[2].feasible).toBe(true);
     expect(scenarios[2].units).toBeCloseTo(392, 0);
   });
+
+  it.each([1, 73, 1000])(
+    "recovers all costs at the minimum unit price for %i aircraft",
+    (quantity) => {
+      const {
+        development: { breakdown },
+        break_even: b,
+      } = project(0.4, [price], quantity);
+      expect(breakdown.minimum_selling_price).toBeCloseTo(
+        b.variable_cost + b.fixed_cost / quantity,
+        7
+      );
+      const atCost = project(
+        0.4,
+        [breakdown.minimum_selling_price],
+        quantity
+      ).break_even;
+      expect(atCost.scenarios[0].units).toBeCloseTo(quantity, 7);
+      expect(atCost.chart.at(-1)?.units).toBeGreaterThanOrEqual(quantity);
+    }
+  );
 
   it("Example 2-5 carries the loan payment into annual and hourly operating costs", () => {
     const { financing, operating: o } = composite;

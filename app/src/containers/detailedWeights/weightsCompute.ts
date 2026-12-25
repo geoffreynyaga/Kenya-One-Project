@@ -286,8 +286,7 @@ const cosDeg = (deg: number) => Math.cos(rad(deg));
  * — the wing *span*, not the taper ratio on B5. Span reproduces the cached
  * 754.5069389421269; the taper ratio gives 658.21, about 13% lighter.
  *
- * Reproduced rather than corrected, per the migration plan's rule that an
- * apparent workbook defect is a recorded decision and parity comes first.
+ * This flag applies only to explicit workbook parity requests.
  * {@link weightsWarnings} surfaces it on the sheet.
  */
 const RAYMER_WING_LAMBDA_IS_SPAN = true;
@@ -325,11 +324,12 @@ const RAYMER_TAIL_USES_WING_THICKNESS_AND_TAPER = true;
 /** Component weight by each method that the workbook fills in for that row. */
 export type MethodWeights = Partial<Record<MethodKey, number>>;
 
-function wingWeights(i: WeightsInputs): MethodWeights {
+function wingWeights(i: WeightsInputs, workbook: boolean): MethodWeights {
   const { carried: c, seeded: s } = i;
   const sw = c.wingAreaM2 * FT2_PER_M2;
   const nzW = c.ultimateLoadFactor * c.mtowLb;
-  const lambdaTerm = RAYMER_WING_LAMBDA_IS_SPAN ? c.wingSpanM : c.taperRatio;
+  const lambdaTerm =
+    workbook && RAYMER_WING_LAMBDA_IS_SPAN ? c.wingSpanM : c.taperRatio;
 
   const raymer =
     0.036 *
@@ -634,6 +634,7 @@ export interface CgCase {
 }
 
 export interface WeightsResult {
+  mode: "engineering" | "workbook";
   rows: ComponentRow[];
   loads: LoadRow[];
   /** Workbook L19 — the sum of the thirteen averages. */
@@ -654,11 +655,14 @@ export interface WeightsResult {
   mtowError: number;
 }
 
-export function weightsBreakdown(inputs: WeightsInputs): WeightsResult {
+export function weightsBreakdown(
+  inputs: WeightsInputs,
+  mode: WeightsResult["mode"] = "engineering"
+): WeightsResult {
   const { carried: c } = inputs;
 
   const base: Record<ComponentKey, MethodWeights> = {
-    wing: wingWeights(inputs),
+    wing: wingWeights(inputs, mode === "workbook"),
     mainGear: mainGearWeights(inputs),
     noseGear: noseGearWeights(inputs),
     horizontalTail: horizontalTailWeights(inputs),
@@ -777,6 +781,7 @@ export function weightsBreakdown(inputs: WeightsInputs): WeightsResult {
   const mtowErrorLb = grossWeightLb - c.mtowLb;
 
   return {
+    mode,
     rows,
     loads,
     emptyWeightLb,
@@ -805,7 +810,7 @@ export interface WeightsWarning {
 export function weightsWarnings(result: WeightsResult): WeightsWarning[] {
   const warnings: WeightsWarning[] = [];
 
-  if (RAYMER_WING_LAMBDA_IS_SPAN) {
+  if (result.mode === "workbook" && RAYMER_WING_LAMBDA_IS_SPAN) {
     warnings.push({
       key: "raymer-wing-lambda",
       severity: "defect",

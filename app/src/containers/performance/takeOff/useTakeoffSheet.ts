@@ -6,6 +6,8 @@ import {
   aspectRatioAtom,
   cd0Atom,
   cdTakeoffAtom,
+  takeoffGearDragAtom,
+  inducedDragFactorAtom,
   clMaxAtom,
   committedStagesAtom,
   cruiseSpeedKnotsAtom,
@@ -38,6 +40,7 @@ export type EntryField =
   | "propellerDiameterFt"
   | "hubDiameterRatio"
   | "propEfficiencyMax"
+  | "rollingCl"
   | "propEfficiencyRapid"
   | "obstacleHeightFt";
 
@@ -49,6 +52,7 @@ type LocalField = Exclude<
 
 const ENTRY_DEFAULTS: Record<LocalField, number> = {
   propEfficiencyMax: 0,
+  rollingCl: NaN,
   propEfficiencyRapid: 0,
   obstacleHeightFt: 0,
 };
@@ -93,6 +97,8 @@ export function useTakeoffSheet(): TakeoffSheet {
   const maxSpeedKcas = useAtomValue(vmaxKnotsAtom);
   const groundFrictionCoefficient = useAtomValue(rollingFrictionAtom);
   const cdTakeoff = useAtomValue(cdTakeoffAtom);
+  const induced = useAtomValue(inducedDragFactorAtom);
+  const gearDrag = useAtomValue(takeoffGearDragAtom);
   const [propellerDiameterFt, setPropellerDiameterFt] = useAtom(
     propellerDiameterFtAtom
   );
@@ -111,10 +117,17 @@ export function useTakeoffSheet(): TakeoffSheet {
     Record<SectionKey, boolean>
   >(SECTIONS_KEY, SECTION_DEFAULTS);
 
+  const speedStatus = sharedNumericQuantity(
+    quantityStatuses,
+    "vmaxKnots",
+    maxSpeedKcas
+  ).status;
   const propellerDiameterEstimate = engine
     ? estimatePropellerDiameter({
         ratedPowerBhp: engine.ratedHp,
         ratedRpm: engine.rpm,
+        forwardSpeedKtas:
+          speedStatus === "confirmed" ? maxSpeedKcas : undefined,
       })
     : null;
   const diameterStatus = sharedNumericQuantity(
@@ -131,6 +144,9 @@ export function useTakeoffSheet(): TakeoffSheet {
   const inputs = useMemo<TakeoffInputs>(
     () => ({
       ...entry,
+      rollingCd: Number.isFinite(entry.rollingCl)
+        ? cdMin + gearDrag + induced * entry.rollingCl ** 2
+        : undefined,
       propellerDiameterFt: effectivePropellerDiameterFt,
       hubDiameterRatio,
       propEfficiencyCruise,
@@ -152,6 +168,8 @@ export function useTakeoffSheet(): TakeoffSheet {
     }),
     [
       entry,
+      gearDrag,
+      induced,
       effectivePropellerDiameterFt,
       hubDiameterRatio,
       propEfficiencyCruise,
@@ -208,10 +226,14 @@ export function useTakeoffSheet(): TakeoffSheet {
           ? String(propellerDiameterEstimate.threeBladeFt)
           : "";
       }
-      return String(inputs[field]);
+      return Number.isFinite(inputs[field]) ? String(inputs[field]) : "";
     },
     entryError: (field) => {
-      const error = validateEntry(field, drafts[field] ?? String(inputs[field]));
+      const error = validateEntry(
+        field,
+        drafts[field] ??
+          (Number.isFinite(inputs[field]) ? String(inputs[field]) : "")
+      );
       if (error) return error;
       if (field === "propellerDiameterFt" || field === "hubDiameterRatio") {
         const quantity = sharedNumericQuantity(
