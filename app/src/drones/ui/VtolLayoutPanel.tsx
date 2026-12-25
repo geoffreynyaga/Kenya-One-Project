@@ -175,6 +175,33 @@ export function VtolLayoutPanel({
     write({ [leftYKey]: leftRaw, [rightYKey]: raw });
   };
 
+  const canCentreOnCg =
+    cgMm !== null &&
+    frontMm !== null &&
+    rearMm !== null &&
+    frontArmMm !== null &&
+    rearArmMm !== null &&
+    !frontLocked &&
+    !rearLocked &&
+    Math.abs(frontArmMm - rearArmMm) >= 1;
+
+  const centreOnCg = () => {
+    if (cgMm === null || frontMm === null || rearMm === null) return;
+    const arm = Math.max(
+      Math.abs(rearMm - frontMm) / 2,
+      cgMm - frontMm,
+      rearMm - cgMm
+    );
+    const nextFront = toText(cgMm - arm, 1);
+    const nextRear = toText(cgMm + arm, 1);
+    write({
+      [frontLeftKey]: nextFront,
+      [frontRightKey]: nextFront,
+      [rearLeftKey]: nextRear,
+      [rearRightKey]: nextRear,
+    });
+  };
+
   return (
     <>
       <PanelSection title="VTOL layout">
@@ -339,17 +366,22 @@ export function VtolLayoutPanel({
             ) : null}
           </dl>
 
-          {hasManual ? (
-            <div className="mt-3">
-              <Button
-                onClick={() =>
-                  resetPositions(
-                    editableKeys.filter((key) => !isLocked(draft, key))
-                  )
-                }
-              >
-                Reset suggested positions
-              </Button>
+          {canCentreOnCg || hasManual ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {canCentreOnCg ? (
+                <Button onClick={centreOnCg}>Centre booms on CG</Button>
+              ) : null}
+              {hasManual ? (
+                <Button
+                  onClick={() =>
+                    resetPositions(
+                      editableKeys.filter((key) => !isLocked(draft, key))
+                    )
+                  }
+                >
+                  Reset suggested positions
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </PanelSection>
