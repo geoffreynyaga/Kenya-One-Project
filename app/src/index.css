@@ -127,7 +127,14 @@
     animation-duration: 6s;
     animation-timing-function: ease-in-out;
   }
+  .motor-card:is(:hover, :has(:checked), :has(:focus-visible)) .motor-frame {
+    stroke-dasharray: 1;
+    animation: motor-frame 6s ease-out infinite;
+  }
   @media (prefers-reduced-motion: reduce) {
+    .motor-card .motor-frame {
+      animation: none !important;
+    }
     .motor-card:is(:hover, :has(:checked), :has(:focus-visible)) {
       --run: paused;
     }
@@ -137,6 +144,15 @@
 @keyframes motor-turn {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes motor-frame {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  20%,
+  100% {
+    stroke-dashoffset: 0;
   }
 }
 @keyframes motor-lift {

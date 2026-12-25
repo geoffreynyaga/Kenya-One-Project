@@ -58,3 +58,25 @@ export const LIFT: ChoiceField = {
     },
   ],
 };
+
+/** Needed only when four motors lift the aircraft. */
+export const LIFT_LAYOUT: ChoiceField = {
+  id: "liftLayout",
+  kind: "choice",
+  label: "Lift motor layout",
+  step: "layout",
+  fallback: "h",
+  hint: "How the four lift motors are spaced, seen from above. X puts them at the corners of a square, so they are as far apart side to side as front to rear. H lets the two distances differ. The booms run straight front to rear in both. This sets the spacing only, not which way each propeller turns.",
+  options: [
+    {
+      value: "x",
+      label: "X layout",
+      note: "Motors at the corners of a square",
+    },
+    {
+      value: "h",
+      label: "H layout",
+      note: "Motors at the corners of a rectangle",
+    },
+  ],
+};

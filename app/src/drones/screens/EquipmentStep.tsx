@@ -9,6 +9,7 @@ import {
 } from "../model/designFields";
 import {
   axisKeys,
+  enteredAxes,
   balance,
   dimensions,
   equipment,
@@ -275,7 +276,9 @@ export function EquipmentStep() {
           write({
             ...Object.assign(
               {},
-              ...pending.map((part) => placement(part.id, part.point))
+              ...pending.map((part) =>
+                placement(part.id, part.point, enteredAxes(part))
+              )
             ),
             equipmentSetup: setupId(draft),
           })
@@ -538,7 +541,10 @@ export function EquipmentStep() {
               cg={cg}
               rail={rail}
               onSelect={select}
-              onMove={(name, point) => write(placement(name, point))}
+              onMove={(name, point) => {
+                const moved = parts.find(({ id }) => id === name)!;
+                write(placement(name, point, enteredAxes(moved)));
+              }}
               fallback={
                 <div className="flex h-full items-center px-4 lg:pl-[252px] lg:pr-[352px]">
                   <Unavailable>

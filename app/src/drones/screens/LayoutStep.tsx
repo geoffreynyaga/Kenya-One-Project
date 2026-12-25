@@ -1,7 +1,8 @@
 import { configurationConflicts } from "../model/components";
 import { readChoice } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
-import { LAYOUT, LIFT } from "../model/layoutFields";
+import { LAYOUT, LIFT, LIFT_LAYOUT } from "../model/layoutFields";
+import { hasLiftRotors, squaresLift, tiltsFront } from "../model/liftSystem";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceCards } from "../ui/ChoiceCards";
 import { ComponentTree } from "../ui/ComponentTree";
@@ -67,11 +68,29 @@ export function LayoutStep() {
         <ChoiceCards
           field={LIFT}
           drawing={(lift) => (
-            <div className="motor-card mb-3 px-8">
+            <div className="mb-3 px-8">
               <MotorDrawing
                 layout={chosen ?? "conventional"}
                 drives={lift === "separate" ? 1 : 2}
                 lift={lift === "tail-sitter" ? null : (lift as "separate" | "tilt")}
+                square={squaresLift(draft)}
+              />
+            </div>
+          )}
+          className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3"
+        />
+      ) : null}
+      {hasLiftRotors(draft) ? (
+        <ChoiceCards
+          field={LIFT_LAYOUT}
+          drawing={(value) => (
+            <div className="mb-3 px-8">
+              <MotorDrawing
+                layout={chosen ?? "conventional"}
+                drives={1}
+                lift={tiltsFront(draft) ? "tilt" : "separate"}
+                square={value === "x"}
+                framed
               />
             </div>
           )}

@@ -57,7 +57,7 @@ import { LAUNCH_SPEED, MAX_LIFT } from "../model/evidenceFields";
 import type { FieldSpec, NumberField } from "../model/fields";
 import { HARDWARE } from "../model/hardware";
 import { LANDING, LAUNCH } from "../model/launchFields";
-import { LAYOUT, LIFT, MATERIAL_ID } from "../model/layoutFields";
+import { LAYOUT, LIFT, LIFT_LAYOUT, MATERIAL_ID } from "../model/layoutFields";
 import { LIMITS, MASS_LIMIT } from "../model/limitFields";
 import { MATERIALS } from "../model/materials";
 import { LIFT_ID, LIFT_SYSTEMS } from "../model/liftSystem";
@@ -155,7 +155,7 @@ export const WHEN: Record<string, string> = {
   ...each([PROPULSION_SHARE.id, SPECIFIC_ENERGY.id, PACK_POWER.id], NO_KIT),
   [LAUNCH_SPEED.id]: "launch is not vtol",
   ...each(
-    BOOM_FIELDS.map(({ id }) => id),
+    [LIFT_LAYOUT, ...BOOM_FIELDS].map(({ id }) => id),
     "lift is separate or tilt"
   ),
   ...each(
@@ -283,7 +283,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
   {
     title: "Launch and layout. Settle these first, they decide what else is asked",
     entries: [
-      ...[LAUNCH, LANDING, LAYOUT, LIFT].map(entryOf),
+      ...[LAUNCH, LANDING, LAYOUT, LIFT, LIFT_LAYOUT].map(entryOf),
       other(
         "referenceAirframe",
         [
@@ -405,6 +405,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "  structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3.",
         "  With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.",
         "  A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.",
+        "  With liftLayout x no lift motor has a y. It is half the front to rear spacing.",
         "  A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.",
         "  Leave them all out unless the person gave positions. The app suggests a layout to confirm.",
       ]),

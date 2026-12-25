@@ -48,19 +48,33 @@ export function MotorDrawing({
   layout,
   drives,
   lift,
+  square = false,
+  framed = false,
 }: {
   layout: string;
   /** Motors that only push. */
   drives: number;
   lift: "separate" | "tilt" | null;
+  /** Whether the lift motors stand at the corners of a square. */
+  square?: boolean;
+  /** Whether to outline the shape the lift motors make. */
+  framed?: boolean;
 }) {
   const wing = WINGS[layout] ?? WINGS.conventional;
   const edge = (line: [number, number], x: number) =>
     line[0] +
     ((x - wing.at[0]) / (wing.at[1] - wing.at[0])) * (line[1] - line[0]);
-  const out = lift === "tilt" || drives === 1 ? 62 : 78;
-  const front = edge(wing.lead, out - LIFT_RADIUS) - LIFT_RADIUS - GAP;
-  const rear = edge(wing.trail, out + LIFT_RADIUS) + LIFT_RADIUS + GAP;
+  const ends = (at: number) => [
+    edge(wing.lead, at - LIFT_RADIUS) - LIFT_RADIUS - GAP,
+    edge(wing.trail, at + LIFT_RADIUS) + LIFT_RADIUS + GAP,
+  ];
+  let out = lift === "tilt" || drives === 1 ? 62 : 78;
+  if (square)
+    for (let i = 0; i < 12; i++) {
+      const [ahead, behind] = ends(out);
+      out = (behind - ahead) / 2;
+    }
+  const [front, rear] = ends(out);
   return (
     <LayoutDrawing layout={WINGS[layout] ? layout : "conventional"}>
       {lift
@@ -72,6 +86,16 @@ export function MotorDrawing({
             </g>
           ))
         : null}
+      {lift && framed ? (
+        <path
+          className="motor-frame"
+          pathLength="1"
+          d={`M${-out} ${front}H${out}V${rear}H${-out}Z`}
+          stroke="#2A9DB0"
+          strokeWidth="2.5"
+          fill="none"
+        />
+      ) : null}
       {lift === "tilt"
         ? null
         : DRIVES[drives].map((x) => (

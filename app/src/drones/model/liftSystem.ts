@@ -2,7 +2,7 @@ import { GRAVITY_MPS2 } from "../../domain/constants";
 import { readChoice } from "./fields";
 import { packVolts, type Hardware } from "./hardware";
 import { LAUNCH } from "./launchFields";
-import { LIFT } from "./layoutFields";
+import { LIFT, LIFT_LAYOUT } from "./layoutFields";
 import type { Point } from "./mesh";
 import type { Draft } from "./study";
 
@@ -149,6 +149,10 @@ export const hasLiftRotors = (draft: Draft) =>
 /** Whether the cruise motors are the front lift pair, tilted forward. */
 export const tiltsFront = (draft: Draft) =>
   hasLiftRotors(draft) && readChoice(draft, LIFT) === "tilt";
+
+/** Whether the four lift motors keep to the corners of a square. */
+export const squaresLift = (draft: Draft) =>
+  hasLiftRotors(draft) && readChoice(draft, LIFT_LAYOUT) === "x";
 
 /** Motors that only lift. A tilting front pair leaves the rear two. */
 export const liftMotors = (draft: Draft) =>

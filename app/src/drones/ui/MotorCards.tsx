@@ -2,8 +2,8 @@ import { Link } from "react-router-dom";
 
 import { isLocked, optionLabel, readChoice } from "../model/fields";
 import { LAUNCH } from "../model/launchFields";
-import { LAYOUT, LIFT } from "../model/layoutFields";
-import { tiltsFront } from "../model/liftSystem";
+import { LAYOUT, LIFT, LIFT_LAYOUT } from "../model/layoutFields";
+import { hasLiftRotors, squaresLift, tiltsFront } from "../model/liftSystem";
 import { counts, motorCount } from "../model/powerSystem";
 import { useStudy } from "../state/StudyProvider";
 import { CHOICE_TRACK } from "../../components/choiceOption";
@@ -43,6 +43,14 @@ export function MotorCards({
           </Link>
         </p>
       ) : null}
+      {hasLiftRotors(draft) ? (
+        <p className="m-0 mb-2 flex items-center justify-between gap-3 text-copy">
+          Lift motor layout
+          <Link className="text-ink underline" to={`/drones/${study.id}/layout`}>
+            {optionLabel(LIFT_LAYOUT, readChoice(draft, LIFT_LAYOUT))}
+          </Link>
+        </p>
+      ) : null}
       {tiltsFront(draft) ? (
         <p className="m-0 text-small text-ink-muted">
           The front pair also pulls in cruise, so there are no other cruise
@@ -71,6 +79,7 @@ export function MotorCards({
                 layout={layout}
                 drives={Number(count)}
                 lift={vtol && lift === "separate" ? "separate" : null}
+                square={squaresLift(draft)}
               />
               <span className="mt-1 text-small font-medium leading-tight">
                 {NAMES[count]}

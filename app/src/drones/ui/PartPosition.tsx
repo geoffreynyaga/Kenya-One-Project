@@ -1,7 +1,13 @@
 import { useMemo } from "react";
 
 import type { Geometry } from "../model/designFields";
-import { axisKeys, coordinate, keyFor, type Part } from "../model/equipment";
+import {
+  axisKeys,
+  coordinate,
+  enteredAxes,
+  keyFor,
+  type Part,
+} from "../model/equipment";
 import { isLocked, readText, toText } from "../model/fields";
 import { outlinesOf } from "../model/mesh";
 import { useStudy } from "../state/StudyProvider";
@@ -41,6 +47,20 @@ export function PartPosition({
     <>
       {axisKeys.map((axis, i) => {
         const key = keyFor(part.id, axis);
+        if (!enteredAxes(part).includes(axis))
+          return (
+            <div key={key} className="py-1">
+              <p className="m-0 flex items-baseline justify-between gap-3">
+                <span>
+                  {AXES[i]} <span className="text-ink-muted">mm</span>
+                </span>
+                <span>{toText(part.point[i] * 1000, 2)}</span>
+              </p>
+              <p className="m-0 text-small text-ink-muted">
+                Half the front to rear spacing, which keeps the X layout square.
+              </p>
+            </div>
+          );
         const value = draft.choices[key] ?? toText(part.point[i] * 1000, 2);
         const reading = readText(value, coordinate);
         const at = reading.status === "ok" ? reading.value : null;
