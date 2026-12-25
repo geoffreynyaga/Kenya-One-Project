@@ -560,9 +560,29 @@ export function equipment(
       );
     };
     const spacing = (y: number) => aftAt(y, false) - aftAt(y, true);
-    const stretchAt = (y: number) =>
-      square ? Math.max(0, y - spacing(y) / 2) : 0;
     const tail = geometry.surfaces.find(({ id }) => id === TAILPLANE.id);
+    const tailTip = tail ? tail.stations[tail.stations.length - 1].y : 0;
+    const tailFront = tail ? Math.min(...tail.stations.map(({ x }) => x)) : Infinity;
+    const foreTip = foreplane
+      ? foreplane.stations[foreplane.stations.length - 1].y
+      : 0;
+    // An H layout starts longer front to rear than side to side, staying clear
+    // of the tailplane and foreplane so the booms can remain close to the body.
+    const H_ASPECT = 1.25;
+    const stretchAt = (y: number) => {
+      if (square) return Math.max(0, y - spacing(y) / 2);
+      const want = Math.max(0, (H_ASPECT * 2 * y - spacing(y)) / 2);
+      if (want === 0) return 0;
+      const tailRoom =
+        tail && y - reach < tailTip
+          ? Math.max(0, tailFront - reach - aftAt(y, false))
+          : Infinity;
+      const foreRoom =
+        foreplane && y - reach < foreTip
+          ? Math.max(0, aftAt(y, true) - reach - behind(foreplane))
+          : Infinity;
+      return Math.min(want, tailRoom, foreRoom);
+    };
     const out = leastOut(
       [inner, half],
       [
@@ -571,9 +591,8 @@ export function equipment(
         // The rear pair stays ahead of the tailplane, or outside its tips.
         (y) =>
           !tail ||
-          y - reach >= tail.stations[tail.stations.length - 1].y ||
-          aftAt(y, false) + stretchAt(y) + reach <=
-            Math.min(...tail.stations.map(({ x }) => x)),
+          y - reach >= tailTip ||
+          aftAt(y, false) + stretchAt(y) + reach <= tailFront,
       ]
     );
     const stretch = stretchAt(out);
@@ -599,9 +618,10 @@ export function equipment(
         ? side * squareY
         : entered(side < 0 ? "lift1" : "lift3", "y", side * out);
       const beside = Math.min(half, Math.abs(y));
+      const xStretch = square ? stretch : stretchAt(beside);
       const x = square
         ? aftAt(out, inFront) + (inFront ? -stretch : stretch)
-        : aftAt(y, inFront);
+        : aftAt(y, inFront) + (inFront ? -xStretch : xStretch);
       const boomZ = wingAt(beside, 0)[2];
       if (tilts && inFront) {
         add(

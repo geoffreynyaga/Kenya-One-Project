@@ -59,6 +59,7 @@ interface Family {
 /** Nominal cell voltage in millivolts, so that a pack voltage is exact. */
 const CELL_MV = 3700;
 export const packVolts = (cells: number) => (cells * CELL_MV) / 1000;
+export const packCells = (volts: number) => Math.round((volts * 1000) / CELL_MV);
 
 // Matched reference options for the offline drone workspace. Store one ID
 // per design so a saved study cannot combine unrelated test points and props.
