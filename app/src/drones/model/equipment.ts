@@ -22,6 +22,7 @@ import {
   LIFT_ROTORS,
   liftMotors,
   selectedLift,
+  squaresLift,
   tiltsFront,
 } from "./liftSystem";
 import {
@@ -52,6 +53,7 @@ export const setupId = (draft: Draft) =>
     draft.choices.payloadShape ?? "cargo",
     draft.choices.hardwareId,
     tiltsFront(draft) && "tilt",
+    squaresLift(draft) && "x",
     hasLiftRotors(draft) && draft.choices[LIFT_ID],
     ...optionalParts.filter((id) => isFitted(draft, id)),
   ]
@@ -85,6 +87,8 @@ export interface Part {
   propPitchMm?: number | null;
   /** Whether the motor lifts in a hover and tilts forward for cruise. */
   tilts?: true;
+  /** Whether its distance out follows from the fore and aft spacing. */
+  square?: boolean;
   /** Highest static bench thrust of a motor that lifts, once it is chosen. */
   benchKg?: number | null;
   /** Outside diameter of the tube that carries a lift motor. */
@@ -109,9 +113,19 @@ const BOOM_REAR: Record<string, string> = {
  */
 export const keyFor = (id: string, axis: string) =>
   `equipment.${(axis === "y" && BOOM_REAR[id]) || id}.${axis}`;
-export const placement = (id: string, point: Point) =>
+/** The axes of a part that are entered rather than worked out. */
+export const enteredAxes = ({ square }: Pick<Part, "square">) =>
+  axisKeys.filter((axis) => !(square && axis === "y"));
+export const placement = (
+  id: string,
+  point: Point,
+  axes: readonly (typeof axisKeys)[number][] = axisKeys
+) =>
   Object.fromEntries(
-    axisKeys.map((axis, i) => [keyFor(id, axis), toText(point[i] * 1000, 2)])
+    axes.map((axis) => [
+      keyFor(id, axis),
+      toText(point[axisKeys.indexOf(axis)] * 1000, 2),
+    ])
   );
 
 export function balance(parts: Part[]): Point | null {
@@ -213,6 +227,13 @@ function underside(body: Body, x: number, length: number) {
 const drawnRadius = ({ propDiameterMm, estimate }: Part) =>
   (propDiameterMm ?? estimate?.propDiameterMm ?? 0) / 2000;
 
+/** Whether a lift rotor `at` metres out stays clear of every cruise propeller. */
+const isClear = (drives: Part[], at: number, reach: number) =>
+  drives.every(
+    (part) =>
+      Math.abs(at - Math.abs(part.point[1])) >= reach + drawnRadius(part) - 1e-9
+  );
+
 /**
  * Distance out for the lift rotors nearest to `base` where no cruise propeller
  * reaches them, or `base` when the wing has no such place.
@@ -223,16 +244,37 @@ function clearOf(
   reach: number,
   range: [number, number]
 ) {
-  const taken = drives.map((part) => ({
-    y: Math.abs(part.point[1]),
-    gap: reach + drawnRadius(part),
-  }));
-  const free = [base, ...taken.flatMap(({ y, gap }) => [y - gap, y + gap])]
+  const beside = drives.flatMap((part) => {
+    const gap = reach + drawnRadius(part);
+    return [-gap, gap].map((side) => Math.abs(part.point[1]) + side);
+  });
+  const free = [base, ...beside]
     .filter((at) => at >= range[0] && at <= range[1])
-    .filter((at) =>
-      taken.every(({ y, gap }) => Math.abs(at - y) >= gap - 1e-9)
-    );
+    .filter((at) => isClear(drives, at, reach));
   return free.sort((a, b) => Math.abs(a - base) - Math.abs(b - base))[0] ?? base;
+}
+
+const SQUARE_STEPS = 200;
+
+/**
+ * Least distance out where a square of lift rotors is as long as the wing
+ * between them needs, away from the cruise propellers where there is room.
+ */
+function squareOut(
+  drives: Part[],
+  spacing: (at: number) => number,
+  reach: number,
+  [inner, outer]: [number, number]
+) {
+  const roomy = Array.from(
+    { length: SQUARE_STEPS + 1 },
+    (_, i) => inner + (i / SQUARE_STEPS) * (outer - inner)
+  ).filter((at) => 2 * at >= spacing(at));
+  return (
+    roomy.find((at) => isClear(drives, at, reach)) ??
+    roomy[0] ??
+    spacing(outer) / 2
+  );
 }
 
 function startingEnvelope(preview: Draft): SizeEstimate | null {
@@ -313,6 +355,7 @@ export function equipment(
     let provisional = false;
     let invalid = false;
     const point = axisKeys.map((axis, i) => {
+      if (!enteredAxes(extra).includes(axis)) return suggested[i];
       const key = keyFor(id, axis);
       const text = draft.choices[key];
       if (text === undefined || draft.provisional.includes(key))
@@ -459,6 +502,7 @@ export function equipment(
     35 / avionicsG
   );
   const tilts = tiltsFront(draft);
+  const square = squaresLift(draft);
   const driveShare = (690 + 152) / 1201 / motors;
   const driveKg = budgets.get("Propulsion") ?? roughKg.Propulsion ?? null;
   const driveShown = kit
@@ -468,7 +512,9 @@ export function equipment(
   for (let i = 0; i < motors && !tilts; i++) {
     const centreline = motors === 1 || (motors === 3 && i === 2);
     const clear = body ? body.width / 2 + sweptM * (1 + ROTOR_GAP) : 0;
-    const out = Math.min(half, Math.max(half * (i < 2 ? 0.32 : 0.68), clear));
+    // A square of lift motors takes the inner wing, so a pair starts outside it.
+    const near = i < 2 && !(square && motors < 4);
+    const out = Math.min(half, Math.max(half * (near ? 0.32 : 0.68), clear));
     const y = centreline ? 0 : (i % 2 ? 1 : -1) * out;
     const suffix = motors === 1 ? "" : " " + (i + 1);
     const mount: Point = centreline ? [nose, 0, 0] : wingAt(y, 0);
@@ -507,26 +553,12 @@ export function equipment(
     const inner = Math.min(half, (body?.width ?? 0) / 2 + reach);
     const drives = parts.filter(({ kind }) => kind === "motor");
     const onWing = drives.some(({ point }) => point[1] !== 0);
-    const out = clearOf(
-      drives,
-      Math.max(half * (onWing ? 0.5 : 0.32), inner),
-      reach,
-      [inner, half]
-    );
-    const carried = { boomMm, boomMaterial };
-    for (let i = 0; i < LIFT_ROTORS; i++) {
-      const side = i < 2 ? -1 : 1;
-      const inFront = i % 2 === 0;
-      const sideName = side < 0 ? "left" : "right";
-      const entry = readText(
-        draft.choices[keyFor(side < 0 ? "lift1" : "lift3", "y")] ?? "",
-        coordinate
-      );
-      const y = entry.status === "ok" ? entry.value / 1000 : side * out;
+    const aftAt = (y: number, inFront: boolean) => {
       const beside = Math.min(half, Math.abs(y));
       const edges = [beside - radius, beside + radius].map(
         (at) => wingAt(Math.min(half, Math.max(0, at)), inFront ? 0 : 1)[0]
       );
+      if (!inFront) return Math.max(...edges) + reach;
       // Without a clear place along the wing, the front pair goes further ahead.
       const foremost =
         Math.min(
@@ -537,18 +569,52 @@ export function equipment(
             )
             .map((part) => part.point[0] - (drawnSize(part)?.[0] ?? 0) / 2000)
         ) - reach;
-      const x = inFront
-        ? Math.min(
-            foremost,
-            Math.min(...edges) - reach,
-            // Balances the hover, as the centre of gravity is ahead of the wing.
-            foreplane ? behind(foreplane) + reach : Infinity
-          )
-        : Math.max(...edges) + reach;
+      return Math.min(
+        foremost,
+        Math.min(...edges) - reach,
+        // Balances the hover, as the centre of gravity is ahead of the wing.
+        foreplane ? behind(foreplane) + reach : Infinity
+      );
+    };
+    const spacing = (y: number) => aftAt(y, false) - aftAt(y, true);
+    const out = square
+      ? squareOut(drives, spacing, reach, [inner, half])
+      : clearOf(
+          drives,
+          Math.max(half * (onWing ? 0.5 : 0.32), inner),
+          reach,
+          [inner, half]
+        );
+    const stretch = square ? Math.max(0, out - spacing(out) / 2) : 0;
+    const entered = (id: string, axis: "x" | "y", suggested: number) => {
+      const entry = readText(draft.choices[keyFor(id, axis)] ?? "", coordinate);
+      return entry.status === "ok" ? entry.value / 1000 : suggested;
+    };
+    const frontId = (i: number) => (tilts ? "tilt" + i / 2 : "lift" + i);
+    const rearward = [1, 3].map((i) =>
+      entered("lift" + i, "x", aftAt(out, false) + stretch)
+    );
+    const forward = [0, 2].map((i) =>
+      entered(frontId(i), "x", aftAt(out, true) - stretch)
+    );
+    const squareY =
+      Math.abs(rearward[0] + rearward[1] - forward[0] - forward[1]) / 4;
+    const carried = { boomMm, boomMaterial, square };
+    for (let i = 0; i < LIFT_ROTORS; i++) {
+      const side = i < 2 ? -1 : 1;
+      const inFront = i % 2 === 0;
+      const sideName = side < 0 ? "left" : "right";
+      const y = square
+        ? side * squareY
+        : entered(side < 0 ? "lift1" : "lift3", "y", side * out);
+      const beside = Math.min(half, Math.abs(y));
+      const x = square
+        ? aftAt(out, inFront) + (inFront ? -stretch : stretch)
+        : aftAt(y, inFront);
       const boomZ = wingAt(beside, 0)[2];
       if (tilts && inFront) {
         add(
-          "tilt" + (i < 2 ? 0 : 1),
+          frontId(i),
           `Tilting motor, front ${sideName}`,
           "motor",
           "Propulsion",

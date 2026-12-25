@@ -1032,6 +1032,8 @@ function createScene(host: HTMLDivElement, props: Props) {
     if (point) {
       moved = true;
       point.sub(offset);
+      const part = current.parts.find(({ id }) => id === drag!.name);
+      if (part?.square) point.y = drag.position.y;
       if (current.rail && drag.name === "battery") drag.position.x = point.x;
       else drag.position.copy(point);
       drag.updateMatrixWorld(true);

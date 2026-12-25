@@ -159,6 +159,69 @@ test("both motors of a boom stay the same distance out", () => {
   ).toEqual([-0.7, -0.7]);
 });
 
+test.each(["1", "2", "3"])(
+  "an X layout keeps the lift motors square with %s cruise motors",
+  (motorCount) => {
+    for (const layout of ["flying-wing", "conventional"])
+      for (const lift of ["separate", "tilt"]) {
+        const draft = draftOf({
+          ...TILT,
+          lift,
+          layout,
+          motorCount,
+          liftLayout: "x",
+          "equipment.lift1.y": "-1200",
+        });
+        const geometry = geometryOf(draft);
+        const parts = equipment(draft, geometry, null);
+        const [left, right] = boomPairs(parts);
+        const [front, rear] = left.map(({ point }) => point);
+        expect(rear[0] - front[0]).toBeCloseTo(-2 * front[1], 8);
+        expect(rear[1]).toBe(front[1]);
+        expect(right.map(({ point }) => point[1])).toEqual([-front[1], -front[1]]);
+        expect(drawnDiscClashes(parts)).toEqual([]);
+        const settled = parts.map((part) => ({ ...part, provisional: false }));
+        const hits = clashes(draft, geometry, settled).filter(({ ids }) =>
+          ids.some((id) => id.startsWith("tilt") || id.startsWith("lift"))
+        );
+        expect(hits).toEqual([]);
+      }
+  }
+);
+
+test("moving a lift motor of an X layout moves all four out", () => {
+  const x = { ...VTOL, hardwareId: KIT, liftLayout: "x" };
+  const saved = lifts(draftOf(x)).map(({ id, point }) => ({ id, point }));
+  const entries = Object.assign(
+    {},
+    ...saved.map(({ id, point }) => placement(id, point, ["x", "z"]))
+  );
+  for (const id of ["lift1", "lift3"])
+    entries[`equipment.${id}.x`] = String(Number(entries[`equipment.${id}.x`]) + 200);
+  const moved = lifts(draftOf({ ...x, ...entries }));
+  moved.forEach(({ point, provisional }, i) => {
+    expect(Math.abs(point[1]) - Math.abs(saved[i].point[1])).toBeCloseTo(0.1, 4);
+    expect(provisional).toBe(false);
+  });
+});
+
+test("the X layout is picked on Layout and only named on Equipment", async () => {
+  const user = userEvent.setup();
+  const study = testStudy({ ...FLYING_WING, ...VTOL, hardwareId: KIT });
+  const { rows, unmount } = renderDrones("/layout", study);
+  expect(await screen.findByRole("radio", { name: /H layout/ })).toBeChecked();
+  await user.click(screen.getByRole("radio", { name: /X layout/ }));
+  await vi.waitFor(() =>
+    expect(rows.get(study.id)?.draft.choices.liftLayout).toBe("x")
+  );
+  unmount();
+  renderDrones("/equipment", rows.get(study.id));
+  expect(await screen.findByRole("link", { name: "X layout" })).toHaveAttribute(
+    "href",
+    `/drones/${study.id}/layout`
+  );
+});
+
 test("the tilting pair is picked on Layout and only named on Equipment", async () => {
   const user = userEvent.setup();
   const study = testStudy({ ...FLYING_WING, ...VTOL, hardwareId: KIT });

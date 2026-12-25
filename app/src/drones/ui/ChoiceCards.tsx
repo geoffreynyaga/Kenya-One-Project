@@ -38,7 +38,7 @@ export function ChoiceCards({
         {field.options.map((option) => (
           <label
             key={option.value}
-            className="relative studio-panel flex cursor-pointer flex-col px-3.5 pb-3 pt-3 hover:bg-white has-[:checked]:bg-white has-[:checked]:ring-2 has-[:checked]:ring-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
+            className="motor-card relative studio-panel flex cursor-pointer flex-col px-3.5 pb-3 pt-3 hover:bg-white has-[:checked]:bg-white has-[:checked]:ring-2 has-[:checked]:ring-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
           >
             <input
               type="radio"

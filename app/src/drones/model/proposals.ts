@@ -9,7 +9,7 @@ import {
 } from "./liftSystem";
 import { geometryOf } from "./designFields";
 import {
-  axisKeys,
+  enteredAxes,
   coordinate,
   equipment,
   fittedKey,
@@ -55,7 +55,7 @@ const fieldUnit = (draft: Draft, field: FieldSpec): string =>
 
 function proposalFields(draft: Draft): FieldSpec[] {
   const positions = equipment(draft, geometryOf(draft), null).flatMap((part) =>
-    axisKeys
+    enteredAxes(part)
       .filter((axis) => keyFor(part.id, axis).startsWith(`equipment.${part.id}.`))
       .map(
         (axis): FieldSpec => ({
