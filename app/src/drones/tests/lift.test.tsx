@@ -1,5 +1,5 @@
 import survey from "../model/designs/vtol-survey.json";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { geometryOf } from "../model/designFields";
@@ -192,14 +192,15 @@ test.each(["1", "2", "3"])(
 test.each(["1", "2", "3"])(
   "an H layout starts longer front to rear with %s cruise motors",
   (motorCount) => {
-    for (const span of ["2", "3", "4"])
-      for (const lift of ["separate", "tilt"]) {
-        const draft = draftOf({ ...TILT, lift, motorCount, span });
-        const parts = equipment(draft, geometryOf(draft), null);
-        const [front, rear] = boomPairs(parts)[0].map(({ point }) => point);
-        expect(rear[0] - front[0]).toBeGreaterThan(-2 * front[1]);
-        expect(drawnDiscClashes(parts)).toEqual([]);
-      }
+    for (const layout of ["flying-wing", "conventional"])
+      for (const span of ["2", "3", "4"])
+        for (const lift of ["separate", "tilt"]) {
+          const draft = draftOf({ ...TILT, layout, lift, motorCount, span });
+          const parts = equipment(draft, geometryOf(draft), null);
+          const [front, rear] = boomPairs(parts)[0].map(({ point }) => point);
+          expect(rear[0] - front[0]).toBeGreaterThan(-2 * front[1]);
+          expect(drawnDiscClashes(parts)).toEqual([]);
+        }
   }
 );
 
@@ -315,12 +316,38 @@ test("lift motors are chosen on Equipment", async () => {
   const study = testStudy({ ...FLYING_WING, ...VTOL, hardwareId: KIT });
   const { rows } = renderDrones("/equipment", study);
   await screen.findByText(/Choose the lift motors/);
-  await user.selectOptions(screen.getByLabelText("Lift motors"), LIFT);
+  expect(screen.getByText("Takeoff mass (MTOW)")).toBeVisible();
+  const select = screen.getByLabelText("Lift motors");
+  const defaultValues = within(select)
+    .getAllByRole("option")
+    .map((option) => (option as HTMLOptionElement).value);
+  expect(defaultValues).not.toContain("mn3508-580-14-4s");
+  expect(defaultValues).toContain(LIFT);
+  await user.selectOptions(select, LIFT);
   await screen.findByText(/times the takeoff weight/);
   expect(screen.queryByText(/Choose the lift motors/)).toBeNull();
   await vi.waitFor(() =>
     expect(rows.get(study.id)?.draft.choices[LIFT_ID]).toBe(LIFT)
   );
+});
+
+test("lift motors below MTOW stay hidden until the user asks to show them", async () => {
+  const user = userEvent.setup();
+  const study = testStudy({ ...FLYING_WING, ...VTOL, hardwareId: KIT });
+  renderDrones("/equipment", study);
+  const select = await screen.findByLabelText("Lift motors");
+  const before = within(select)
+    .getAllByRole("option")
+    .map((option) => (option as HTMLOptionElement).value);
+  expect(before).not.toContain("mn3508-580-14-4s");
+
+  await user.click(
+    screen.getByRole("checkbox", { name: /Show motors below MTOW/ })
+  );
+  const after = within(select)
+    .getAllByRole("option")
+    .map((option) => (option as HTMLOptionElement).value);
+  expect(after).toContain("mn3508-580-14-4s");
 });
 
 test("a confirmed layout with all lift rotors aft of the CG fails hover balance", () => {
@@ -333,6 +360,50 @@ test("a confirmed layout with all lift rotors aft of the CG fails hover balance"
   draft.choices["equipment.lift2.x"] = "450";
   expect(fails()).toBe(true);
   expect(solved(draft).comparable).toBe(false);
+});
+
+test("VTOL layout adjusts H/X layout and independent front, rear and boom dimensions", async () => {
+  const user = userEvent.setup();
+  const study = testStudy({ ...FLYING_WING, ...VTOL, hardwareId: KIT, [LIFT_ID]: LIFT });
+  const { rows } = renderDrones("/equipment", study);
+
+  await user.click(await screen.findByRole("button", { name: "VTOL layout" }));
+  expect(screen.getByRole("radiogroup", { name: "Cruise motors" })).toBeVisible();
+
+  const frontInput = screen.getByRole("textbox", { name: /^Front motors/ });
+  const rearInput = screen.getByRole("textbox", { name: /^Rear motors/ });
+  const boomInput = screen.getByRole("textbox", { name: /^Boom from centre/ });
+
+  await user.clear(frontInput);
+  await user.type(frontInput, "-200");
+  await user.clear(rearInput);
+  await user.type(rearInput, "900");
+  await user.clear(boomInput);
+  await user.type(boomInput, "450");
+
+  await vi.waitFor(() => {
+    const choices = rows.get(study.id)?.draft.choices;
+    expect(choices?.["equipment.lift0.x"]).toBe("-200");
+    expect(choices?.["equipment.lift2.x"]).toBe("-200");
+    expect(choices?.["equipment.lift1.x"]).toBe("900");
+    expect(choices?.["equipment.lift3.x"]).toBe("900");
+    expect(choices?.["equipment.lift1.y"]).toBe("-450");
+    expect(choices?.["equipment.lift3.y"]).toBe("450");
+  });
+
+  await user.click(
+    screen.getByRole("button", { name: "Reset suggested positions" })
+  );
+  await vi.waitFor(() => {
+    const choices = rows.get(study.id)?.draft.choices;
+    expect(choices?.["equipment.lift0.x"]).toBeUndefined();
+    expect(choices?.["equipment.lift1.y"]).toBeUndefined();
+  });
+
+  await user.click(screen.getByRole("button", { name: "X layout" }));
+  await vi.waitFor(() =>
+    expect(rows.get(study.id)?.draft.choices.liftLayout).toBe("x")
+  );
 });
 
 test("a hover estimate looks unresolved until it is confirmed", async () => {

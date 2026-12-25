@@ -23,9 +23,11 @@ const NAMES: Record<string, string> = {
  */
 export function MotorCards({
   busy,
+  showLiftLinks = true,
   onChoose,
 }: {
   busy: boolean;
+  showLiftLinks?: boolean;
   onChoose: (count: string) => void;
 }) {
   const { study } = useStudy();
@@ -35,7 +37,7 @@ export function MotorCards({
   const lift = readChoice(draft, LIFT);
   return (
     <>
-      {vtol ? (
+      {showLiftLinks && vtol ? (
         <p className="m-0 mb-2 flex items-center justify-between gap-3 text-copy">
           Lifts with
           <Link className="text-ink underline" to={`/drones/${study.id}/layout`}>
@@ -43,7 +45,7 @@ export function MotorCards({
           </Link>
         </p>
       ) : null}
-      {hasLiftRotors(draft) ? (
+      {showLiftLinks && hasLiftRotors(draft) ? (
         <p className="m-0 mb-2 flex items-center justify-between gap-3 text-copy">
           Lift motor layout
           <Link className="text-ink underline" to={`/drones/${study.id}/layout`}>

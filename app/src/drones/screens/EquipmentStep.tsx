@@ -32,6 +32,7 @@ import {
   type ChoiceField,
 } from "../model/fields";
 import { liftsInHover } from "../model/hover";
+import { LIFT, LIFT_LAYOUT } from "../model/layoutFields";
 import { hasLiftRotors, selectedLift } from "../model/liftSystem";
 import { roughMasses } from "../model/starts";
 import type { Point } from "../model/mesh";
@@ -50,12 +51,12 @@ import { CalculationGate } from "../ui/CalculationGate";
 import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
-import { HoverBalance } from "../ui/HoverBalance";
 import { HardwarePicker } from "../ui/HardwarePicker";
 import { LiftPicker } from "../ui/LiftPicker";
 import { BalanceLimits, PartSize } from "../ui/PackagingControls";
 import { PartPosition } from "../ui/PartPosition";
 import { MotorCards } from "../ui/MotorCards";
+import { VtolLayoutPanel } from "../ui/VtolLayoutPanel";
 import { massLabel } from "../ui/PartsList";
 import { PartsLegend } from "../ui/PartsLegend";
 import { Segmented } from "../ui/Segmented";
@@ -102,6 +103,7 @@ const MASS_HINT = {
 
 type Section =
   | "motors"
+  | "vtol"
   | "battery"
   | "payload"
   | "electronics"
@@ -112,6 +114,7 @@ type Section =
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "motors", label: "Motors" },
+  { id: "vtol", label: "VTOL layout" },
   { id: "battery", label: "Battery" },
   { id: "payload", label: "Payload" },
   { id: "electronics", label: "Electronics" },
@@ -375,13 +378,63 @@ export function EquipmentStep() {
     motors: (
       <>
         <PanelSection title="Motors" hint={MASS_HINT}>
-          <MotorCards
-            busy={changing}
-            onChoose={(count) => void changeMotors(count)}
-          />
+          {lifted ? (
+            <>
+              <p className="m-0 mb-2 flex items-center justify-between gap-3 text-copy">
+                Lifts with
+                <Link
+                  className="text-ink underline"
+                  to={`/drones/${study.id}/layout`}
+                >
+                  {optionLabel(LIFT, readChoice(draft, LIFT))}
+                </Link>
+              </p>
+              <p className="m-0 mb-2 flex items-center justify-between gap-3 text-copy">
+                Lift motor layout
+                <Link
+                  className="text-ink underline"
+                  to={`/drones/${study.id}/layout`}
+                >
+                  {optionLabel(LIFT_LAYOUT, readChoice(draft, LIFT_LAYOUT))}
+                </Link>
+              </p>
+            </>
+          ) : (
+            <MotorCards
+              busy={changing}
+              onChoose={(count) => void changeMotors(count)}
+            />
+          )}
+          <dl className="m-0 mt-3 flex flex-col gap-1 border-t border-studio-fill pt-2.5 text-copy [&>div]:flex [&>div]:items-baseline [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:text-right [&_dt]:text-ink-muted">
+            <div>
+              <dt>Takeoff mass (MTOW)</dt>
+              <dd
+                className={
+                  ok
+                    ? "font-semibold text-ink"
+                    : "text-small text-ink-muted"
+                }
+              >
+                {ok ? `${toText(ok.takeoffKg, 2)} kg` : "Waiting on mass"}
+              </dd>
+            </div>
+            {ok && ok.loadedKg > ok.takeoffKg + 1e-6 ? (
+              <div>
+                <dt>Max loaded mass</dt>
+                <dd className="font-semibold text-ink">
+                  {toText(ok.loadedKg, 2)} kg
+                </dd>
+              </div>
+            ) : null}
+          </dl>
           <div className="mt-3">
             {lifted ? (
-              <LiftPicker draft={draft} result={ok} write={write} />
+              <LiftPicker
+                draft={draft}
+                flightDraft={flightDraft}
+                result={ok}
+                write={write}
+              />
             ) : null}
             <HardwarePicker
               draft={draft}
@@ -391,12 +444,26 @@ export function EquipmentStep() {
             />
           </div>
         </PanelSection>
-        {lifted ? (
-          <HoverBalance parts={parts} cg={cg} massKg={total} />
-        ) : null}
         {place}
       </>
     ),
+    vtol: lifted ? (
+      <VtolLayoutPanel
+        geometry={geometry}
+        parts={parts}
+        cg={cg}
+        massKg={total}
+        busy={changing}
+        onChooseMotors={(count) => void changeMotors(count)}
+        write={write}
+        resetPositions={(keys) =>
+          update((current) => ({
+            ...current,
+            draft: keys.reduce(clearChoice, current.draft),
+          }))
+        }
+      />
+    ) : null,
     battery: (
       <>
         {place}
@@ -560,7 +627,7 @@ export function EquipmentStep() {
               <ViewChoice
                 label="Equipment sections"
                 options={SECTIONS.filter(({ id: name }) =>
-                  name === "booms" ? lifted : true
+                  name === "booms" || name === "vtol" ? lifted : true
                 )}
                 value={section}
                 onChange={open}
