@@ -3,13 +3,12 @@
  * seven published methods each, averaged, then turned into a centre-of-gravity
  * position for four loading cases.
  *
- * Split decision (frontend vs Python): every equation here is closed-form and
- * there is no iteration, so per the migration plan's data-flow rules it runs in
- * the browser and the table recomputes live. Python's role on this sheet is the
- * *inputs*. The component equations read geometry from Wing & Airfoil, load
- * factors from V-n, fuselage length from Drag analysis, and control-surface
- * geometry from the separate Control Surface workbook. Until those sheets are
- * ported, those arrive as explicit seeds and are labelled as such.
+ * Every equation here is closed-form with no iteration, so the table
+ * recomputes live. The component equations read geometry from Wing & Airfoil,
+ * load factors from V-n, fuselage length from Drag analysis, and
+ * control-surface geometry from the separate Control Surface workbook. Until
+ * every upstream sheet is wired in, unported inputs arrive as explicit seeds
+ * and are labelled as such.
  *
  * Provenance is the workbook's own: `spreadsheets/1. initial sizing.xlsx`,
  * sheet "Detailed Weights", rows 6-18 across columns E..K, averaged in L,

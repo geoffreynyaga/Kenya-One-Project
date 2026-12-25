@@ -4,10 +4,9 @@
  * the airfoil data has to be read at, lifts the 2-D section coefficients to
  * 3-D, and estimates the span efficiency four ways.
  *
- * Split decision (frontend vs Python): closed-form throughout, so it runs in
- * the browser. Python's role is the seeded speeds — lift-off from
- * `[1]take-off` S26 and cruise from `[1]cruise` B11 — and the tunnel table,
- * which is reference data rather than a calculation.
+ * Closed-form throughout, so the planform and section derivations recompute
+ * live. Lift-off and cruise speeds stay seeded until their owning stages supply
+ * them, and wind-tunnel section data comes from `src/data/airfoils.ts`.
  *
  * This stage is a source: the planform it produces (span, chords, yMGC, taper,
  * sweeps, t/c) is read by Detailed Weights for nearly every component

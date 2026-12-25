@@ -4,10 +4,9 @@
  * its shape, and contributes its share of the parasite drag. Gear, cockpit,
  * cooling and a miscellaneous allowance are added on top.
  *
- * Split decision (frontend vs Python): closed-form throughout, so it runs in
- * the browser. Python's role is the seeded geometry — the tail chords and
- * thicknesses come from the Control Surface workbook and the engine weight
- * from `[1]take-off` — which arrive through the API once those are ported.
+ * Closed-form throughout, so the build-up recomputes live. Seeded geometry
+ * (tail chords and thicknesses from the Control Surface workbook and engine
+ * weight from `[1]take-off`) stays explicit until its owning stages supply it.
  *
  * This stage is a source: the CD0 it produces on E15 is what the Sref sheet's
  * B15 carries, which the Mission sheet's whole constraint diagram rests on and

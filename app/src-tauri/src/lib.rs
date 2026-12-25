@@ -1,8 +1,7 @@
 //! The Ostrich desktop shell.
 //!
-//! This crate owns the window and, later, the calculation worker. It holds no
-//! engineering maths: those stay in `aircraft_design/` until a measurement says
-//! otherwise.
+//! This crate owns the desktop window. Engineering calculations live in
+//! TypeScript under `app/src/compute/` and `app/src/domain/`.
 
 /// Build and run the application.
 pub fn run() {

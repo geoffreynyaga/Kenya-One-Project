@@ -1,10 +1,4 @@
 {
-  "python.testing.pytestArgs": [
-    "."
-  ],
-  "python.testing.unittestEnabled": false,
-  "python.testing.nosetestsEnabled": false,
-  "python.testing.pytestEnabled": true,
   "psi-header.config": {
     "license": "MIT"
   },
@@ -98,6 +92,5 @@
       "language": "typescript",
       "mapTo": "javascript"
     }
-  ],
-  "python.linting.enabled": true
+  ]
 }

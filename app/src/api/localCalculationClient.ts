@@ -1,7 +1,7 @@
 /**
  * In-process calculation client: runs all sizing/cost engines and serves all
  * static reference catalogues directly in TypeScript so both the web app and
- * Tauri desktop shell work from a single origin with no Django server.
+ * Tauri desktop shell compute locally.
  */
 
 import { calculateCosts } from "../compute/costAnalysis";

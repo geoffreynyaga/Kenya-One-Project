@@ -8,7 +8,7 @@ function expectClose(actual: number, expected: number) {
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
 }
 
-describe("calculateCosts parity with workbook & Python engine", () => {
+describe("calculateCosts workbook parity", () => {
   it("matches every cached workbook cost result to 1e-12 relative tolerance", () => {
     const result = calculateCosts(WORKBOOK_COST_INPUTS);
     const { development, break_even, financing, operating } = result;

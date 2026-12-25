@@ -1,8 +1,5 @@
 /**
  * DAPCA IV, break-even, financing, and operating cost calculations.
- *
- * Ported from `aircraft_design/costs/calculate.py` so both the web app and
- * Tauri desktop shell compute locally without Django.
  */
 
 import { z } from "zod";
