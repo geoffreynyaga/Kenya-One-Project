@@ -29,6 +29,8 @@ test("an asymmetric layout still balances both pitch and roll, and respects thru
     rotor("rr", 3, 1),
   ];
   const cg: Point = [1, 0, 0];
+  const limited = (benchKg: number) =>
+    skewed.map((part) => ({ ...part, benchKg }));
   const balanced = hoverRotors(skewed, cg, 4, 1.225)!;
   const sum = (
     rotors: typeof balanced,
@@ -40,14 +42,14 @@ test("an asymmetric layout still balances both pitch and roll, and respects thru
   expect(balanced.every(({ thrustKg }) => thrustKg >= 0)).toBe(true);
 
   // Redistributes thrust when a motor reaches its bench limit if a feasible split exists.
-  const capped = hoverRotors(skewed, cg, 4, 1.225, 1.2)!;
+  const capped = hoverRotors(limited(1.2), cg, 4, 1.225)!;
   expect(capped.every(({ thrustKg }) => thrustKg <= 1.2 + 1e-6)).toBe(true);
   expect(sum(capped, () => 1)).toBeCloseTo(4, 7);
   expect(sum(capped, (i) => skewed[i].point[0] - cg[0])).toBeCloseTo(0, 7);
   expect(sum(capped, (i) => skewed[i].point[1] - cg[1])).toBeCloseTo(0, 7);
 
   // Reports infeasibility when the motor limit is too low to hold equilibrium.
-  const overloaded = hoverBalance(skewed, cg, 4, 1.225, 1.15);
+  const overloaded = hoverBalance(limited(1.15), cg, 4, 1.225);
   expect(overloaded.status).toBe("infeasible");
   if (overloaded.status === "infeasible") {
     expect(overloaded.reason).toBe("thrust");

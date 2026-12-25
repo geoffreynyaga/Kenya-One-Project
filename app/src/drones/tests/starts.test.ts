@@ -2,6 +2,7 @@ import { geometryOf } from "../model/designFields";
 import { equipment } from "../model/equipment";
 import { evaluate } from "../model/evaluate";
 import { readNumber, toText, writeChoices } from "../model/fields";
+import { LIFT_ID } from "../model/liftSystem";
 import { problemWith, fieldsOf } from "../model/requirements";
 import { bodyWidthAt } from "../model/geometry";
 import { confirmStarts, openStarts, startsOf } from "../model/starts";
@@ -52,10 +53,23 @@ describe.each(LAYOUTS)("a %s", (layout) => {
   });
 });
 
-test("only the figures without a published value stay blank", () => {
+test("every entry has a value to begin with", () => {
   const draft = confirmed({ layout: "conventional" });
   const open = fieldsOf(draft).filter((field) => problemWith(draft, field));
-  expect(open.map(({ id }) => id)).toEqual(Object.keys(BATTERY));
+  expect(open.map(({ id }) => id)).toEqual([]);
+  expect(draft.choices).toMatchObject(BATTERY);
+});
+
+test("the hover starts from the bench test of the lift motor, when one lifts", () => {
+  const hover = (choices: Record<string, string>) => {
+    const { hoverTimeS, hoverFm } = startsOf(
+      draftOf({ layout: "conventional", launch: "vtol", ...choices })
+    ).preview.choices;
+    return { hoverTimeS, hoverFm };
+  };
+  const separate = { lift: "separate", [LIFT_ID]: "mn5008-340-18-6s" };
+  expect(hover(separate)).toEqual({ hoverTimeS: "24", hoverFm: "60" });
+  expect(hover({ lift: "tail-sitter" }).hoverFm).toBeUndefined();
 });
 
 test("estimates change nothing until confirmed", () => {

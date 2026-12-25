@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { componentsOf, configurationConflicts } from "../model/components";
+import { startsOf } from "../model/starts";
 import { setStudyStore } from "../storage/studyStore";
 import { renderDrones, testStudy } from "./renderDrones";
 
@@ -51,22 +52,42 @@ test("going back to change the launch keeps the layout", async () => {
   );
 });
 
-test("conventional layouts start with Decode-1 and remember a different reference", async () => {
+test("dimensions come from the mission unless a real aircraft was picked", async () => {
   const user = userEvent.setup();
   const study = testStudy();
   const { rows } = renderDrones("/layout", study);
   await user.click(await screen.findByRole("radio", { name: /Conventional/ }));
-  const picker = screen.getByLabelText("Starting geometry");
-  expect(picker).toHaveValue("decode1");
-  await user.selectOptions(picker, "spotter");
-  await user.click(screen.getByRole("radio", { name: /Canard/ }));
-  expect(screen.queryByLabelText("Starting geometry")).toBeNull();
-  await user.click(screen.getByRole("radio", { name: /Conventional/ }));
-  expect(screen.getByLabelText("Starting geometry")).toHaveValue("spotter");
   await waitFor(() =>
     expect(rows.get(study.id)?.draft.choices).toEqual({
       layout: "conventional",
-      referenceAirframe: "spotter",
+    })
+  );
+});
+
+test("a study can let go of the aircraft it started from", async () => {
+  const user = userEvent.setup();
+  const copied = testStudy({
+    layout: "conventional",
+    referenceAirframe: "decode2",
+  });
+  const { span, rootChord } = startsOf(copied.draft).preview.choices;
+  const study = testStudy({
+    ...copied.draft.choices,
+    span,
+    rootChord: "0.5",
+    "equipment.battery.x": "100",
+  });
+  expect(rootChord).not.toBe("0.5");
+  const { rows } = renderDrones("/design", study);
+  await screen.findByText(/dimensions of Decode-2/);
+  await user.click(
+    screen.getByRole("button", { name: "Calculate from the mission" })
+  );
+  await waitFor(() =>
+    expect(rows.get(study.id)?.draft.choices).toEqual({
+      layout: "conventional",
+      referenceAirframe: "mission",
+      rootChord: "0.5",
     })
   );
 });

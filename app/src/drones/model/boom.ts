@@ -8,8 +8,7 @@ import {
   type ChoiceField,
   type NumberField,
 } from "./fields";
-import type { RotorArm } from "./hover";
-import type { LiftSystem } from "./liftSystem";
+import { liftsInHover, type RotorArm } from "./hover";
 import type { Draft } from "./study";
 import {
   bendingMpa,
@@ -65,7 +64,7 @@ export const readBoom = (draft: Draft): TubeReading =>
 
 /** Front and rear lift motor of each boom, left then right. */
 export function boomPairs(parts: Part[]): [Part, Part][] {
-  const lifts = parts.filter(({ kind }) => kind === "lift");
+  const lifts = parts.filter(liftsInHover);
   return [-1, 1].flatMap((side) => {
     const pair = lifts
       .filter(({ point }) => Math.sign(point[1]) === side)
@@ -74,15 +73,16 @@ export function boomPairs(parts: Part[]): [Part, Part][] {
   });
 }
 
-/** The longest arm with its motor at full bench thrust, and both tubes' mass. */
-export function boomLoad(
-  tube: Tube,
-  { test }: LiftSystem,
-  arms: RotorArm[],
-  parts: Part[]
-) {
-  const armM = Math.max(...arms.map((arm) => arm.armM));
-  const forceN = test.thrustKg * GRAVITY_MPS2;
+/** The hardest bending from a motor at full bench thrust, and both tubes' mass. */
+export function boomLoad(tube: Tube, arms: RotorArm[], parts: Part[]) {
+  const loads = arms.map(({ id, armM }) => ({
+    armM,
+    forceN:
+      (parts.find((part) => part.id === id)?.benchKg ?? 0) * GRAVITY_MPS2,
+  }));
+  const { armM, forceN } = loads.reduce((most, load) =>
+    load.forceN * load.armM > most.forceN * most.armM ? load : most
+  );
   const momentNm = forceN * armM;
   const stressMpa = bendingMpa(tube, momentNm);
   const lengthM = boomPairs(parts).reduce(

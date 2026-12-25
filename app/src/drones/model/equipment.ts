@@ -1,11 +1,17 @@
 import { z } from "zod";
 
 import { readBoom } from "./boom";
-import { FOREPLANE, type Geometry, type Surface } from "./designFields";
+import {
+  FOREPLANE,
+  type Body,
+  type Geometry,
+  type Surface,
+} from "./designFields";
 import type { Evaluation } from "./evaluate";
-import { readText, toText } from "./fields";
+import { readChoice, readText, toText } from "./fields";
 import type { Point } from "./mesh";
-import { ENVELOPE, envelopeMm, payloadPlan } from "./payloadFields";
+import { bodyCutAt } from "./geometry";
+import { ENVELOPE, envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
 import type { Draft } from "./study";
 
 import { selectedHardware } from "./hardware";
@@ -14,7 +20,9 @@ import {
   hasLiftRotors,
   LIFT_ID,
   LIFT_ROTORS,
+  liftMotors,
   selectedLift,
+  tiltsFront,
 } from "./liftSystem";
 import {
   AVIONICS_PARTS,
@@ -43,6 +51,7 @@ export const setupId = (draft: Draft) =>
     motorCount(draft),
     draft.choices.payloadShape ?? "cargo",
     draft.choices.hardwareId,
+    tiltsFront(draft) && "tilt",
     hasLiftRotors(draft) && draft.choices[LIFT_ID],
     ...optionalParts.filter((id) => isFitted(draft, id)),
   ]
@@ -74,7 +83,11 @@ export interface Part {
   estimate?: SizeEstimate | null;
   propDiameterMm: number | null;
   propPitchMm?: number | null;
-  /** Outside diameter of the tube below a lift motor. */
+  /** Whether the motor lifts in a hover and tilts forward for cruise. */
+  tilts?: true;
+  /** Highest static bench thrust of a motor that lifts, once it is chosen. */
+  benchKg?: number | null;
+  /** Outside diameter of the tube that carries a lift motor. */
   boomMm?: number;
   /** The material of that tube. */
   boomMaterial?: string;
@@ -105,6 +118,10 @@ export function balance(parts: Part[]): Point | null {
 /** The size to draw in mm, whether or not a person has settled it. */
 export const drawnSize = (part: Part) =>
   part.sizeMm ?? part.estimate?.sizeMm ?? null;
+
+/** Height of a motor above its boom in mm. A tilting one sits on the tube's end. */
+export const aboveBoom = (part: Part, boomMm: number) =>
+  part.tilts ? 0 : ((drawnSize(part)?.[2] ?? 0) + boomMm) / 2;
 
 type Solid = Pick<Part, "point" | "sizeMm">;
 
@@ -160,6 +177,50 @@ function spread(
       }
     settled.push({ ...trial, point: part.point });
   }
+}
+
+const halfWide = ([length, width, height]: Point): Point => [
+  length,
+  width / 2,
+  height,
+];
+
+/** Lowest point of the body above a box of `length` centred at `x`. */
+function underside(body: Body, x: number, length: number) {
+  const SAMPLES = 8;
+  return Math.min(
+    ...Array.from({ length: SAMPLES + 1 }, (_, i) => {
+      const at = x - body.noseX + (i / SAMPLES - 0.5) * length;
+      const { centre, height } = bodyCutAt(body, at);
+      return centre - height / 2;
+    })
+  );
+}
+
+/** Radius of the propeller to draw in metres. */
+const drawnRadius = ({ propDiameterMm, estimate }: Part) =>
+  (propDiameterMm ?? estimate?.propDiameterMm ?? 0) / 2000;
+
+/**
+ * Distance out for the lift rotors nearest to `base` where no cruise propeller
+ * reaches them, or `base` when the wing has no such place.
+ */
+function clearOf(
+  drives: Part[],
+  base: number,
+  reach: number,
+  range: [number, number]
+) {
+  const taken = drives.map((part) => ({
+    y: Math.abs(part.point[1]),
+    gap: reach + drawnRadius(part),
+  }));
+  const free = [base, ...taken.flatMap(({ y, gap }) => [y - gap, y + gap])]
+    .filter((at) => at >= range[0] && at <= range[1])
+    .filter((at) =>
+      taken.every(({ y, gap }) => Math.abs(at - y) >= gap - 1e-9)
+    );
+  return free.sort((a, b) => Math.abs(a - base) - Math.abs(b - base))[0] ?? base;
 }
 
 function startingEnvelope(preview: Draft): SizeEstimate | null {
@@ -234,7 +295,8 @@ export function equipment(
     kind: Kind,
     group: string,
     suggested: Point,
-    share = 1
+    share = 1,
+    extra: Partial<Part> = {}
   ) => {
     let provisional = false;
     let invalid = false;
@@ -280,22 +342,81 @@ export function equipment(
           ),
       propDiameterMm: drive?.propDiameterMm ?? null,
       propPitchMm: drive?.propPitchMm ?? null,
-      ...(kind === "lift" && { boomMm, boomMaterial }),
       provisional,
       invalid,
+      ...extra,
     });
   };
   const centre = (fraction: number): Point => [nose + fraction * bay, 0, 0];
   add("battery", "Main battery", "battery", "Battery", centre(0.49));
-  const camera = draft.choices.payloadShape === "camera";
-  if (plan.carriesLoad)
-    add(
-      "payload",
-      camera ? "Camera payload" : "Payload",
-      camera ? "camera" : "cargo",
-      "Payload",
-      centre(0.22)
-    );
+  const wingAt = (y: number, fraction: number): Point => {
+    const out =
+      wing.stations.find((s) => s.y >= Math.abs(y) && s.y > 0) ??
+      wing.stations[wing.stations.length - 1];
+    const inner = wing.stations[wing.stations.indexOf(out) - 1];
+    const t = (Math.abs(y) - inner.y) / (out.y - inner.y);
+    return [
+      inner.x +
+        t * (out.x - inner.x) +
+        fraction * (inner.chord + t * (out.chord - inner.chord)),
+      y,
+      Math.abs(y) * Math.tan((wing.dihedralDeg * Math.PI) / 180),
+    ];
+  };
+  if (plan.carriesLoad) {
+    const camera = draft.choices.payloadShape === "camera";
+    const name = camera ? "Camera payload" : "Payload";
+    const kind = camera ? "camera" : "cargo";
+    const mount = readChoice(draft, MOUNT);
+    const rough = startingEnvelope(preview);
+    const [length, width, height] = (
+      envelopeMm(draft) ??
+      rough?.sizeMm ?? [0, 0, 0]
+    ).map((mm) => mm / 1000);
+    const deep = geometry.thickness ?? 0;
+    // Each mount has its own ID, so a position never carries over to another.
+    if (mount === "wing")
+      for (const side of [-1, 1]) {
+        const y = Math.min(
+          half,
+          Math.max(half * 0.25, ((body?.width ?? 0) + width) / 2)
+        );
+        const [edge] = wingAt(y, 0);
+        const chord = wingAt(y, 1)[0] - edge;
+        const size = envelopeMm(draft);
+        add(
+          side < 0 ? "payloadLeft" : "payloadRight",
+          `${name}, ${side < 0 ? "left" : "right"}`,
+          kind,
+          "Payload",
+          [
+            edge + Math.max(length / 2, chord / 4),
+            side * y,
+            wingAt(Math.max(0, y - width / 4), 0)[2] -
+              (deep * chord + height) / 2,
+          ],
+          1 / 2,
+          {
+            sizeMm: size && halfWide(size),
+            estimate:
+              size || !rough
+                ? null
+                : { ...rough, sizeMm: halfWide(rough.sizeMm) },
+          }
+        );
+      }
+    else {
+      const [x] = centre(0.22);
+      const under = body ? underside(body, x, length) : (-deep * root) / 2;
+      add(
+        mount === "belly" ? "payloadBelly" : "payload",
+        name,
+        kind,
+        "Payload",
+        mount === "belly" ? [x, 0, under - height / 2] : centre(0.22)
+      );
+    }
+  }
   const companion = isFitted(draft, "companion");
   const companionG = companion ? 1000 * AVIONICS_PARTS.companion.kg : 0;
   const avionicsG = 414 + 35 + companionG;
@@ -325,27 +446,14 @@ export function equipment(
     centre(0.81),
     35 / avionicsG
   );
-  const wingAt = (y: number, fraction: number): Point => {
-    const out =
-      wing.stations.find((s) => s.y >= Math.abs(y) && s.y > 0) ??
-      wing.stations[wing.stations.length - 1];
-    const inner = wing.stations[wing.stations.indexOf(out) - 1];
-    const t = (Math.abs(y) - inner.y) / (out.y - inner.y);
-    return [
-      inner.x +
-        t * (out.x - inner.x) +
-        fraction * (inner.chord + t * (out.chord - inner.chord)),
-      y,
-      Math.abs(y) * Math.tan((wing.dihedralDeg * Math.PI) / 180),
-    ];
-  };
+  const tilts = tiltsFront(draft);
   const driveShare = (690 + 152) / 1201 / motors;
   const driveKg = budgets.get("Propulsion") ?? roughKg.Propulsion ?? null;
   const driveShown = kit
     ? { propDiameterMm: kit.propDiameterMm, sizeMm: kit.motor.sizeMm }
     : estimateSize("motor", driveKg === null ? null : driveKg * driveShare);
   const sweptM = (driveShown?.propDiameterMm ?? 0) / 2000;
-  for (let i = 0; i < motors; i++) {
+  for (let i = 0; i < motors && !tilts; i++) {
     const centreline = motors === 1 || (motors === 3 && i === 2);
     const clear = body ? body.width / 2 + sweptM * (1 + ROTOR_GAP) : 0;
     const out = Math.min(half, Math.max(half * (i < 2 ? 0.32 : 0.68), clear));
@@ -379,36 +487,83 @@ export function equipment(
     );
   }
   if (hasLiftRotors(draft)) {
-    const radius = liftShown.propDiameterMm / 2000;
-    const reach = radius * (1 + ROTOR_GAP);
-    // Clear of the drives, which take the first station out along the wing.
-    const out = Math.min(
-      half,
-      Math.max(half * (motors === 1 ? 0.32 : 0.5), (body?.width ?? 0) / 2 + reach)
+    const radius = Math.max(
+      liftShown.propDiameterMm / 2000,
+      tilts ? sweptM : 0
     );
+    const reach = radius * (1 + ROTOR_GAP);
+    const inner = Math.min(half, (body?.width ?? 0) / 2 + reach);
+    const drives = parts.filter(({ kind }) => kind === "motor");
+    const onWing = drives.some(({ point }) => point[1] !== 0);
+    const out = clearOf(
+      drives,
+      Math.max(half * (onWing ? 0.5 : 0.32), inner),
+      reach,
+      [inner, half]
+    );
+    // Without a clear place along the wing, the front pair goes further ahead.
+    const ahead = drives
+      .filter(
+        (part) =>
+          Math.abs(Math.abs(part.point[1]) - out) <
+          reach + drawnRadius(part) - 1e-9
+      )
+      .map((part) => part.point[0] - (drawnSize(part)?.[0] ?? 0) / 2000);
+    const foremost = Math.min(...ahead) - reach;
+    const carried = { boomMm, boomMaterial };
     for (let i = 0; i < LIFT_ROTORS; i++) {
       const side = i < 2 ? -1 : 1;
-      const ahead = i % 2 === 0;
+      const inFront = i % 2 === 0;
+      const sideName = side < 0 ? "left" : "right";
       const edges = [out - radius, out + radius].map(
-        (y) => wingAt(Math.min(half, Math.max(0, y)), ahead ? 0 : 1)[0]
+        (y) => wingAt(Math.min(half, Math.max(0, y)), inFront ? 0 : 1)[0]
       );
+      const x = inFront
+        ? Math.min(
+            foremost,
+            Math.min(...edges) - reach,
+            // Balances the hover, as the centre of gravity is ahead of the wing.
+            foreplane ? behind(foreplane) + reach : Infinity
+          )
+        : Math.max(...edges) + reach;
+      const boomZ = wingAt(out, 0)[2];
+      if (tilts && inFront) {
+        add(
+          "tilt" + (i < 2 ? 0 : 1),
+          `Tilting motor, front ${sideName}`,
+          "motor",
+          "Propulsion",
+          [x, side * out, boomZ],
+          driveShare,
+          {
+            ...carried,
+            tilts: true,
+            benchKg: kit && kit.motor.testThrustG / 1000,
+          }
+        );
+        add(
+          "tiltEsc" + (i < 2 ? 0 : 1),
+          `ESC, front ${sideName}`,
+          "esc",
+          "Propulsion",
+          // Beside the boom, which runs through the wing.
+          wingAt(side * (out - 0.05), 0.4),
+          359 / 1201 / motors
+        );
+        continue;
+      }
       add(
         "lift" + i,
-        `Lift motor, ${ahead ? "front" : "rear"} ${side < 0 ? "left" : "right"}`,
+        `Lift motor, ${inFront ? "front" : "rear"} ${sideName}`,
         "lift",
         "Lift rotors",
         [
-          ahead
-            ? Math.min(
-                Math.min(...edges) - reach,
-                // Balances the hover, as the centre of gravity is ahead of the wing.
-                foreplane ? behind(foreplane) + reach : Infinity
-              )
-            : Math.max(...edges) + reach,
+          x,
           side * out,
-          wingAt(out, 0)[2] + ((boomMm ?? 0) + liftShown.sizeMm[2]) / 2000,
+          boomZ + ((boomMm ?? 0) + liftShown.sizeMm[2]) / 2000,
         ],
-        1 / LIFT_ROTORS
+        1 / liftMotors(draft),
+        { ...carried, benchKg: lift?.test.thrustKg ?? null }
       );
     }
   }

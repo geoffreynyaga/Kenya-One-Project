@@ -1,4 +1,5 @@
 import { useAtomValue } from "jotai";
+import { Link } from "react-router-dom";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
 import {
@@ -7,6 +8,7 @@ import {
   type Surface,
 } from "../model/designFields";
 import {
+  axisKeys,
   balance,
   dimensions,
   equipment,
@@ -20,16 +22,21 @@ import {
   type Part,
 } from "../model/equipment";
 import {
+  clearChoice,
   isLocked,
+  optionLabel,
+  readChoice,
   toText,
   writeChoices,
   type ChoiceField,
 } from "../model/fields";
+import { liftsInHover } from "../model/hover";
 import { hasLiftRotors, selectedLift } from "../model/liftSystem";
 import { roughMasses } from "../model/starts";
 import type { Point } from "../model/mesh";
-import { clashes, pointMass } from "../model/packaging";
-import { counts, changeDriveCount } from "../model/powerSystem";
+import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
+import { MOUNT } from "../model/payloadFields";
+import { changeDriveCount } from "../model/powerSystem";
 import { readRibs, ribFaces, ribPlan } from "../model/ribs";
 import { readSpar, sparLine } from "../model/spar";
 import type { Draft } from "../model/study";
@@ -39,7 +46,7 @@ import { assemblyAtom, flightDraftAtom } from "../state/studySession";
 import { useStudy } from "../state/StudyProvider";
 import type { SceneView, Skin } from "../ui/AircraftScene";
 import { CalculationGate } from "../ui/CalculationGate";
-import { ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
+import { Button, ButtonLink, Notice, SELECT, Todo } from "../ui/controls";
 import { BoomSize } from "../ui/BoomSize";
 import { useCruiseLift } from "../ui/CruiseLift";
 import { HoverBalance } from "../ui/HoverBalance";
@@ -47,13 +54,18 @@ import { HardwarePicker } from "../ui/HardwarePicker";
 import { LiftPicker } from "../ui/LiftPicker";
 import { BalanceLimits, PartSize } from "../ui/PackagingControls";
 import { PartPosition } from "../ui/PartPosition";
-import { massLabel, PartsList } from "../ui/PartsList";
+import { MotorCards } from "../ui/MotorCards";
+import { massLabel } from "../ui/PartsList";
+import { PartsLegend } from "../ui/PartsLegend";
 import { Segmented } from "../ui/Segmented";
 import { RibSize } from "../ui/RibSize";
 import { SparSize } from "../ui/SparSize";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
 import { ViewBar, ViewChoice, ViewToggles } from "../ui/ViewBar";
+
+/** Height of the section menu over the drawing, in pixels. */
+const ROOM_TOP = 56;
 
 const AircraftScene = lazy(() => import("../ui/AircraftScene"));
 
@@ -87,10 +99,34 @@ const MASS_HINT = {
   cite: "Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1",
 };
 
-const PARTS_HINT = {
-  label: "Parts",
-  body: "Drag a part on the drawing to move it. Drag anywhere else to turn the aircraft, and scroll to zoom. Parts are drawn at true scale.",
-};
+type Section =
+  | "motors"
+  | "battery"
+  | "payload"
+  | "electronics"
+  | "booms"
+  | "spar"
+  | "ribs"
+  | "balance";
+
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: "motors", label: "Motors" },
+  { id: "battery", label: "Battery" },
+  { id: "payload", label: "Payload" },
+  { id: "electronics", label: "Electronics" },
+  { id: "booms", label: "Booms" },
+  { id: "spar", label: "Spar" },
+  { id: "ribs", label: "Ribs" },
+  { id: "balance", label: "Balance" },
+];
+
+/** The section that holds the entries of a part. */
+function sectionOf({ kind, group }: Part): Section {
+  if (["motor", "lift", "esc"].includes(kind)) return "motors";
+  if (kind === "battery") return "battery";
+  if (kind === "structure") return "balance";
+  return group === "Payload" ? "payload" : "electronics";
+}
 
 const sparHalves = (wing: Surface, { outerMm, material }: Tube) => {
   const [from, to] = sparLine(wing);
@@ -130,7 +166,8 @@ export function EquipmentStep() {
     hover: false,
   });
   const [skin, setSkin] = useState<Skin>("glass");
-  const [id, select] = useState("battery");
+  const [section, setSection] = useState<Section>("motors");
+  const [id, setId] = useState("");
   const [landing, setLanding] = useState(false);
   const [rail, setRail] = useState(true);
   const [changing, setChanging] = useState(false);
@@ -140,8 +177,20 @@ export function EquipmentStep() {
     equipment(draft, geometry, ok, end, starts.preview, roughMasses(starts))
   );
   const parts = loads[landing ? 1 : 0];
+  const partsIn = (name: Section) =>
+    parts.filter((part) => sectionOf(part) === name);
   const selected: Part | undefined =
-    parts.find((part) => part.id === id) ?? parts[0];
+    parts.find((part) => part.id === id) ?? partsIn("motors")[0] ?? parts[0];
+  const select = (name: string) => {
+    const part = parts.find((other) => other.id === name);
+    setId(name);
+    if (part) setSection(sectionOf(part));
+  };
+  const open = (name: Section) => {
+    const [first] = partsIn(name);
+    setSection(name);
+    if (first && selected && sectionOf(selected) !== name) setId(first.id);
+  };
   const exact = useMemo(() => geometryOf(draft), [draft]);
   const cruise = useCruiseLift(exact);
   const spar = readSpar(starts.preview);
@@ -172,13 +221,13 @@ export function EquipmentStep() {
         return current;
       return { ...current, draft: writeChoices(current.draft, changes) };
     });
-  const changeMotors = async (motorCount: string) => {
+  const changeMotors = async (count: string) => {
     setChanging(true);
     try {
       const base = hasChanges(study)
         ? (await saveRevision(draft))(study)
         : study;
-      const updated = changeDriveCount(base.draft, motorCount);
+      const updated = changeDriveCount(base.draft, count);
       const keep = await saveRevision(updated);
       update((current) =>
         current.draft === draft
@@ -194,9 +243,14 @@ export function EquipmentStep() {
   const alerts: ReactNode[] = [];
   if (lifted && !selectedLift(draft))
     alerts.push(
-      <Todo key="lift">
-        Choose the lift motors under Fitted equipment. Their mass is not counted
-        yet.
+      <Todo
+        key="lift"
+        {...(section !== "motors" && {
+          action: "Go to Motors",
+          onAction: () => open("motors"),
+        })}
+      >
+        Choose the lift motors. Their mass is not counted yet.
       </Todo>
     );
   if (parts.some((part) => part.invalid))
@@ -242,6 +296,27 @@ export function EquipmentStep() {
           : `${confirmable.length} parts have estimated sizes.`}
       </Todo>
     );
+  const crossing = drawnDiscClashes(parts);
+  const movable = parts
+    .filter(({ provisional }) => !provisional)
+    .filter(liftsInHover)
+    .flatMap((part) => axisKeys.map((axis) => keyFor(part.id, axis)))
+    .filter((key) => !isLocked(draft, key));
+  if (crossing.length > 0 && movable.length > 0)
+    alerts.push(
+      <Todo
+        key="discs"
+        action="Move the lift motors clear"
+        onAction={() =>
+          update((current) => ({
+            ...current,
+            draft: movable.reduce(clearChoice, current.draft),
+          }))
+        }
+      >
+        Propellers overlap: {crossing[0].message}
+      </Todo>
+    );
   if (hits.length > 0)
     alerts.push(
       <Notice key="clearance">
@@ -271,23 +346,155 @@ export function EquipmentStep() {
   const aft = (point: (typeof cgs)[number]) =>
     point && `${toText(point[0] * 1000, 1)} mm aft`;
 
+  const drawable =
+    Boolean(selected && geometry.wing) && geometry.thickness !== null;
+  const shownParts = partsIn(section);
+  const place =
+    selected && shownParts.includes(selected) ? (
+      <PanelSection title={selected.name}>
+        <PartPosition part={selected} geometry={geometry} write={write} />
+        <PartSize part={selected} write={write} />
+        {selected.id === "battery" ? (
+          <label className="mt-2 flex items-center gap-2">
+            <input
+              type="checkbox"
+              className="accent-ink"
+              checked={rail}
+              onChange={(event) => setRail(event.target.checked)}
+            />
+            Drag the battery fore and aft only
+          </label>
+        ) : null}
+      </PanelSection>
+    ) : null;
+
+  const panels: Record<Section, ReactNode> = {
+    motors: (
+      <>
+        <PanelSection title="Motors" hint={MASS_HINT}>
+          <MotorCards
+            busy={changing}
+            onChoose={(count) => void changeMotors(count)}
+          />
+          <div className="mt-3">
+            {lifted ? (
+              <LiftPicker draft={draft} result={ok} write={write} />
+            ) : null}
+            <HardwarePicker
+              draft={draft}
+              flightDraft={flightDraft}
+              result={ok}
+              write={write}
+            />
+          </div>
+        </PanelSection>
+        {lifted ? (
+          <HoverBalance parts={parts} cg={cg} massKg={total} />
+        ) : null}
+        {place}
+      </>
+    ),
+    battery: (
+      <>
+        {place}
+        <PanelSection>
+          <p className="m-0 mb-2 text-small text-ink-muted">
+            The battery is part of the power system.
+          </p>
+          <Button onClick={() => open("motors")}>Choose a power system</Button>
+        </PanelSection>
+      </>
+    ),
+    payload: shownParts.length ? (
+      <>
+        <PanelSection title="Payload">
+          <label className="flex items-center justify-between gap-3 py-1">
+            Drawn as
+            <select
+              className={SELECT}
+              value={draft.choices.payloadShape ?? "cargo"}
+              onChange={(event) => write({ payloadShape: event.target.value })}
+            >
+              <option value="cargo">Cargo</option>
+              <option value="camera">Camera</option>
+            </select>
+          </label>
+          <p className="m-0 flex items-center justify-between gap-3 py-1">
+            Carried
+            <Link className="underline" to={`/drones/${study.id}/payload`}>
+              {optionLabel(MOUNT, readChoice(draft, MOUNT))}
+            </Link>
+          </p>
+        </PanelSection>
+        {place}
+      </>
+    ) : (
+      <PanelSection title="Payload">
+        <p className="m-0 mb-2.5">This aircraft carries no payload.</p>
+        <ButtonLink to={`/drones/${study.id}/payload`}>Go to Payload</ButtonLink>
+      </PanelSection>
+    ),
+    electronics: (
+      <>
+        <PanelSection title="Electronics">
+          {optionalParts.map((part) => (
+            <label
+              key={part}
+              className="flex items-center justify-between gap-3 py-1.5"
+            >
+              {OPTIONAL_PARTS[part]}
+              <input
+                type="checkbox"
+                className="accent-ink"
+                checked={isFitted(draft, part)}
+                disabled={isLocked(draft, fittedKey(part))}
+                onChange={(event) => {
+                  const { checked } = event.target;
+                  write({ [fittedKey(part)]: checked ? "yes" : "no" });
+                  setId(checked ? part : "computer");
+                }}
+              />
+            </label>
+          ))}
+        </PanelSection>
+        {place}
+      </>
+    ),
+    booms: <BoomSize parts={parts} />,
+    spar: <SparSize geometry={exact} cruise={cruise} />,
+    ribs: <RibSize geometry={exact} parts={parts} />,
+    balance: (
+      <>
+        <PanelSection title="Balance limits">
+          <BalanceLimits
+            loads={loads}
+            geometry={exact}
+            confirmed={confirmed}
+            write={write}
+          />
+        </PanelSection>
+        {place}
+      </>
+    ),
+  };
+
   return (
     <StepFrame
       step="equipment"
       stacked
       title="Equipment"
-      bleed={Boolean(selected && geometry.wing) && geometry.thickness !== null}
+      bleed={drawable}
       alerts={alerts.length ? alerts : null}
-      summary={[
+      summary={section === "balance" ? [
         {
           label: landing ? "Mass at landing" : "Mass at launch",
           value: total === null ? null : massLabel(total),
         },
         { label: "Balance at launch", value: aft(cgs[0]) },
         { label: "Balance at landing", value: aft(cgs[1]) },
-      ]}
+      ] : []}
       rail={
-        selected ? (
+        drawable && section === "balance" ? (
           <Segmented
             field={LOAD}
             value={landing ? "landing" : "launch"}
@@ -295,112 +502,9 @@ export function EquipmentStep() {
           />
         ) : null
       }
-      after={
-        selected ? (
-          <>
-            <PanelSection title="Parts" hint={PARTS_HINT}>
-              <PartsList
-                parts={parts}
-                selected={selected.id}
-                flagged={hits.flatMap(({ ids }) => ids)}
-                cg={cg !== null}
-                onSelect={select}
-              />
-            </PanelSection>
-            {lifted ? (
-              <>
-                <HoverBalance parts={parts} cg={cg} massKg={total} />
-                <BoomSize parts={parts} />
-              </>
-            ) : null}
-            <SparSize geometry={exact} cruise={cruise} />
-            <RibSize geometry={exact} parts={parts} />
-            <PanelSection title={selected.name}>
-              <PartPosition part={selected} geometry={geometry} write={write} />
-              <PartSize part={selected} write={write} />
-              {selected.id === "battery" ? (
-                <label className="mt-2 flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="accent-ink"
-                    checked={rail}
-                    onChange={(event) => setRail(event.target.checked)}
-                  />
-                  Drag the battery fore and aft only
-                </label>
-              ) : null}
-            </PanelSection>
-            <PanelSection title="Fitted equipment" hint={MASS_HINT}>
-              <label className="flex items-center justify-between gap-3 py-1">
-                Motors
-                <select
-                  className={SELECT}
-                  value={draft.choices.motorCount ?? "2"}
-                  disabled={changing || isLocked(draft, "motorCount")}
-                  onChange={(event) => void changeMotors(event.target.value)}
-                >
-                  {counts.map((count) => (
-                    <option key={count}>{count}</option>
-                  ))}
-                </select>
-              </label>
-              {lifted ? (
-                <LiftPicker draft={draft} result={ok} write={write} />
-              ) : null}
-              {parts.some((part) => part.group === "Payload") ? (
-                <label className="flex items-center justify-between gap-3 py-1">
-                  Payload
-                  <select
-                    className={SELECT}
-                    value={draft.choices.payloadShape ?? "cargo"}
-                    onChange={(event) =>
-                      write({ payloadShape: event.target.value })
-                    }
-                  >
-                    <option value="cargo">Cargo</option>
-                    <option value="camera">Camera</option>
-                  </select>
-                </label>
-              ) : null}
-              {optionalParts.map((part) => (
-                <label
-                  key={part}
-                  className="flex items-center justify-between gap-3 py-1.5"
-                >
-                  {OPTIONAL_PARTS[part]}
-                  <input
-                    type="checkbox"
-                    className="accent-ink"
-                    checked={isFitted(draft, part)}
-                    disabled={isLocked(draft, fittedKey(part))}
-                    onChange={(event) => {
-                      const { checked } = event.target;
-                      write({ [fittedKey(part)]: checked ? "yes" : "no" });
-                      select(checked ? part : "battery");
-                    }}
-                  />
-                </label>
-              ))}
-              <HardwarePicker
-                draft={draft}
-                flightDraft={flightDraft}
-                result={ok}
-                write={write}
-              />
-            </PanelSection>
-            <PanelSection title="Balance limits">
-              <BalanceLimits
-                loads={loads}
-                geometry={exact}
-                confirmed={confirmed}
-                write={write}
-              />
-            </PanelSection>
-          </>
-        ) : null
-      }
+      after={drawable ? panels[section] : null}
     >
-      {!selected || geometry.wing === null || geometry.thickness === null ? (
+      {!drawable || !selected || geometry.wing === null ? (
         <Unavailable>
           <p className="m-0 mb-4">
             The equipment goes inside the airframe, so it needs the wing
@@ -416,6 +520,7 @@ export function EquipmentStep() {
               parts={parts}
               view={view}
               {...shown}
+              roomTop={ROOM_TOP}
               skin={skin}
               tubes={
                 spar.status === "ok"
@@ -444,6 +549,25 @@ export function EquipmentStep() {
               }
             />
           </Suspense>
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 top-3 z-10 flex flex-col items-end gap-2 lg:bottom-24 lg:left-[236px] lg:right-[336px] [&>*]:pointer-events-auto">
+            <div className="max-w-full self-center overflow-x-auto">
+              <ViewChoice
+                label="Equipment sections"
+                options={SECTIONS.filter(({ id: name }) =>
+                  name === "booms" ? lifted : true
+                )}
+                value={section}
+                onChange={open}
+              />
+            </div>
+            <PartsLegend
+              parts={parts}
+              selected={selected.id}
+              flagged={[...hits, ...crossing].flatMap(({ ids }) => ids)}
+              cg={cg !== null}
+              onSelect={select}
+            />
+          </div>
           <ViewBar>
             <ViewChoice
               label="View"

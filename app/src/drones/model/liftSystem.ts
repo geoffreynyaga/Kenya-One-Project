@@ -1,3 +1,4 @@
+import { GRAVITY_MPS2 } from "../../domain/constants";
 import { readChoice } from "./fields";
 import { packVolts, type Hardware } from "./hardware";
 import { LAUNCH } from "./launchFields";
@@ -143,16 +144,49 @@ export const LIFT_SYSTEMS: LiftSystem[] = ROWS.map(
 /** Whether the aircraft has rotors that only lift it. */
 export const hasLiftRotors = (draft: Draft) =>
   readChoice(draft, LAUNCH) === "vtol" &&
-  readChoice(draft, LIFT) === "separate";
+  ["separate", "tilt"].includes(readChoice(draft, LIFT) ?? "");
+
+/** Whether the cruise motors are the front lift pair, tilted forward. */
+export const tiltsFront = (draft: Draft) =>
+  hasLiftRotors(draft) && readChoice(draft, LIFT) === "tilt";
+
+/** Motors that only lift. A tilting front pair leaves the rear two. */
+export const liftMotors = (draft: Draft) =>
+  tiltsFront(draft) ? LIFT_ROTORS / 2 : LIFT_ROTORS;
 
 export function selectedLift(draft: Draft): LiftSystem | null {
   if (!hasLiftRotors(draft) || draft.provisional.includes(LIFT_ID)) return null;
   return LIFT_SYSTEMS.find(({ id }) => id === draft.choices[LIFT_ID]) ?? null;
 }
 
-/** Static thrust of all the lift rotors over the weight of the aircraft. */
-export const thrustToWeight = ({ test }: LiftSystem, massKg: number) =>
-  (LIFT_ROTORS * test.thrustKg) / massKg;
+/**
+ * Static thrust of the four rotors that hover over the weight of the aircraft.
+ * `front` is the power system of a tilting front pair.
+ */
+export const thrustToWeight = (
+  { test }: LiftSystem,
+  massKg: number,
+  front?: Hardware
+) =>
+  (LIFT_ROTORS / 2) *
+  ((test.thrustKg + (front ? front.motor.testThrustG / 1000 : test.thrustKg)) /
+    massKg);
+
+const SEA_LEVEL_KG_M3 = 1.225;
+/** Motor and controller efficiency, as Sizing starts from. */
+const DRIVE_EFFICIENCY = 0.95 * 0.98;
+
+/**
+ * Ideal hover power over shaft power at the bench test point. Gundlach,
+ * Designing Unmanned Aircraft Systems, Eq. 8.10.
+ */
+export function benchFigureOfMerit({ test, propDiameterMm }: LiftSystem) {
+  const thrustN = test.thrustKg * GRAVITY_MPS2;
+  const discM2 = Math.PI * (propDiameterMm / 2000) ** 2;
+  const idealW =
+    thrustN * Math.sqrt(thrustN / (2 * SEA_LEVEL_KG_M3 * discM2));
+  return idealW / (test.volts * test.amps * DRIVE_EFFICIENCY);
+}
 
 /** The smallest one that can hold the aircraft up, for drawing only. */
 export function drawnLift(kit: Hardware | null, massKg: number | null) {
@@ -169,10 +203,15 @@ export function drawnLift(kit: Hardware | null, massKg: number | null) {
 export function liftChecks(
   system: LiftSystem,
   kit: Hardware | null,
-  massKg: number
+  massKg: number,
+  tilts = false
 ) {
-  const ratio = thrustToWeight(system, massKg);
-  const amps = LIFT_ROTORS * system.test.amps;
+  if (tilts && !kit) return [];
+  const front = tilts && kit ? kit : undefined;
+  const ratio = thrustToWeight(system, massKg, front);
+  const amps =
+    (LIFT_ROTORS / 2) *
+    (system.test.amps + (front?.motor.testA ?? system.test.amps));
   return [
     {
       id: "lift-thrust",

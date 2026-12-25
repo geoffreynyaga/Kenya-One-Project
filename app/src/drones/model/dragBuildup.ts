@@ -20,7 +20,12 @@ import {
   wettedFactor,
 } from "./geometry";
 import { LAUNCH } from "./launchFields";
-import { hasLiftRotors, LIFT_ROTORS, selectedLift } from "./liftSystem";
+import {
+  hasLiftRotors,
+  LIFT_ROTORS,
+  liftMotors,
+  selectedLift,
+} from "./liftSystem";
 import { envelopeMm, MOUNT } from "./payloadFields";
 import { CRUISE_SPEED, FRICTION } from "./sizingFields";
 import type { Draft } from "./study";
@@ -289,7 +294,7 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
     if (lift) {
       // Stopped 2-blade lift propellers aligned or cross-flow (~10% solidity, CD ~ 1.1, Gundlach Ch. 5).
       const discArea = Math.PI * (lift.propDiameterMm / 2000) ** 2;
-      const bladeFrontal = LIFT_ROTORS * discArea * 0.035;
+      const bladeFrontal = liftMotors(draft) * discArea * 0.035;
       const cd0 = (1.1 * bladeFrontal) / sRef;
       items.push({
         id: "stopped-rotors",
@@ -299,7 +304,7 @@ export function dragBuildup(draft: Draft): DragBuildup | DragBlocked {
         formFactor: null,
         wettedM2: null,
         cd0,
-        note: `${LIFT_ROTORS}× ${Math.round(lift.propDiameterMm)} mm stopped blades`,
+        note: `${liftMotors(draft)}× ${Math.round(lift.propDiameterMm)} mm stopped blades`,
       });
     }
   }

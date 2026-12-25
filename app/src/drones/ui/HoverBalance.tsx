@@ -5,8 +5,8 @@ import { geometryOf } from "../model/designFields";
 import { densityKgM3 } from "../model/energy";
 import type { Part } from "../model/equipment";
 import { toText } from "../model/fields";
-import { hoverBalance, rotorArms } from "../model/hover";
-import { selectedLift } from "../model/liftSystem";
+import { hoverBalance, liftsInHover, rotorArms } from "../model/hover";
+import { tiltsFront } from "../model/liftSystem";
 import type { Point } from "../model/mesh";
 import { useStudy } from "../state/StudyProvider";
 import { PanelSection } from "./StepFrame";
@@ -30,25 +30,20 @@ export function HoverBalance({
   massKg: number | null;
 }) {
   const { draft } = useStudy().study;
-  const system = selectedLift(draft);
+  const chosen = parts.filter(liftsInHover).every(({ benchKg }) => benchKg);
   const { wing } = geometryOf(draft);
   const { elevationM } = altitudeProfile(draft);
   const reading =
-    system && cg && massKg && elevationM !== null
-      ? hoverBalance(
-          parts,
-          cg,
-          massKg,
-          densityKgM3(elevationM),
-          system.test.thrustKg
-        )
+    chosen && cg && massKg && elevationM !== null
+      ? hoverBalance(parts, cg, massKg, densityKgM3(elevationM))
       : { status: "open" as const };
-  if (!system || !wing || reading.status === "open")
+  if (!chosen || !wing || reading.status === "open")
     return (
       <PanelSection title="Lift rotors in hover" hint={HINT}>
         <p className="m-0 text-small text-ink-muted">
-          Needs the lift motors, every mass, a confirmed layout and the height
-          of the launch site.
+          Needs the lift motors,{" "}
+          {tiltsFront(draft) ? "the power system, " : null}every mass, a
+          confirmed layout and the height of the launch site.
         </p>
       </PanelSection>
     );
@@ -92,12 +87,13 @@ export function HoverBalance({
       ) : null}
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
         {rotors.map(({ id, thrustKg }, i) => {
-          const share = thrustKg / system.test.thrustKg;
+          const part = parts.find((other) => other.id === id)!;
+          const share = thrustKg / part.benchKg!;
           const { armM } = arms[i];
           return (
             <li key={id}>
               <div className="flex items-baseline justify-between gap-3">
-                <span>{parts.find((part) => part.id === id)!.name}</span>
+                <span>{part.name}</span>
                 <span className="font-medium text-ink">
                   {toText(thrustKg, 2)} kg
                 </span>

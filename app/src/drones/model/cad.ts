@@ -1,6 +1,7 @@
 import { boomPairs, readBoom } from "./boom";
+import { liftsInHover } from "./hover";
 import { type Geometry, type Surface, designFields } from "./designFields";
-import { setupId, type Part } from "./equipment";
+import { aboveBoom, setupId, type Part } from "./equipment";
 import { selectedHardware } from "./hardware";
 import { pointMass } from "./packaging";
 import { powerConflict } from "./powerSystem";
@@ -110,13 +111,13 @@ function booms(draft: Draft, parts: Part[]): CadBody[] | string {
   if (reading.status === "open") return "Boom size not confirmed";
   if (reading.status === "invalid") return reading.message.replace(/\.$/, "");
   const { outerMm, wallMm } = reading.tube;
-  const lifts = parts.filter(({ kind }) => kind === "lift");
+  const lifts = parts.filter(liftsInHover);
   const reason = lifts.map((part) => cadOmission(draft, part)).find(Boolean);
   if (reason) return reason;
   return boomPairs(parts).map((pair) => {
-    const [front, rear] = pair.map(({ point, sizeMm }) => {
-      const [x, y, z] = mm(point);
-      return [x, y, z - (sizeMm![2] + outerMm) / 2];
+    const [front, rear] = pair.map((part) => {
+      const [x, y, z] = mm(part.point);
+      return [x, y, z - aboveBoom(part, outerMm)];
     });
     return {
       name: `Lift boom, ${front[1] < 0 ? "left" : "right"}`,

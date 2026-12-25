@@ -26,9 +26,9 @@ Links here are relative to the site that served this file.
 ## What the app does not work out
 
 - Fuel. Only battery flight is calculated.
-- Energy used in hover and in the change to forward flight. A VTOL needs more battery than the result shows.
+- Energy used in the change between hover and forward flight. A VTOL needs more battery than the result shows.
 - Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
-- More or fewer than four separate lift rotors, or the third motor of a tilting tricopter.
+- More or fewer than four rotors in hover, such as a tilting tricopter with one motor at the back.
 - Stability of the whole aircraft. The static margin counts the wing and tail alone, and balance limits have to come from the person.
 
 ## Smallest useful file
@@ -103,7 +103,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "layout": "conventional",
         // Vertical lift arrangement. Needed when launch is vtol. What holds the aircraft up before the wing does. VTOL alone does not say this, and each arrangement passes through a different transition to cruise.
         //   separate: Separate lift rotors. Lift rotors stop in cruise.
-        //   tilt: Tilting rotors. The same rotors lift and push.
+        //   tilt: Tilting front rotors. The front pair lifts, then tilts to push. The rear pair only lifts.
         //   tail-sitter: Tail-sitter. The whole aircraft pitches over.
         "lift": "separate",
         // A real aircraft to size from. Optional. Its published figures become estimates for entries left out.
@@ -202,7 +202,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Where it is carried. Needed when the aircraft carries a load at any point. An internal load sets the size of the body. An external one adds drag.
         //   internal: Inside the airframe. In a bay.
         //   belly: Under the body. Out in the airflow.
-        //   wing: Under the wings. Out in the airflow.
+        //   wing: Under the wings. Half on each side.
         "mount": "internal",
 
         // ----- Shape. The app can suggest all of these, so leave out what is not known -----
@@ -281,22 +281,22 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "finPosition": "1.028075",
 
         // ----- Motors, battery and equipment -----
-        // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2. One goes on the nose, two or more along the wing.
+        // Motors used in cruise: 1, 2, 3, 4. Optional, taken as 2. One goes on the nose, two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.
         "motorCount": "1",
         // Matched motor, propeller, controller and battery, from the table under Power systems.
         //   Leave out to size the battery from its specific energy instead.
         "hardwareId": "at5220-6s-380-18-16000",
-        // Motor, propeller and controller of the four lift rotors, from the table under Lift motors.
-        //   Needed when lift is separate. Its voltage has to match the battery.
+        // Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.
+        //   Needed when lift is separate (four rotors) or tilt (the rear two). Its voltage has to match the battery.
         "liftSystemId": "mn5008-340-18-6s",
-        // Boom material. Needed when lift is separate. What the two tubes that carry the lift motors are made of. It sets their stiffness, strength and mass.
+        // Boom material. Needed when lift is separate or tilt. What the two tubes that carry the lift motors are made of. It sets their stiffness, strength and mass.
         //   carbon: Woven carbon fibre. 70 GPa stiffness, 570 MPa strength, 1600 kg/m^3.
         //   aluminium: Aluminium 6061-T6. 68.3 GPa stiffness, 248 MPa strength, 2713 kg/m^3.
         "boomMaterial": "carbon",
-        // Boom outside diameter, mm (above 0). Needed when lift is separate. Each tube runs from the front lift motor to the rear one on its side. A wider tube bends far less for the same mass.
+        // Boom outside diameter, mm (above 0). Needed when lift is separate or tilt. Each tube runs from the front lift motor to the rear one on its side. A wider tube bends far less for the same mass.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, Table 15.1.
         "boomOuter": "25",
-        // Boom wall thickness, mm (above 0). Needed when lift is separate. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
+        // Boom wall thickness, mm (above 0). Needed when lift is separate or tilt. Thickness of the tube wall. Pick a size that is sold, since tubes are rarely made to order.
         //   Usual: 0.75 to 2 mm for carbon tubes on aircraft up to 30 kg.
         //   Source: Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.1.
         "boomWall": "1.4",
@@ -344,6 +344,8 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // Position of a part's centre in mm, from the leading edge of the wing root: x backwards, y to the right, z up.
         //   The same three entries exist for battery, payload, computer, receiver, companion, powerboard, systems,
         //   structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3.
+        //   With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.
+        //   A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.
         //   Leave them all out unless the person gave positions. The app suggests a layout to confirm.
         "equipment.battery.x": "60",
         // Size of a part in mm, with .width and .height, for computer, receiver, companion, powerboard, left and right.
@@ -460,14 +462,12 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         "reserveShare": "10",
         // Battery power limit, W/kg (above 0). Needed when hardwareId is left out. The most power the pack can give continuously, per kilogram of pack. From the cell maker: rated continuous current times voltage, over pack mass.
         "packPower": "600",
-        // Hover time, s (0 or more). Needed when launch is vtol. Total vertical takeoff and landing hover duration per battery charge. Leave blank to exclude hover from the energy budget.
-        //   Usual: 60 to 180 s for vertical takeoff and landing.
-        //   Source: Gudmundsson, General Aviation Aircraft Design, Eqs. 14-54 and 14-61.
-        // "hoverTimeS": "s",
-        // Hover figure of merit, % (above 0, up to 100). Needed when launch is vtol. Ratio of ideal momentum-theory hover power to actual rotor shaft power. Used with Hover time and the chosen lift rotors.
-        //   Usual: 55 to 75% for small multirotor lift propellers.
-        //   Source: Gudmundsson, General Aviation Aircraft Design, section 14.4.
-        // "hoverFm": "%",
+        // Hover time, s (0 or more). Needed when launch is vtol. Time spent in hover for each battery charge, takeoff and landing together. Enter 0 or clear it to leave hover out of the energy budget.
+        "hoverTimeS": "24",
+        // Hover figure of merit, % (above 0, up to 100). Needed when launch is vtol. Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors. Small propellers at full throttle on a bench come out lower than the typical range.
+        //   Usual: 70 to 80%.
+        //   Source: Gundlach, Designing Unmanned Aircraft Systems, Eq. 8.10.
+        "hoverFm": "60",
 
         // ----- Flight envelope -----
         // Positive manoeuvre limit, g (1 or more). Optional. Maximum positive manoeuvre load factor. Leave blank for 3.8 g (FAR 23 normal / STANAG 4671 baseline).
@@ -502,7 +502,7 @@ Every entry the app reads, with what it is, its unit, its limits and when it is 
         // "costAirframeUsd": "USD",
         // Forward propulsion, USD (0 or more). Optional. Cruise motors, speed controllers, and propellers.
         // "costPropulsionUsd": "USD",
-        // VTOL lift system, USD (0 or more). Needed when lift is separate. All four lift motors, controllers, propellers, and booms.
+        // VTOL lift system, USD (0 or more). Needed when lift is separate or tilt. Lift motors, controllers, propellers, and booms.
         // "costLiftUsd": "USD",
         // Avionics and links, USD (0 or more). Optional. Autopilot, GPS, telemetry radio, RC receiver, servos, and wiring.
         // "costAvionicsUsd": "USD",

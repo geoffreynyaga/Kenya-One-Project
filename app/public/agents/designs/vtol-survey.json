@@ -61,6 +61,8 @@
         "motorCount": "1",
         "usableShare": "80",
         "packEfficiency": "95",
+        "hoverTimeS": "24",
+        "hoverFm": "60",
         "cruiseSpeed": "90",
         "climbRate": "5",
         "avionicsMass": "1.3",

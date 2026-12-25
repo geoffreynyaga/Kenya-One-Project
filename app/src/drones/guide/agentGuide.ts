@@ -156,7 +156,7 @@ export const WHEN: Record<string, string> = {
   [LAUNCH_SPEED.id]: "launch is not vtol",
   ...each(
     BOOM_FIELDS.map(({ id }) => id),
-    "lift is separate"
+    "lift is separate or tilt"
   ),
   ...each(
     [SPAR_OUTER, SPAR_WALL, LOAD_FACTOR].map(({ id }) => id),
@@ -167,7 +167,7 @@ export const WHEN: Record<string, string> = {
     "ribMaterial is not none"
   ),
   ...each([HOVER_TIME_S.id, HOVER_FM.id], "launch is vtol"),
-  [COST_LIFT.id]: "lift is separate",
+  [COST_LIFT.id]: "lift is separate or tilt",
 };
 
 const ALL_COST_FIELDS = [
@@ -368,7 +368,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       other(
         "motorCount",
         [
-          `Motors used in cruise: ${counts.join(", ")}. Optional, taken as 2. One goes on the nose, two or more along the wing.`,
+          `Motors used in cruise: ${counts.join(", ")}. Optional, taken as 2. One goes on the nose, two or more along the wing. Leave it out when lift is tilt, where the front pair tilts forward and is the motor of hardwareId.`,
         ],
         counts.join(" | ")
       ),
@@ -383,8 +383,8 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
       other(
         LIFT_ID,
         [
-          "Motor, propeller and controller of the four lift rotors, from the table under Lift motors.",
-          "  Needed when lift is separate. Its voltage has to match the battery.",
+          "Motor, propeller and controller of each rotor that only lifts, from the table under Lift motors.",
+          "  Needed when lift is separate (four rotors) or tilt (the rear two). Its voltage has to match the battery.",
         ],
         "id"
       ),
@@ -403,6 +403,8 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "Position of a part's centre in mm, from the leading edge of the wing root: x backwards, y to the right, z up.",
         "  The same three entries exist for battery, payload, computer, receiver, companion, powerboard, systems,",
         "  structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3.",
+        "  With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.",
+        "  A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.",
         "  Leave them all out unless the person gave positions. The app suggests a layout to confirm.",
       ]),
       other(
@@ -647,9 +649,9 @@ Links here are relative to the site that served this file.
 ## What the app does not work out
 
 - Fuel. Only battery flight is calculated.
-- Energy used in hover and in the change to forward flight. A VTOL needs more battery than the result shows.
+- Energy used in the change between hover and forward flight. A VTOL needs more battery than the result shows.
 - Materials. The material entry is a label. Structure is a share of takeoff mass, so a foam or carbon airframe differs only in the structureShare you give it.
-- More or fewer than four separate lift rotors, or the third motor of a tilting tricopter.
+- More or fewer than four rotors in hover, such as a tilting tricopter with one motor at the back.
 - Stability of the whole aircraft. The static margin counts the wing and tail alone, and balance limits have to come from the person.
 
 ## Smallest useful file

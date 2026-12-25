@@ -1,21 +1,36 @@
 import type { Geometry } from "./designFields";
 import type { Part } from "./equipment";
+import { liftsInHover } from "./hover";
 import { partFaces, SMOOTH, type Point } from "./mesh";
 
 const NAMES: Record<string, string> = { body: "fuselage" };
 
-/** The flat disc that the blades of a part sweep, in metres. */
-function discOf({ kind, point, sizeMm, propDiameterMm }: Part) {
-  if (!sizeMm || !propDiameterMm) return null;
-  // A lift rotor turns on top of its motor, any other ahead of its motor.
-  const upright = kind === "lift";
-  const axis = upright ? 2 : 0;
-  const level = point[axis] + ((upright ? 1 : -1) * sizeMm[axis]) / 2000;
-  return { axis, level, centre: point, radius: propDiameterMm / 2000 };
+/** Ways a propeller turns. Level lifts, and upright pushes. A tilting one does both. */
+export const turns = ({ kind, tilts }: Part): ("level" | "upright")[] => {
+  if (tilts) return ["level", "upright"];
+  return [kind === "lift" ? "level" : "upright"];
+};
+
+/** The flat discs that the blades of a part sweep, in metres. */
+function discsOf(part: Part) {
+  const { kind, point, sizeMm, propDiameterMm } = part;
+  if (!sizeMm || !propDiameterMm) return [];
+  return turns(part).map((turn) => {
+    // A lift rotor turns on top of its motor, any other ahead of its motor.
+    const level = turn === "level";
+    const axis = level ? 2 : 0;
+    const lengthMm = sizeMm[kind === "lift" ? 2 : 0];
+    return {
+      axis,
+      level: point[axis] + ((level ? 1 : -1) * lengthMm) / 2000,
+      centre: point,
+      radius: propDiameterMm / 2000,
+    };
+  });
 }
 
 /** Whether a flat face passes through a disc. */
-function crosses(face: Point[], disc: NonNullable<ReturnType<typeof discOf>>) {
+function crosses(face: Point[], disc: ReturnType<typeof discsOf>[number]) {
   const { axis, level, centre, radius } = disc;
   let hasBelow = false;
   let hasAbove = false;
@@ -79,23 +94,25 @@ function enters(face: Point[], { point, sizeMm }: Part) {
 }
 
 /**
- * The parts of the airframe that each propeller, or the motor of a lift rotor,
+ * The parts of the airframe that each propeller, or a motor on a lift boom,
  * runs into. Uses the same smooth mesh displayed on screen. Any other motor is
  * mounted on the airframe, so it may touch it.
  */
 export function airframeHits(geometry: Geometry, parts: Part[]) {
   const swept = parts.flatMap((part) => {
-    const disc = discOf(part);
-    return disc ? [{ part, disc }] : [];
+    const discs = discsOf(part);
+    return discs.length ? [{ part, discs }] : [];
   });
   if (!swept.length || !geometry.thickness) return [];
   const airframe = partFaces(geometry, geometry.thickness, SMOOTH);
-  return swept.flatMap(({ part, disc }) =>
+  return swept.flatMap(({ part, discs }) =>
     airframe.flatMap(({ id, faces }) => {
       const name = NAMES[id] ?? id;
-      const message = faces.some((face) => crosses(face, disc))
+      const message = faces.some((face) =>
+        discs.some((disc) => crosses(face, disc))
+      )
         ? `${part.name} has a propeller that hits the ${name}.`
-        : part.kind === "lift" && faces.some((face) => enters(face, part))
+        : liftsInHover(part) && faces.some((face) => enters(face, part))
           ? `${part.name} touches the ${name}.`
           : null;
       return message ? [{ ids: [part.id], message }] : [];

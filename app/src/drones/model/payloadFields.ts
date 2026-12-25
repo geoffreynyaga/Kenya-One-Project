@@ -93,7 +93,7 @@ export const MOUNT: ChoiceField = {
   options: [
     { value: "internal", label: "Inside the airframe", note: "In a bay" },
     { value: "belly", label: "Under the body", note: "Out in the airflow" },
-    { value: "wing", label: "Under the wings", note: "Out in the airflow" },
+    { value: "wing", label: "Under the wings", note: "Half on each side" },
   ],
 };
 

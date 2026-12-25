@@ -26,18 +26,25 @@ const HALVES: Record<string, ReactNode> = {
 };
 
 /** Arrangement of surfaces only. The proportions are not a design. */
-export function LayoutDrawing({ layout }: { layout: string }) {
+export function LayoutDrawing({
+  layout,
+  children,
+}: {
+  layout: string;
+  /** Marks over the aircraft. They get room above and below it. */
+  children?: ReactNode;
+}) {
   const half = HALVES[layout];
   return (
     <svg
-      viewBox="-150 0 300 142"
+      viewBox={children ? "-135 -4 270 160" : "-150 0 300 142"}
       aria-hidden="true"
       data-layout={layout}
       fill="#fdfcfa"
       stroke="#14171a"
       strokeWidth="1.8"
       strokeLinejoin="round"
-      className="mb-3 block h-auto w-full"
+      className={`block h-auto w-full ${children ? "" : "mb-3"}`}
     >
       {half}
       <g transform="scale(-1 1)">{half}</g>
@@ -47,6 +54,7 @@ export function LayoutDrawing({ layout }: { layout: string }) {
         strokeWidth=".8"
         strokeDasharray="6 4"
       />
+      {children}
     </svg>
   );
 }

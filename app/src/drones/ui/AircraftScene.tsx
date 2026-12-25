@@ -15,7 +15,8 @@ import {
   type Point,
 } from "../model/mesh";
 import { boomPairs } from "../model/boom";
-import { drawnSize, type Part } from "../model/equipment";
+import { aboveBoom, drawnSize, type Part } from "../model/equipment";
+import { liftsInHover } from "../model/hover";
 import { toText } from "../model/fields";
 import { measuredModel, PROPELLER_NAME } from "./equipmentModels";
 import { BLADES_NAME, BLUR_NAME, wash, WASH_RADII } from "./sceneRotor";
@@ -51,6 +52,8 @@ type Props = {
   tubes?: { from: Point; to: Point; outerMm: number; material: string }[];
   /** Plates across the wing. */
   ribs?: { faces: Face[]; material: string };
+  /** Pixels at the top that a menu covers. */
+  roomTop?: number;
   /** Points named on the drawing. */
   marks?: { at: Point; text: string }[];
   /** Drawn behind as a dashed outline at the same scale. */
@@ -77,10 +80,10 @@ type Props = {
 /** Window width from which panels float over the drawing. */
 const WIDE = 1024;
 /** Space the floating panels take from each side of the drawing. */
-const roomAround = (width: number) =>
+const roomAround = (width: number, { roomTop = 0 }: Props) =>
   width < WIDE
-    ? { left: 20, right: 20, top: 24, bottom: 24 }
-    : { left: 290, right: 376, top: 48, bottom: 96 };
+    ? { left: 20, right: 20, top: 24 + roomTop, bottom: 24 }
+    : { left: 290, right: 376, top: 48 + roomTop, bottom: 96 };
 
 const DIRECTIONS: Record<SceneView, [number, number, number]> = {
   "3D": [-0.8, -1, 0.8],
@@ -439,17 +442,17 @@ function createScene(host: HTMLDivElement, props: Props) {
   let last = 0;
   let angle = 0;
   let motion: { from: Pose; to: Pose; start: number } | null = null;
-  const spinning = (kind: Part["kind"]) =>
-    Boolean(current.propellers && current.hover) && kind === "lift";
+  const spinning = (part: Part) =>
+    Boolean(current.propellers && current.hover) && liftsInHover(part);
   function turnBlades() {
     let lifts = 0;
     for (const part of current.parts) {
-      const order = part.kind === "lift" ? lifts++ : 0;
+      const order = liftsInHover(part) ? lifts++ : 0;
       const turning = gear
         .getObjectByName(part.id)
         ?.getObjectByName(BLADES_NAME);
       if (!turning) continue;
-      const on = spinning(part.kind);
+      const on = spinning(part);
       const sign = TURN_SIGN[order % TURN_SIGN.length];
       turning.scale.z = sign;
       turning.getObjectByName(BLUR_NAME)!.visible = on;
@@ -472,7 +475,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       stand(between(motion.from, motion.to, eased));
       if (share === 1) motion = null;
     } else controls.update();
-    const turning = !calm && current.parts.some(({ kind }) => spinning(kind));
+    const turning = !calm && current.parts.some(spinning);
     if (turning) {
       angle += step * TURNS_PER_SECOND * 2 * Math.PI;
       turnBlades();
@@ -492,7 +495,7 @@ function createScene(host: HTMLDivElement, props: Props) {
     if (!width || !height) return;
     renderer.setSize(width, height);
     camera.aspect = width / height;
-    const { left, right, top, bottom } = roomAround(width);
+    const { left, right, top, bottom } = roomAround(width, current);
     camera.setViewOffset(
       width,
       height,
@@ -578,7 +581,7 @@ function createScene(host: HTMLDivElement, props: Props) {
           );
     }
     const { clientWidth: width, clientHeight: height } = host;
-    const { left, right, top, bottom } = roomAround(width);
+    const { left, right, top, bottom } = roomAround(width, current);
     const share = chosen ? 0.4 : 1;
     const degrees = fieldOf(view);
     const slope = slopeOf(degrees);
@@ -654,7 +657,7 @@ function createScene(host: HTMLDivElement, props: Props) {
       const { boomMm, boomMaterial } = pair[0];
       if (!boomMm) continue;
       const [from, to] = pair.map((part) => {
-        const drop = ((drawnSize(part)?.[2] ?? 0) + boomMm) / 2000;
+        const drop = aboveBoom(part, boomMm) / 1000;
         const at = gear.getObjectByName(part.id)!.position.clone();
         return at.setZ(at.z - drop);
       });
@@ -817,11 +820,13 @@ function createScene(host: HTMLDivElement, props: Props) {
     if (!current.hover || !current.propellers) return;
     for (const part of current.parts) {
       const diameter = part.propDiameterMm ?? part.estimate?.propDiameterMm;
-      if (part.kind !== "lift" || !diameter) continue;
+      if (!liftsInHover(part) || !diameter) continue;
       const column = wash(diameter / 2000);
       column.position
         .set(...part.point)
-        .setZ(part.point[2] + (drawnSize(part)?.[2] ?? 0) / 2000);
+        .setZ(
+          part.point[2] + (drawnSize(part)?.[part.tilts ? 0 : 2] ?? 0) / 2000
+        );
       washes.add(column);
     }
   }
@@ -891,8 +896,8 @@ function createScene(host: HTMLDivElement, props: Props) {
           : bounds.min.z
       )
     );
-    const radii = current.parts.map(({ kind, propDiameterMm }) =>
-      kind === "lift" ? (propDiameterMm ?? 0) / 2000 : 0
+    const radii = current.parts.map((part) =>
+      liftsInHover(part) ? (part.propDiameterMm ?? 0) / 2000 : 0
     );
     ground =
       lowest -
@@ -953,6 +958,8 @@ function createScene(host: HTMLDivElement, props: Props) {
         item.receiveShadow = next.skin !== "glass";
       });
       asset.position.set(...part.point);
+      // A tilting motor faces up in a hover and forward in cruise.
+      asset.rotation.y = part.tilts && next.hover ? Math.PI / 2 : 0;
       asset.updateMatrixWorld(true);
       const blades = asset.getObjectByName(PROPELLER_NAME);
       if (blades) blades.visible = next.propellers;

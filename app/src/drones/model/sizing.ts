@@ -1,5 +1,5 @@
 import { installedPower } from "./powerSystem";
-import { LIFT_ROTORS, selectedLift } from "./liftSystem";
+import { liftMotors, selectedLift } from "./liftSystem";
 import { calculateUasSizing } from "../../compute/uasSizing";
 import {
   UasSizingError,
@@ -143,7 +143,7 @@ export function firstEstimate(draft: Draft): FirstEstimate | Blocked | Failed {
   const distanceKm = batteryDistanceKm(draft, speedKmh);
 
   const lift = selectedLift(draft);
-  const liftKg = lift ? LIFT_ROTORS * lift.kg : 0;
+  const liftKg = lift ? liftMotors(draft) * lift.kg : 0;
   const lifted = lift ? [{ label: "Lift rotors", kg: liftKg }] : [];
   if (installed) {
     const payload = heaviestPayload(draft);

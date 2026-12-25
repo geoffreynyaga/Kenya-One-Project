@@ -90,3 +90,89 @@
     box-shadow: 0 0 0 2px theme(colors.studio.panel);
   }
 }
+
+/*
+ * Motor cards. One loop is a hover, a change to cruise and the cruise. Only the
+ * card in use moves: the chosen one, or the one under the pointer or focus.
+ */
+@layer components {
+  .motor-card {
+    --run: paused;
+  }
+  .motor-card:is(:hover, :has(:checked), :has(:focus-visible)) {
+    --run: running;
+  }
+  .motor-spin,
+  .motor-lift,
+  .motor-push,
+  .motor-push-late,
+  .motor-tilt {
+    animation: motor-turn 0.7s linear infinite var(--run, paused);
+  }
+  .motor-lift {
+    animation-name: motor-lift;
+    animation-duration: 6s;
+  }
+  .motor-push {
+    animation-name: motor-push;
+    animation-duration: 0.24s;
+    animation-direction: alternate;
+  }
+  .motor-push-late {
+    animation-name: motor-push-late;
+    animation-duration: 6s;
+  }
+  .motor-tilt {
+    animation-name: motor-tilt;
+    animation-duration: 6s;
+    animation-timing-function: ease-in-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .motor-card:is(:hover, :has(:checked), :has(:focus-visible)) {
+      --run: paused;
+    }
+  }
+}
+
+@keyframes motor-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes motor-lift {
+  45%,
+  100% {
+    transform: rotate(1440deg);
+  }
+}
+@keyframes motor-push {
+  to {
+    transform: scaleX(0.25);
+  }
+}
+@keyframes motor-push-late {
+  0%,
+  38% {
+    opacity: 0.25;
+  }
+  48%,
+  95% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.25;
+  }
+}
+@keyframes motor-tilt {
+  0%,
+  40% {
+    transform: scaleY(1);
+  }
+  55%,
+  92% {
+    transform: scaleY(0.14);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}

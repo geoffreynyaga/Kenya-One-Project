@@ -9,8 +9,7 @@ import {
 import { geometryOf } from "../model/designFields";
 import type { Part } from "../model/equipment";
 import { toText } from "../model/fields";
-import { rotorArms } from "../model/hover";
-import { selectedLift } from "../model/liftSystem";
+import { liftsInHover, rotorArms } from "../model/hover";
 import { useStudy } from "../state/StudyProvider";
 import { ChoiceRows } from "./ChoiceRows";
 import { EntryRow } from "./EntryRow";
@@ -20,7 +19,7 @@ import { StrengthUsed } from "./StrengthUsed";
 
 const HINT: HintSpec = {
   label: "Lift motor booms",
-  body: "One tube on each side carries a front and a rear lift motor. The load is one motor at its full bench thrust, on the longest arm, with the tube held at the edge of the wing. Landing loads, twisting and the clamps are not included. The mass is already part of the airframe share.",
+  body: "One tube on each side carries a front and a rear motor. The load is the motor that bends its tube the most at full bench thrust, with the tube held at the edge of the wing. Landing loads, twisting and the clamps are not included. The mass is already part of the airframe share.",
   formula:
     "stress = M × d ÷ (2 × I), droop = F × arm³ ÷ (3 × E × I), I = π × (d⁴ − inside⁴) ÷ 64",
   cite: "Keane et al., Small Unmanned Fixed-wing Aircraft Design, section 14.2",
@@ -29,26 +28,26 @@ const HINT: HintSpec = {
 function Results({ parts }: { parts: Part[] }) {
   const { draft } = useStudy().study;
   const boom = readBoom(draft);
-  const system = selectedLift(draft);
   const { wing } = geometryOf(draft);
   if (boom.status === "invalid")
     return <p className="m-0 text-small text-accent-dark">{boom.message}</p>;
   if (
     boom.status === "open" ||
-    !system ||
     !wing ||
-    parts.some(
-      ({ kind, provisional, invalid }) =>
-        kind === "lift" && (provisional || invalid)
-    )
+    parts
+      .filter(liftsInHover)
+      .some(
+        ({ provisional, invalid, benchKg }) =>
+          provisional || invalid || !benchKg
+      )
   )
     return (
       <p className="m-0 text-small text-ink-muted">
-        Needs a confirmed boom size and material, the lift motors and their
-        positions, and the wing.
+        Needs a confirmed boom size and material, the motors that lift
+        and their positions, and the wing.
       </p>
     );
-  const load = boomLoad(boom.tube, system, rotorArms(parts, wing), parts);
+  const load = boomLoad(boom.tube, rotorArms(parts, wing), parts);
   return (
     <>
       <StrengthUsed

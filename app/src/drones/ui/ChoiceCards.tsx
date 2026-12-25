@@ -11,11 +11,9 @@ import { useStudy } from "../state/StudyProvider";
 export function ChoiceCards({
   field,
   drawing,
-  defaultsFor,
   className = "grid grid-cols-2 gap-[14px]",
 }: {
   field: ChoiceField;
-  defaultsFor?: (value: string) => Record<string, string>;
   drawing?: (value: string) => ReactNode;
   className?: string;
 }) {
@@ -52,7 +50,6 @@ export function ChoiceCards({
                 update((current) => ({
                   ...current,
                   draft: writeChoices(current.draft, {
-                    ...defaultsFor?.(option.value),
                     [field.id]: option.value,
                   }),
                 }))

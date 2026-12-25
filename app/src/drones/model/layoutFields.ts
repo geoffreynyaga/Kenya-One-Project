@@ -48,8 +48,8 @@ export const LIFT: ChoiceField = {
     },
     {
       value: "tilt",
-      label: "Tilting rotors",
-      note: "The same rotors lift and push",
+      label: "Tilting front rotors",
+      note: "The front pair lifts, then tilts to push. The rear pair only lifts",
     },
     {
       value: "tail-sitter",

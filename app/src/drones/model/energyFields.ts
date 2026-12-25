@@ -66,9 +66,7 @@ export const HOVER_TIME_S: NumberField = {
   step: "energy",
   optional: true,
   schema: z.number().nonnegative("Enter 0 or more."),
-  hint: "Total vertical takeoff and landing hover duration per battery charge. Leave blank to exclude hover from the energy budget.",
-  typical: "60 to 180 s for vertical takeoff and landing",
-  cite: "Gudmundsson, General Aviation Aircraft Design, Eqs. 14-54 and 14-61",
+  hint: "Time spent in hover for each battery charge, takeoff and landing together. Enter 0 or clear it to leave hover out of the energy budget.",
 };
 export const HOVER_FM: NumberField = {
   id: "hoverFm",
@@ -81,9 +79,9 @@ export const HOVER_FM: NumberField = {
     .number()
     .positive("Enter a figure of merit above 0.")
     .max(100, "Figure of merit cannot pass 100."),
-  hint: "Ratio of ideal momentum-theory hover power to actual rotor shaft power. Used with Hover time and the chosen lift rotors.",
-  typical: "55 to 75% for small multirotor lift propellers",
-  cite: "Gudmundsson, General Aviation Aircraft Design, §14.4",
+  hint: "Ideal hover power over the power the rotor shaft really takes. Used with Hover time and the chosen lift rotors. Small propellers at full throttle on a bench come out lower than the typical range.",
+  typical: "70 to 80%",
+  cite: "Gundlach, Designing Unmanned Aircraft Systems, Eq. 8.10",
 };
 
 export const ENERGY_FIELDS = [

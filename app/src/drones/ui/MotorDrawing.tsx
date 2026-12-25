@@ -1,0 +1,98 @@
+import { LayoutDrawing } from "./LayoutDrawing";
+
+/** Where each layout's nose and main wing edges lie, in drawing units. */
+const WINGS: Record<
+  string,
+  { nose: number; lead: [number, number]; trail: [number, number]; at: [number, number] }
+> = {
+  "flying-wing": { nose: 34, at: [0, 118], lead: [34, 92], trail: [88, 106] },
+  bwb: { nose: 18, at: [32, 122], lead: [62, 102], trail: [110, 113] },
+  canard: { nose: 10, at: [9, 120], lead: [84, 98], trail: [114, 110] },
+  conventional: { nose: 10, at: [10, 122], lead: [50, 55], trail: [74, 70] },
+};
+const LIFT_RADIUS = 17;
+const PUSH_RADIUS = 14;
+const GAP = 4;
+
+/** Distance out of each cruise motor, by how many there are. */
+const DRIVES: Record<number, number[]> = {
+  1: [0],
+  2: [-40, 40],
+  3: [0, -40, 40],
+  4: [-36, 36, -112, 112],
+};
+
+function LiftRotor({ x, y, tilts }: { x: number; y: number; tilts?: boolean }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <g className={tilts ? "motor-tilt" : undefined}>
+        <circle r={LIFT_RADIUS} fill="#2A9DB0" fillOpacity=".18" stroke="none" />
+        <path
+          className={tilts ? "motor-spin" : "motor-lift"}
+          d={`M0 ${-LIFT_RADIUS}V${LIFT_RADIUS}`}
+          stroke={tilts ? "#C8503C" : "#2A9DB0"}
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+      </g>
+      <circle r="3.5" fill="#14171a" stroke="none" />
+    </g>
+  );
+}
+
+/**
+ * The layout from above with its motors. Lift rotors turn first, then the
+ * cruise propellers. A tilting pair swings from flat to upright between them.
+ */
+export function MotorDrawing({
+  layout,
+  drives,
+  lift,
+}: {
+  layout: string;
+  /** Motors that only push. */
+  drives: number;
+  lift: "separate" | "tilt" | null;
+}) {
+  const wing = WINGS[layout] ?? WINGS.conventional;
+  const edge = (line: [number, number], x: number) =>
+    line[0] +
+    ((x - wing.at[0]) / (wing.at[1] - wing.at[0])) * (line[1] - line[0]);
+  const out = lift === "tilt" || drives === 1 ? 62 : 78;
+  const front = edge(wing.lead, out - LIFT_RADIUS) - LIFT_RADIUS - GAP;
+  const rear = edge(wing.trail, out + LIFT_RADIUS) + LIFT_RADIUS + GAP;
+  return (
+    <LayoutDrawing layout={WINGS[layout] ? layout : "conventional"}>
+      {lift
+        ? [-out, out].map((x) => (
+            <g key={x}>
+              <path d={`M${x} ${front}V${rear}`} strokeWidth="4" />
+              <LiftRotor x={x} y={front} tilts={lift === "tilt"} />
+              <LiftRotor x={x} y={rear} />
+            </g>
+          ))
+        : null}
+      {lift === "tilt"
+        ? null
+        : DRIVES[drives].map((x) => (
+            <g
+              key={x}
+              transform={`translate(${x} ${
+                x ? edge(wing.lead, Math.abs(x) - PUSH_RADIUS) - GAP : wing.nose - GAP
+              })`}
+            >
+              <path d="M0 0V9" strokeWidth="6" />
+              <g className={lift ? "motor-push-late" : undefined}>
+                <path
+                  className="motor-push"
+                  d={`M${-PUSH_RADIUS} 0H${PUSH_RADIUS}`}
+                  stroke="#C8503C"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                />
+              </g>
+            </g>
+          ))}
+    </LayoutDrawing>
+  );
+}
