@@ -33,7 +33,7 @@ import { usePersistentState } from "../../../hooks/usePersistentState";
 import {
   estimatePropellerDiameter,
   PropellerDiameterEstimate,
-} from "./propellerSizing";
+} from "../../../domain/propellerSizing";
 import { TakeoffInputs, takeoffEntrySchemas } from "./takeoffSchema";
 
 export type EntryField =

@@ -144,3 +144,35 @@ test("no finish is chosen until the person picks one", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Carbon fibre" }));
   expect(setFinish).toHaveBeenCalledWith("carbon");
 });
+
+test("an estimate is confirmed as it stands and comes back when a field is left blank", async () => {
+  const set = vi.fn(),
+    restore = vi.fn();
+  const field = {
+    id: "y",
+    label: "Root height",
+    unit: "m",
+    hint: "",
+    set,
+    restore,
+  };
+  open({
+    sections: [
+      section({ fields: [{ ...field, value: "0", estimate: true }] }),
+      section({ id: "fin", label: "Fin", fields: [{ ...field, value: "" }] }),
+    ],
+  });
+  const wing = screen.getByRole("button", { name: /^Wing/ });
+  expect(wing).toHaveTextContent("1 to settle");
+  await userEvent.click(wing);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Confirm Root height" })
+  );
+  expect(set).toHaveBeenCalledWith("0");
+
+  await userEvent.click(screen.getByRole("button", { name: /^Fin/ }));
+  await userEvent.click(screen.getByPlaceholderText("Not set"));
+  expect(restore).not.toHaveBeenCalled();
+  await userEvent.tab();
+  expect(restore).toHaveBeenCalledOnce();
+});

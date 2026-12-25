@@ -15,6 +15,12 @@ export interface Field {
   value: string;
   hint: string;
   error?: string;
+  /** A starting value that is drawn but still waits to be confirmed. */
+  estimate?: boolean;
+  /** Source of the starting value. */
+  cite?: string;
+  /** Drops the typed value and goes back to the starting one. */
+  restore?: () => void;
   set: (raw: string) => void;
 }
 export interface Section {

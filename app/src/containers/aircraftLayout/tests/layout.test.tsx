@@ -48,7 +48,7 @@ test("a fuselage follows the chosen length and disappears when its width is clea
   expect(result.current.scene.body).toBeUndefined();
 });
 test("a confirmed wing reacts to a different span and invalid rigging", () => {
-  const { result, store, fill } = setup();
+  const { result, store, part, fill } = setup();
   act(() => {
     store.set(a.mtowLbAtom, 2500);
     store.set(a.aspectRatioAtom, 8.2);
@@ -61,6 +61,11 @@ test("a confirmed wing reacts to a different span and invalid rigging", () => {
     store.set(a.wingTwistDegAtom, -2);
     store.set(layoutInputsAtom, { leDistanceM: 2.1 });
   });
+  const height = () => part("wing").fields.find((f) => f.id === "y")!;
+  expect(result.current.scene.wing!.y).toBe(0);
+  expect(height()).toMatchObject({ value: "0", estimate: true });
+  act(() => height().set(height().value));
+  expect(height()).toMatchObject({ value: "0", estimate: false });
   fill("wing", { y: "-.3" });
   const wing = result.current.scene.wing!;
   const plan = store.get(resolvedPlanformAtom)!;
@@ -75,7 +80,7 @@ test("a confirmed wing reacts to a different span and invalid rigging", () => {
   expect(result.current.scene.wing).toBeUndefined();
 });
 test("historical dimensions require a committed selection and never size another model", () => {
-  const { store, result, fill } = setup();
+  const { store, result, part, fill } = setup();
   act(() => {
     store.set(a.engineCountAtom, 2);
     store.set(a.selectedEngineAtom, {
@@ -106,8 +111,8 @@ test("historical dimensions require a committed selection and never size another
       rpm: 2750,
     })
   );
-  expect(result.current.scene.engines).toBeUndefined();
-  expect(result.current.scene.prop).toBeUndefined();
+  expect(result.current.scene.engines?.[0].size[0]).toBeCloseTo(0.687);
+  expect(part("engines").fields.at(-1)).toMatchObject({ estimate: true });
 });
 test("a row accepts individual offsets and rejects incomplete or impossible seats", () => {
   const { store, fill, result } = setup();

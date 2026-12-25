@@ -8,7 +8,7 @@ import {
   propellerInertiaSlugFt2,
 } from "../../../../compute/propulsion";
 import { getCalculationClient } from "../../../../api/client";
-import { estimatePropellerDiameter } from "../../../../containers/performance/takeOff/propellerSizing";
+import { estimatePropellerDiameter } from "../../../../domain/propellerSizing";
 import {
   densityAt,
   KNOT_TO_FPS,

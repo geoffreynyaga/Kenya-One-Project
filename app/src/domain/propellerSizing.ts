@@ -3,7 +3,7 @@ import {
   KNOT_TO_FPS,
   M_PER_FT,
   SPEED_OF_SOUND_MPS,
-} from "../../../domain/constants";
+} from "./constants";
 
 const POWER_DIAMETER_FACTOR_IN = {
   twoBlade: 20.4,
