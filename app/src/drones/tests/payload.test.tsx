@@ -1,9 +1,12 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { dragBuildup } from "../model/dragBuildup";
+import { evaluate } from "../model/evaluate";
 import { payloadPlan } from "../model/payloadFields";
 import { missionConflicts, openSteps } from "../model/requirements";
 import { setStudyStore } from "../storage/studyStore";
+import { FLYING_WING } from "./fixtures";
 import { renderDrones, testStudy } from "./renderDrones";
 
 afterEach(() => setStudyStore(null));
@@ -64,6 +67,48 @@ test("later phases stay unknown until the event is entered", () => {
 test("an empty flight asks for no load size", () => {
   const { draft } = testStudy({ payloadMass: "0", payloadEvent: "retain" });
   expect(openSteps(draft)).not.toContain("payload");
+});
+
+test("switching to No payload clears payload drag, fit checks and inputs", async () => {
+  const user = userEvent.setup();
+  const study = testStudy({
+    ...FLYING_WING,
+    payloadMass: "2",
+    payloadEvent: "deliver",
+    deliveredMass: "2",
+    mount: "belly",
+  });
+  const { rows } = renderDrones("/payload", study);
+  await user.click(await screen.findByRole("button", { name: "No payload" }));
+  expect(
+    await screen.findByText(/This aircraft carries no payload/)
+  ).toBeVisible();
+  expect(screen.queryByLabelText(/Payload at launch/)).toBeNull();
+
+  await vi.waitFor(() => {
+    const next = rows.get(study.id)!.draft;
+    expect(next.choices.payloadMass).toBe("0");
+    expect(next.choices.payloadEvent).toBe("retain");
+    expect(next.choices.deliveredMass).toBeUndefined();
+    expect(openSteps(next).has("payload")).toBe(false);
+    const drag = dragBuildup(next);
+    expect(drag.status).toBe("ok");
+    if (drag.status === "ok") {
+      expect(drag.items.some(({ id }) => id === "external-payload")).toBe(false);
+    }
+    const result = evaluate(next);
+    expect(result.status).toBe("ok");
+    if (result.status === "ok") {
+      expect(result.evidence.some(({ id }) => id === "payload-fit")).toBe(
+        false
+      );
+    }
+  });
+
+  await user.click(screen.getByRole("button", { name: "Carries a payload" }));
+  expect(
+    await screen.findByRole("textbox", { name: /^Payload at launch/ })
+  ).toBeVisible();
 });
 
 const COMPLETE = {

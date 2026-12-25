@@ -114,6 +114,7 @@ export const LAUNCH_MARGIN = 1.1;
 
 /** Whether the payload box goes inside, judged on necessary limits only. */
 function payloadFit(draft: Draft): EvidenceItem | null {
+  if (!payloadPlan(draft).carriesLoad) return null;
   const sides = envelopeMm(draft);
   if (!sides || readChoice(draft, MOUNT) !== "internal") return null;
   const [length, width, height] = sides.map((side) => side / 1000);
