@@ -115,12 +115,12 @@ test("overlapping propellers are moved apart from Equipment", async () => {
   const user = userEvent.setup();
   const choices = { ...FLYING_WING, ...TILT, lift: "separate" };
   const { draft } = testStudy(choices);
-  const parts = equipment(draft, geometryOf(draft), null);
+  const parts = equipment(draft, geometryOf(draft), solved(draft));
   const drive = parts.find(({ id }) => id === "motor0")!;
   const lift = parts.find(({ id }) => id === "lift0")!;
   const study = testStudy({
     ...choices,
-    ...placement("lift0", [lift.point[0], drive.point[1], lift.point[2]]),
+    ...placement("lift0", [drive.point[0], drive.point[1], lift.point[2]]),
   });
   const { rows } = renderDrones("/equipment", study);
   await screen.findByText(/Propellers overlap/);
@@ -423,6 +423,39 @@ test("Motors falls back to initial sizing estimated MTOW when mission weights ha
     .getAllByRole("option")
     .map((option) => option.textContent ?? "");
   expect(texts.some((text) => text.includes("est. MTOW"))).toBe(true);
+});
+
+test("suggested lift booms centre on the longitudinal CG and move with it", () => {
+  const cleanSurvey = Object.fromEntries(
+    Object.entries(survey).filter(([key]) => !key.startsWith("equipment.lift"))
+  );
+  const base = draftOf(cleanSurvey);
+  const geometry = geometryOf(base);
+  const result = solved(base);
+  const parts = equipment(base, geometry, result);
+  const nonLift = parts.filter(({ kind }) => kind !== "lift");
+  const totalKg = nonLift.reduce((sum, part) => sum + part.kg!, 0);
+  const cgX =
+    nonLift.reduce((sum, part) => sum + part.point[0] * part.kg!, 0) / totalKg;
+  const [front, rear] = boomPairs(parts)[0].map(({ point }) => point);
+  expect((front[0] + rear[0]) / 2).toBeCloseTo(cgX, 5);
+
+  // Move the battery 150 mm forward and check that the boom centre follows CG.
+  const battery = parts.find(({ id }) => id === "battery")!;
+  const shifted = writeChoices(base, {
+    "equipment.battery.x": String((battery.point[0] - 0.15) * 1000),
+  });
+  const shiftedParts = equipment(shifted, geometry, result);
+  const shiftedNonLift = shiftedParts.filter(({ kind }) => kind !== "lift");
+  const shiftedCgX =
+    shiftedNonLift.reduce((sum, part) => sum + part.point[0] * part.kg!, 0) /
+    shiftedNonLift.reduce((sum, part) => sum + part.kg!, 0);
+  expect(shiftedCgX).toBeLessThan(cgX);
+  const [shiftedFront, shiftedRear] = boomPairs(shiftedParts)[0].map(
+    ({ point }) => point
+  );
+  expect((shiftedFront[0] + shiftedRear[0]) / 2).toBeCloseTo(shiftedCgX, 5);
+  expect(shiftedFront[0]).toBeLessThan(front[0]);
 });
 
 test("a hover estimate looks unresolved until it is confirmed", async () => {
