@@ -404,6 +404,7 @@ export const SECTIONS: { title: string; entries: Entry[] }[] = [
         "  The same three entries exist for battery, payload, computer, receiver, companion, powerboard, systems,",
         "  structure, left and right (the servos), motor0 to motor3, esc0 to esc3 and lift0 to lift3.",
         "  With lift tilt they are tilt0, tilt1, tiltEsc0, tiltEsc1, lift1 and lift3.",
+        "  A front lift motor has no y. It takes the y of the rear one on its boom: lift1 on the left, lift3 on the right.",
         "  A load under the body is payloadBelly, and one under the wings is payloadLeft and payloadRight.",
         "  Leave them all out unless the person gave positions. The app suggests a layout to confirm.",
       ]),

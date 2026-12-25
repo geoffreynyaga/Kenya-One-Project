@@ -129,10 +129,34 @@ test("overlapping propellers are moved apart from Equipment", async () => {
   );
   await vi.waitFor(() =>
     expect(rows.get(study.id)?.draft.choices).not.toHaveProperty([
-      "equipment.lift0.y",
+      "equipment.lift1.y",
     ])
   );
   expect(screen.queryByText(/Propellers overlap/)).toBeNull();
+});
+
+test("both motors of a boom stay the same distance out", () => {
+  const across = (draft: Draft) =>
+    boomPairs(equipment(draft, geometryOf(draft), null)).map((pair) =>
+      pair.map(({ point }) => point[1])
+    );
+  const moved = {
+    ...placement("lift1", [0.8, -0.9, 0.04]),
+    ...placement("lift3", [0.8, 0.9, 0.04]),
+  };
+  const saved = [
+    [-0.9, -0.9],
+    [0.9, 0.9],
+  ];
+  expect(across(draftOf({ ...VTOL, hardwareId: KIT, ...moved }))).toEqual(saved);
+  expect(across(draftOf({ ...TILT, ...moved }))).toEqual(saved);
+  // A front position saved on its own by an older study.
+  expect(
+    across(draftOf({ ...TILT, ...moved, "equipment.tilt0.y": "-630.75" }))
+  ).toEqual(saved);
+  expect(
+    across(draftOf({ ...TILT, ...placement("tilt0", [-0.3, -0.7, 0]) }))[0]
+  ).toEqual([-0.7, -0.7]);
 });
 
 test("the tilting pair is picked on Layout and only named on Equipment", async () => {

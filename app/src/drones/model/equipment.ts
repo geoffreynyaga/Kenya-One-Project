@@ -96,7 +96,19 @@ export interface Part {
 }
 export const coordinate = z.number().finite();
 export const axisKeys = ["x", "y", "z"] as const;
-export const keyFor = (id: string, axis: string) => `equipment.${id}.${axis}`;
+/** The rear lift motor on the same boom as each front one. */
+const BOOM_REAR: Record<string, string> = {
+  lift0: "lift1",
+  tilt0: "lift1",
+  lift2: "lift3",
+  tilt1: "lift3",
+};
+/**
+ * The entry that holds one measure of a part. Both motors of a lift boom share
+ * the rear one's distance out, so the boom always runs straight fore and aft.
+ */
+export const keyFor = (id: string, axis: string) =>
+  `equipment.${(axis === "y" && BOOM_REAR[id]) || id}.${axis}`;
 export const placement = (id: string, point: Point) =>
   Object.fromEntries(
     axisKeys.map((axis, i) => [keyFor(id, axis), toText(point[i] * 1000, 2)])
@@ -501,23 +513,30 @@ export function equipment(
       reach,
       [inner, half]
     );
-    // Without a clear place along the wing, the front pair goes further ahead.
-    const ahead = drives
-      .filter(
-        (part) =>
-          Math.abs(Math.abs(part.point[1]) - out) <
-          reach + drawnRadius(part) - 1e-9
-      )
-      .map((part) => part.point[0] - (drawnSize(part)?.[0] ?? 0) / 2000);
-    const foremost = Math.min(...ahead) - reach;
     const carried = { boomMm, boomMaterial };
     for (let i = 0; i < LIFT_ROTORS; i++) {
       const side = i < 2 ? -1 : 1;
       const inFront = i % 2 === 0;
       const sideName = side < 0 ? "left" : "right";
-      const edges = [out - radius, out + radius].map(
-        (y) => wingAt(Math.min(half, Math.max(0, y)), inFront ? 0 : 1)[0]
+      const entry = readText(
+        draft.choices[keyFor(side < 0 ? "lift1" : "lift3", "y")] ?? "",
+        coordinate
       );
+      const y = entry.status === "ok" ? entry.value / 1000 : side * out;
+      const beside = Math.min(half, Math.abs(y));
+      const edges = [beside - radius, beside + radius].map(
+        (at) => wingAt(Math.min(half, Math.max(0, at)), inFront ? 0 : 1)[0]
+      );
+      // Without a clear place along the wing, the front pair goes further ahead.
+      const foremost =
+        Math.min(
+          ...drives
+            .filter(
+              (part) =>
+                Math.abs(part.point[1] - y) < reach + drawnRadius(part) - 1e-9
+            )
+            .map((part) => part.point[0] - (drawnSize(part)?.[0] ?? 0) / 2000)
+        ) - reach;
       const x = inFront
         ? Math.min(
             foremost,
@@ -526,14 +545,14 @@ export function equipment(
             foreplane ? behind(foreplane) + reach : Infinity
           )
         : Math.max(...edges) + reach;
-      const boomZ = wingAt(out, 0)[2];
+      const boomZ = wingAt(beside, 0)[2];
       if (tilts && inFront) {
         add(
           "tilt" + (i < 2 ? 0 : 1),
           `Tilting motor, front ${sideName}`,
           "motor",
           "Propulsion",
-          [x, side * out, boomZ],
+          [x, y, boomZ],
           driveShare,
           {
             ...carried,
@@ -547,7 +566,7 @@ export function equipment(
           "esc",
           "Propulsion",
           // Beside the boom, which runs through the wing.
-          wingAt(side * (out - 0.05), 0.4),
+          wingAt(side * Math.max(0, beside - 0.05), 0.4),
           359 / 1201 / motors
         );
         continue;
@@ -559,7 +578,7 @@ export function equipment(
         "Lift rotors",
         [
           x,
-          side * out,
+          y,
           boomZ + ((boomMm ?? 0) + liftShown.sizeMm[2]) / 2000,
         ],
         1 / liftMotors(draft),
