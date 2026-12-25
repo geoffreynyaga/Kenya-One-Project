@@ -11,7 +11,7 @@ import { need, needShare } from "../../model/inputs";
 import {
   hasLiftRotors,
   LIFT_ID,
-  LIFT_ROTORS,
+  liftMotors,
   LIFT_SYSTEMS,
   thrustToWeight,
 } from "../../model/liftSystem";
@@ -70,7 +70,7 @@ interface Comparison {
   flown: Row[];
 }
 
-/** The app leaves both blank, so these come from its complete designs. */
+/** The values its complete designs use, which are also its estimates. */
 const PACK = { usableShare: "80", packEfficiency: "95" };
 
 /** Diamond packs, which Foxtech sells for the Baby Shark. */
@@ -224,7 +224,7 @@ export function weigh() {
               needShare(preview, SUBSYSTEMS_SHARE) +
               needShare(preview, PROPULSION_SHARE)) +
           need(preview, AVIONICS_MASS) +
-          (hasLiftRotors(preview) ? LIFT_ROTORS * lift.kg : 0),
+          (hasLiftRotors(preview) ? liftMotors(preview) * lift.kg : 0),
       });
     if (known?.frameKg)
       frame.push({

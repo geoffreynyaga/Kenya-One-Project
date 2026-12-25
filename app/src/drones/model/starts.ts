@@ -39,6 +39,8 @@ import {
   AUXILIARY_POWER,
   CLIMB_RATE,
   HEADWIND,
+  HOVER_FM,
+  HOVER_TIME_S,
   PACK_POWER,
   RESERVE_SHARE,
 } from "./energyFields";
@@ -62,7 +64,12 @@ import {
 } from "./referenceAirframes";
 import { LAYOUT, MATERIAL_ID } from "./layoutFields";
 import { coveringOf } from "./materials";
-import { hasLiftRotors } from "./liftSystem";
+import {
+  benchFigureOfMerit,
+  hasLiftRotors,
+  LIFT_SYSTEMS,
+  selectedLift,
+} from "./liftSystem";
 import { SPAN_LIMIT } from "./limitFields";
 import { hasPhase, phasesOf, PROFILE, ROLE } from "./missionFields";
 import {
@@ -89,10 +96,12 @@ import { METHOD, REACH } from "./searchFields";
 import {
   AVIONICS_MASS,
   CRUISE_SPEED,
+  PACK_EFFICIENCY,
   PROPULSION_SHARE,
   SIZING_FIELDS,
   STRUCTURE_SHARE,
   SUBSYSTEMS_SHARE,
+  USABLE_SHARE,
 } from "./sizingFields";
 import {
   LOAD_FACTOR,
@@ -266,6 +275,9 @@ function startPayload(fill: Filler) {
   );
 }
 
+/** Up to 15 m at 2.5 m/s, down to 6 m at 1.5 m/s, then to the ground at 0.5. */
+const HOVER_START_S = 15 / 2.5 + 9 / 1.5 + 6 / 0.5;
+
 function startFlight(fill: Filler) {
   const byHand = readChoice(fill.draft, LAUNCH) === "hand";
   // Keane's drones take off at 16 m/s, cruise at 25 and climb at 5.
@@ -315,7 +327,33 @@ function startFlight(fill: Filler) {
     fill.choose(BOOM_MATERIAL, "carbon", tube);
     fill.put(BOOM_OUTER, 22, tube);
     fill.put(BOOM_WALL, 1.4, tube);
+    fill.put(
+      HOVER_TIME_S,
+      HOVER_START_S,
+      "Climb to 15 m and land from there at ArduPilot's default speeds. Add any time you hold position"
+    );
+    const lift = selectedLift(fill.draft);
+    const tested = (lift ? [lift] : LIFT_SYSTEMS).map(benchFigureOfMerit);
+    fill.put(
+      HOVER_FM,
+      Math.round(
+        (100 * tested.reduce((sum, merit) => sum + merit, 0)) / tested.length
+      ),
+      lift
+        ? `From the bench test of ${lift.name}`
+        : "Average of the lift motor bench tests here"
+    );
   }
+  fill.put(
+    USABLE_SHARE,
+    80,
+    "Usual practice is to land with 20% left. Check the cell maker's limit"
+  );
+  fill.put(
+    PACK_EFFICIENCY,
+    95,
+    "Rule of thumb, not a published figure. Replace it with the pack's test data"
+  );
   SIZING_FIELDS.forEach((field) => {
     if (field.start !== undefined)
       fill.put(field, Number(field.start), field.cite ?? "");

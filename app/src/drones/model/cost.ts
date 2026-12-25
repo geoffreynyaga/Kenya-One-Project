@@ -45,7 +45,7 @@ export const COST_LIFT = field(
   "VTOL lift system",
   "USD",
   nonNeg,
-  "All four lift motors, controllers, propellers, and booms."
+  "Lift motors, controllers, propellers, and booms."
 );
 export const COST_AVIONICS = field(
   "costAvionicsUsd",

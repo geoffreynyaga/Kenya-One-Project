@@ -1,7 +1,12 @@
 import { SECTIONS_FORMAT } from "./bodySections";
 import { counts, changeDriveCount } from "./powerSystem";
 import { HARDWARE } from "./hardware";
-import { hasLiftRotors, LIFT_ID, LIFT_SYSTEMS } from "./liftSystem";
+import {
+  hasLiftRotors,
+  LIFT_ID,
+  LIFT_SYSTEMS,
+  tiltsFront,
+} from "./liftSystem";
 import { geometryOf } from "./designFields";
 import {
   axisKeys,
@@ -64,18 +69,22 @@ function proposalFields(draft: Draft): FieldSpec[] {
   );
   return [
     ...fieldsOf(draft),
-    {
-      id: "motorCount",
-      kind: "choice",
-      step: "equipment",
-      label: "Motor count",
-      hint: "Number of forward drives. Changing count can reset affected mounting positions.",
-      options: counts.map((value) => ({
-        value,
-        label: value,
-        note: "Forward drives",
-      })),
-    },
+    ...(tiltsFront(draft)
+      ? []
+      : [
+          {
+            id: "motorCount",
+            kind: "choice" as const,
+            step: "equipment" as const,
+            label: "Motor count",
+            hint: "Number of forward drives. Changing count can reset affected mounting positions.",
+            options: counts.map((value) => ({
+              value,
+              label: value,
+              note: "Forward drives",
+            })),
+          },
+        ]),
     {
       id: "hardwareId",
       kind: "choice",
@@ -95,7 +104,7 @@ function proposalFields(draft: Draft): FieldSpec[] {
             kind: "choice" as const,
             step: "equipment" as const,
             label: "Lift motors",
-            hint: "Motor, propeller and controller at each of the four lift positions. They share the battery of the power system.",
+            hint: "Motor, propeller and controller at each position that only lifts: four with separate lift rotors, the rear two when the front pair tilts. They share the battery of the power system.",
             options: LIFT_SYSTEMS.map(({ id, name, test }) => ({
               value: id,
               label: name,

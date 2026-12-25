@@ -5,9 +5,10 @@ import { cgLimits, cgKeys, clashes } from "./packaging";
 import { installedPower } from "./powerSystem";
 import {
   hasLiftRotors,
-  LIFT_ROTORS,
   liftChecks,
+  liftMotors,
   selectedLift,
+  tiltsFront,
 } from "./liftSystem";
 import { GRAVITY_MPS2, SECONDS_PER_HOUR } from "../../domain/constants";
 import { altitudeProfile } from "./altitudeFields";
@@ -25,6 +26,7 @@ import {
   type Failed,
 } from "./inputs";
 import { landingOf, LAUNCH } from "./launchFields";
+import { selectedHardware } from "./hardware";
 import { envelopeMm, MOUNT, payloadPlan } from "./payloadFields";
 import type { MassItem } from "./sizing";
 import {
@@ -224,6 +226,15 @@ function unchecked(draft: Draft, gaps: string[]): EvidenceItem[] {
           ),
         ]
       : []),
+    ...(tiltsFront(draft) && !selectedHardware(draft)
+      ? [
+          item(
+            "tilting-motors",
+            "Thrust of the tilting motors",
+            "Choose a power system on Equipment. The front pair is part of it"
+          ),
+        ]
+      : []),
     ...(gaps.includes("Takeoff run")
       ? [
           item(
@@ -275,7 +286,7 @@ export function evaluateFlight(
   const propulsion = installed ? 0 : needShare(draft, PROPULSION_SHARE);
   const free = 1 - structure - subsystems - propulsion;
   const lift = selectedLift(draft);
-  const liftKg = lift ? LIFT_ROTORS * lift.kg : 0;
+  const liftKg = lift ? liftMotors(draft) * lift.kg : 0;
   const fixedKg =
     payloadKg + avionicsKg + (installed?.driveKg ?? 0) + liftKg;
   const tooHeavy: Failed = {
@@ -353,7 +364,12 @@ export function evaluateFlight(
     ),
     ...liftEvidence(draft, energy, stallKmh),
     ...(lift
-      ? liftChecks(lift, installed?.kit ?? null, takeoffKg).map(
+      ? liftChecks(
+          lift,
+          installed?.kit ?? null,
+          takeoffKg,
+          tiltsFront(draft)
+        ).map(
           ({ passed, ...check }): EvidenceItem => ({
             ...check,
             finding: passed ? "met" : "not-met",
@@ -427,14 +443,13 @@ export function checkAssembly(
     });
     const loads = [parts, equipment(draft, geometry, result, true)];
     const x = loads.map(balance);
-    const lift = selectedLift(draft);
-    if (lift && draft.choices.equipmentSetup === setupId(draft)) {
+    if (selectedLift(draft) && draft.choices.equipmentSetup === setupId(draft)) {
       const density = densityKgM3(altitudeProfile(draft).elevationM ?? 0);
       const infeasible = loads.some((load, i) => {
         const cg = x[i];
         if (!cg) return false;
         const mass = load.reduce((sum, part) => sum + part.kg!, 0);
-        return hoverBalance(load, cg, mass, density, lift.test.thrustKg).status === "infeasible";
+        return hoverBalance(load, cg, mass, density).status === "infeasible";
       });
       if (infeasible)
         evidence.push({

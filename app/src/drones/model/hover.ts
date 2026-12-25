@@ -4,6 +4,13 @@ import type { Surface } from "./designFields";
 import type { Point } from "./mesh";
 import { sectionAt } from "./vortexLattice";
 
+/** Whether a part holds the aircraft up in a hover. */
+export const liftsInHover = ({ kind, tilts }: Pick<Part, "kind" | "tilts">) =>
+  kind === "lift" || Boolean(tilts);
+
+const hoverRotorsOf = (parts: Part[]) =>
+  parts.filter((part) => liftsInHover(part) && part.propDiameterMm);
+
 export interface HoverRotor {
   id: string;
   /** What this rotor carries in a still hover, in kilograms of force. */
@@ -49,7 +56,7 @@ function solve3(a: number[][], b: number[]): number[] | null {
 }
 
 /**
- * Minimum-norm shares s_i in [0, upper] satisfying:
+ * Minimum-norm shares s_i in [0, upper_i] satisfying:
  *   sum(s_i) = 1,  sum(s_i * u_i) = uc,  sum(s_i * v_i) = vc.
  * Uses the smooth convex 3-variable dual when box bounds are active.
  */
@@ -58,10 +65,10 @@ function solveShares(
   v: number[],
   uc: number,
   vc: number,
-  upper: number
+  upper: number[]
 ): number[] | null {
   const n = u.length;
-  if (n * upper < 1 - 1e-10) return null;
+  if (upper.reduce((sum, limit) => sum + limit, 0) < 1 - 1e-10) return null;
   let suu = 0;
   let svv = 0;
   let suv = 0;
@@ -75,13 +82,13 @@ function solveShares(
   const au = (svv * uc - suv * vc) / det;
   const av = (suu * vc - suv * uc) / det;
   const free = u.map((_, i) => 1 / n + au * u[i] + av * v[i]);
-  if (free.every((s) => s >= -1e-11 && s <= upper + 1e-11))
-    return free.map((s) => clamp(s, 0, upper));
+  if (free.every((s, i) => s >= -1e-11 && s <= upper[i] + 1e-11))
+    return free.map((s, i) => clamp(s, 0, upper[i]));
 
-  const psi = (z: number) => {
+  const psi = (z: number, limit: number) => {
     if (z <= 0) return 0;
-    if (z < upper) return 0.5 * z * z;
-    return upper * z - 0.5 * upper * upper;
+    if (z < limit) return 0.5 * z * z;
+    return limit * z - 0.5 * limit * limit;
   };
   const evalDual = (lam: [number, number, number]) => {
     let value = -(lam[0] + lam[1] * uc + lam[2] * vc);
@@ -92,10 +99,10 @@ function solveShares(
     let g2 = -vc;
     for (let i = 0; i < n; i++) {
       const z = lam[0] + lam[1] * u[i] + lam[2] * v[i];
-      const s = clamp(z, 0, upper);
+      const s = clamp(z, 0, upper[i]);
       shares[i] = s;
-      active[i] = z > 0 && z < upper;
-      value += psi(z);
+      active[i] = z > 0 && z < upper[i];
+      value += psi(z, upper[i]);
       g0 += s;
       g1 += s * u[i];
       g2 += s * v[i];
@@ -153,19 +160,16 @@ function solveShares(
 
 /**
  * Full hover balance check: solves total thrust and both pitch and roll
- * moments together, requiring non-negative thrust on every rotor and, when
- * `maxThrustKg` is given, keeping every rotor within its available thrust.
+ * moments together, requiring non-negative thrust on every rotor and keeping
+ * each one within its bench thrust where that is known.
  */
 export function hoverBalance(
   parts: Part[],
   cg: Point,
   massKg: number,
-  density: number,
-  maxThrustKg?: number
+  density: number
 ): HoverReading {
-  const rotors = parts.filter(
-    ({ kind, propDiameterMm }) => kind === "lift" && propDiameterMm
-  );
+  const rotors = hoverRotorsOf(parts);
   if (rotors.length < 3 || massKg <= 0 || density <= 0)
     return { status: "open" };
   const meanX =
@@ -204,12 +208,14 @@ export function hoverBalance(
       };
     });
 
-  const limit =
-    maxThrustKg !== undefined ? maxThrustKg / massKg : Number.POSITIVE_INFINITY;
-  const bounded = solveShares(u, v, uc, vc, limit);
+  const unlimited = rotors.map(() => Number.POSITIVE_INFINITY);
+  const limits = rotors.map(({ benchKg }, i) =>
+    benchKg ? benchKg / massKg : unlimited[i]
+  );
+  const bounded = solveShares(u, v, uc, vc, limits);
   if (bounded) return { status: "ok", rotors: toRotors(bounded) };
-  if (Number.isFinite(limit)) {
-    const nonnegative = solveShares(u, v, uc, vc, Number.POSITIVE_INFINITY);
+  if (limits.some(Number.isFinite)) {
+    const nonnegative = solveShares(u, v, uc, vc, unlimited);
     if (nonnegative)
       return {
         status: "infeasible",
@@ -230,10 +236,9 @@ export function hoverRotors(
   parts: Part[],
   cg: Point,
   massKg: number,
-  density: number,
-  maxThrustKg?: number
+  density: number
 ): HoverRotor[] | null {
-  const reading = hoverBalance(parts, cg, massKg, density, maxThrustKg);
+  const reading = hoverBalance(parts, cg, massKg, density);
   return reading.status === "ok" ? reading.rotors : null;
 }
 
@@ -303,9 +308,7 @@ function signedWingDist(
 
 /** Distances that set the boom length and plan-view clearances, seen from above. */
 export function rotorArms(parts: Part[], wing: Surface): RotorArm[] {
-  const rotors = parts.filter(
-    ({ kind, propDiameterMm }) => kind === "lift" && propDiameterMm
-  );
+  const rotors = hoverRotorsOf(parts);
   const outline = wingOutline(wing);
   return rotors.map(({ id, point: [x, y], propDiameterMm }) => {
     const { x: front, chord } = sectionAt(wing, Math.abs(y));

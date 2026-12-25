@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Body, Surface } from "./designFields";
 import type { Part } from "./equipment";
+import { liftsInHover } from "./hover";
 import {
   readChoice,
   readNumber,
@@ -174,8 +175,10 @@ const EPS = 1e-9;
  * reflected onto the positive half-span so both sides stay clear and symmetric.
  */
 const edgesOf = (parts: Part[], kinds: Part["kind"][]): [number, number][] =>
-  parts.flatMap(({ kind, point: [, y], sizeMm, estimate, boomMm }) => {
-    const width = kind === "lift" ? boomMm : (sizeMm ?? estimate?.sizeMm)?.[1];
+  parts.flatMap(({ kind, point: [, y], sizeMm, estimate, boomMm, tilts }) => {
+    const width = liftsInHover({ kind, tilts })
+      ? boomMm
+      : (sizeMm ?? estimate?.sizeMm)?.[1];
     if (!kinds.includes(kind) || !width) return [];
     const halfWidth = width / 2 / MM_PER_M;
     const low = y - halfWidth;

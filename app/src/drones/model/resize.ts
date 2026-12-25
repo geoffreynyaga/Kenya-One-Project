@@ -12,10 +12,35 @@ import {
 import { axisKeys } from "./equipment";
 import { clearChoice, isLocked, readNumber, toText } from "./fields";
 import { cgKeys } from "./packaging";
+import { referenceDimensions, referenceFuselage } from "./referenceAirframes";
 import type { Starts } from "./starts";
 import type { Draft } from "./study";
 
 const POSITION = new RegExp(`^equipment\\..+\\.[${axisKeys.join("")}]$`);
+
+const positionsIn = (draft: Draft) =>
+  Object.keys(draft.choices).filter((id) => POSITION.test(id));
+
+/**
+ * The study without the real aircraft it started from. Its published sizes and
+ * the part positions that went with them become estimates from the mission.
+ * Entries a person changed or locked stay.
+ */
+export function sizeFromMission(draft: Draft): Draft {
+  const copied = [...(referenceDimensions(draft) ?? [])]
+    .filter(([{ id }, { value }]) => draft.choices[id] === toText(value, 8))
+    .map(([{ id }]) => id);
+  const body = referenceFuselage(draft)
+    ? [BODY_SHAPE.id, BODY_SECTIONS.id]
+    : [];
+  const next = [...copied, ...body, ...positionsIn(draft)]
+    .filter((id) => !isLocked(draft, id))
+    .reduce(clearChoice, draft);
+  return {
+    ...next,
+    choices: { ...next.choices, referenceAirframe: "mission" },
+  };
+}
 
 const wingLengths = (draft: Draft) => [
   SPAN,
@@ -50,10 +75,7 @@ export function resizeWing(
     // The shape is in shares of the size, so it holds at any size.
     .filter(({ id }) => id !== BODY_SHAPE.id && id !== BODY_SECTIONS.id)
     .map(({ id }) => id);
-  const positions = Object.keys(draft.choices).filter((id) =>
-    POSITION.test(id)
-  );
-  let next = [...follows, ...positions]
+  let next = [...follows, ...positionsIn(draft)]
     .filter((id) => !isLocked(draft, id))
     .reduce(clearChoice, draft);
 

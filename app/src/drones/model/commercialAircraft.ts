@@ -47,7 +47,7 @@ const TILT = {
   lift: "tilt",
   motors: "2",
   drawn:
-    "The real one has a third motor at the back for lifting only, which is not drawn here.",
+    "The real one has a single lift motor at the back. Here there is one behind each side of the wing.",
 } as const;
 
 const MUGIN = "https://www.muginuav.com/product/";
@@ -388,8 +388,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     id: "arace-griffin-pro",
     name: "ARACE Griffin Pro",
     ...TILT,
-    drawn:
-      "The real one has two more rotors behind the wing for lifting only, which are not drawn here.",
+    drawn: undefined,
     spanM: 2.13,
     takeoffKg: 8.5,
     payloadKg: 1.9,
@@ -419,7 +418,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     name: "ARACE Phoenix",
     ...TILT,
     drawn:
-      "The real one has a rear wing nearly as wide as the front one and two rotors behind the tilting pair for lifting only. Here it has a tailplane and the two tilting motors.",
+      "The real one has a rear wing nearly as wide as the front one and carries the two lift rotors on it. Here it has a tailplane, and the lift rotors stand behind the front wing.",
     spanM: 2.29,
     takeoffKg: 12.5,
     payloadKg: 2,
@@ -528,7 +527,7 @@ export const COMMERCIAL_AIRCRAFT: CommercialAircraft[] = [
     name: "T-Drones VA17",
     ...TILT,
     drawn:
-      "The real one has a V-tail and a third motor at the back for lifting only. Here it has a tailplane, a fin and the two tilting motors.",
+      "The real one has a V-tail and a single lift motor at the back. Here it has a tailplane, a fin and a lift motor behind each side of the wing.",
     spanM: 1.68,
     lengthM: 1.178,
     takeoffKg: 4.3,

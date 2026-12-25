@@ -2,17 +2,14 @@ import {
   isLocked,
   optionLabel,
   readChoice,
-  readNumber,
   readText,
   type ChoiceField,
   type NumberField,
 } from "./fields";
 import { LAUNCH } from "./launchFields";
-import { SPAN_LIMIT } from "./limitFields";
 import { BRIEF_ID, PROFILE, ROLE } from "./missionFields";
-import { envelopeMm, MOUNT, PAYLOAD_MASS, payloadPlan } from "./payloadFields";
+import { PAYLOAD_MASS } from "./payloadFields";
 import { OUTBOUND_KM, PACK, RETURN_KM } from "./rangeFields";
-import { AIRFRAMES } from "./referenceAirframes";
 import type { Draft } from "./study";
 import { REQUIRED_TIME, TIME_MEASURE, timeUnit } from "./timeFields";
 
@@ -115,30 +112,4 @@ export function briefSuggestions(draft: Draft): BriefSuggestion[] {
         .replace("wheeled takeoff", "wheels")
     );
   return suggestions;
-}
-
-/** Compare the published starting dimensions only. Passing these necessary
- * bounds does not establish clearance in the actual tapered body. */
-export function referenceOptions(draft: Draft) {
-  const limit = readNumber(draft, SPAN_LIMIT);
-  const load =
-    readChoice(draft, MOUNT) === "internal" && payloadPlan(draft).carriesLoad
-      ? envelopeMm(draft)
-      : null;
-  const options = AIRFRAMES.map((frame) => {
-    const reasons: string[] = [];
-    if (limit.status === "ok" && frame.span > limit.value)
-      reasons.push("The reference exceeds the span limit.");
-    if (load && (frame.width * 1000 < load[1] || frame.height * 1000 < load[2]))
-      reasons.push("The reference body is too narrow or shallow for the load.");
-    return { frame, reasons };
-  });
-  return {
-    options,
-    first: options
-      .filter((option) => !option.reasons.length)
-      .sort((a, b) => a.frame.span - b.frame.span)[0]?.frame,
-    limited: limit.status === "ok",
-    internal: load !== null,
-  };
 }

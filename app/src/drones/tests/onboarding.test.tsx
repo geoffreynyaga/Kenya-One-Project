@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { briefSuggestions, referenceOptions } from "../model/onboarding";
+import { briefSuggestions } from "../model/onboarding";
 import { setStudyStore } from "../storage/studyStore";
 import { renderDrones, testStudy } from "./renderDrones";
 
@@ -67,38 +67,6 @@ test("the guided route skips distance for a local flight without hiding the Rang
   expect(await screen.findByRole("link", { name: /^Range(, \d+ to (settle|fix))?$/ })).toBeVisible();
   await user.click(screen.getByRole("link", { name: "Altitude →" }));
   expect(screen.getByRole("link", { name: "← Mission" })).toBeVisible();
-});
-
-const load = {
-  mount: "internal",
-  payloadLength: "250",
-  payloadWidth: "200",
-  payloadHeight: "140",
-  payloadMass: "2",
-  payloadEvent: "retain",
-};
-
-test("a wider internal load starts on Decode-2 and an entered span is retained", async () => {
-  const user = userEvent.setup();
-  const study = testStudy({ ...load, span: "4" });
-  study.draft.locked = ["span"];
-  const { rows } = renderDrones("/layout", study);
-  await user.click(await screen.findByRole("radio", { name: /Conventional/ }));
-  expect(screen.getByLabelText("Starting geometry")).toHaveValue("decode2");
-  await waitFor(() => expect(rows.get(study.id)?.draft.choices.span).toBe("4"));
-  expect(rows.get(study.id)?.draft.locked).toEqual(["span"]);
-});
-
-test("span and internal load constraints can rule out every published starter", () => {
-  const study = testStudy({ ...load, spanLimit: "3" });
-  expect(referenceOptions(study.draft).first).toBeUndefined();
-  expect(
-    referenceOptions({ ...study.draft, provisional: ["spanLimit"] }).first?.id
-  ).toBe("decode2");
-  expect(
-    referenceOptions({ ...study.draft, provisional: ["payloadWidth"] }).first
-      ?.id
-  ).toBe("decode1");
 });
 
 test("a site distance is only the outbound leg, even on the same battery", () => {

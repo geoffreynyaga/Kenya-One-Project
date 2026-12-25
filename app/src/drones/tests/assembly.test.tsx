@@ -177,10 +177,7 @@ test("changing drive count keeps both revisions and requires a new layout check"
   const study = example();
   const user = userEvent.setup();
   const { rows } = renderDrones("/equipment", study);
-  await user.selectOptions(
-    await screen.findByRole("combobox", { name: "Motors" }),
-    "2"
-  );
+  await user.click(await screen.findByRole("radio", { name: "Twin" }));
   await waitFor(() =>
     expect(
       rows.get(study.id)?.revisions.map((r) => r.draft.choices.motorCount)

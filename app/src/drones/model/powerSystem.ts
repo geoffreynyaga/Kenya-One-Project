@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { selectedHardware } from "./hardware";
+import { LIFT_ROTORS, tiltsFront } from "./liftSystem";
 import type { Draft } from "./study";
 import { PACK_POWER } from "./energyFields";
 import { PROPULSION_SHARE, SPECIFIC_ENERGY } from "./sizingFields";
@@ -7,11 +8,15 @@ import type { FieldSpec } from "./fields";
 
 export const counts = ["1", "2", "3", "4"] as const;
 const countSchema = z.enum(counts);
+/** Motors that push in cruise. A tilting front pair takes their place. */
 export const motorCount = (draft: Draft) =>
-  Number(countSchema.safeParse(draft.choices.motorCount).data ?? "2");
+  tiltsFront(draft)
+    ? LIFT_ROTORS / 2
+    : Number(countSchema.safeParse(draft.choices.motorCount).data ?? "2");
 
 export function powerConflict(draft: Draft) {
   if (
+    !tiltsFront(draft) &&
     draft.choices.motorCount !== undefined &&
     (!countSchema.safeParse(draft.choices.motorCount).success ||
       draft.provisional.includes("motorCount"))

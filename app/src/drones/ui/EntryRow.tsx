@@ -49,7 +49,8 @@ export function EntryRow({
   const unresolved =
     reading.status !== "ok" &&
     !(field.optional && reading.status === "missing");
-  const waiting = unresolved && reading.status !== "invalid";
+  const waiting =
+    Boolean(start) || (unresolved && reading.status !== "invalid");
   const step = reach ? niceStep(Math.abs(reach) / 100) : 1;
 
   return (
@@ -98,7 +99,7 @@ export function EntryRow({
           placeholder="Not set"
           data-waiting={waiting}
           aria-invalid={reading.status === "invalid"}
-          aria-describedby={unresolved ? `${field.id}-status` : undefined}
+          aria-describedby={unresolved || start ? `${field.id}-status` : undefined}
           className={VALUE_INPUT}
         />
       </div>

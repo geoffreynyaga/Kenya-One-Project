@@ -1,6 +1,6 @@
 import { installedPower, motorCount } from "./powerSystem";
 import { hardwareChecks } from "./hardware";
-import { LIFT_ROTORS, selectedLift } from "./liftSystem";
+import { liftMotors, selectedLift, tiltsFront } from "./liftSystem";
 import {
   densityAt,
   GRAVITY_MPS2,
@@ -231,16 +231,22 @@ export function flightModel(draft: Draft): FlightModel | Failed {
   const hoverTime = readNumber(draft, HOVER_TIME_S);
   const hoverFm = readNumber(draft, HOVER_FM);
   const lift = selectedLift(draft);
+  const tilts = tiltsFront(draft);
   const isVtol =
     readChoice(draft, LAUNCH) === "vtol" || landingOf(draft) === "vertical";
   const hasHoverBudget =
     isVtol &&
     lift !== null &&
+    (!tilts || installed !== null) &&
     hoverTime.status === "ok" &&
     hoverTime.value > 0 &&
     hoverFm.status === "ok";
+  const discM2 = (diameterMm: number) => Math.PI * (diameterMm / 2000) ** 2;
   const hoverAreaM2 = lift
-    ? LIFT_ROTORS * Math.PI * (lift.propDiameterMm / 2000) ** 2
+    ? liftMotors(draft) * discM2(lift.propDiameterMm) +
+      (tilts && installed
+        ? motorCount(draft) * discM2(installed.kit.propDiameterMm)
+        : 0)
     : 0;
   const hoverDriveEfficiency =
     needShare(draft, MOTOR_EFFICIENCY) * needShare(draft, CONTROLLER_EFFICIENCY);

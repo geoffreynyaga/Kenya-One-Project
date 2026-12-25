@@ -4,6 +4,7 @@ import type { Geometry, Body } from "./designFields";
 import {
   balance,
   coordinate,
+  drawnSize,
   overlaps,
   setupId,
   type Part,
@@ -11,7 +12,7 @@ import {
 import { readChoice, readText } from "./fields";
 import { MOUNT } from "./payloadFields";
 import { stretchesHolding } from "./geometry";
-import { airframeHits } from "./propellerClearance";
+import { airframeHits, turns } from "./propellerClearance";
 import type { Draft } from "./study";
 import { readSpar, sparBox } from "./spar";
 
@@ -94,17 +95,50 @@ function discsMeet(a: Part, b: Part): string | null {
   if (!a.propDiameterMm || !b.propDiameterMm) return null;
   const reach = (a.propDiameterMm + b.propDiameterMm) / 2000;
   const [x, y, z] = a.point.map((at, i) => Math.abs(at - b.point[i]));
-  if (a.kind === "lift" && b.kind === "lift")
-    return Math.hypot(x, y) <= reach ? " from above" : null;
-  if (a.kind !== "lift" && b.kind !== "lift")
-    return Math.hypot(y, z) <= reach ? " in front view" : null;
-  // One disc lies flat and the other stands up, so compare the boxes they fill.
-  const [flat, upright] = a.kind === "lift" ? [a, b] : [b, a];
-  return y <= reach &&
-    x <= flat.propDiameterMm! / 2000 &&
-    z <= upright.propDiameterMm! / 2000
-    ? ""
-    : null;
+  for (const one of turns(a))
+    for (const other of turns(b)) {
+      if (one === "level" && other === "level") {
+        if (Math.hypot(x, y) <= reach) return " from above";
+      } else if (one === other) {
+        if (Math.hypot(y, z) <= reach) return " in front view";
+      } else {
+        // One disc lies flat and the other stands up, so compare the boxes they fill.
+        const [flat, upright] = one === "level" ? [a, b] : [b, a];
+        if (
+          y <= reach &&
+          x <= flat.propDiameterMm! / 2000 &&
+          z <= upright.propDiameterMm! / 2000
+        )
+          return "";
+      }
+    }
+  return null;
+}
+
+/** Pairs of propellers that meet as drawn, with estimated sizes included. */
+export const drawnDiscClashes = (parts: Part[]): Clash[] => {
+  const drawn = parts
+    .filter(({ invalid }) => !invalid)
+    .map((part) => ({
+      ...part,
+      sizeMm: drawnSize(part),
+      propDiameterMm: part.propDiameterMm ?? part.estimate?.propDiameterMm,
+    })) as Part[];
+  return drawn.flatMap((a, i) =>
+    drawn.slice(i + 1).flatMap((b) => discClash(a, b))
+  );
+};
+
+function discClash(a: Part, b: Part): Clash[] {
+  const view = discsMeet(a, b);
+  return view === null
+    ? []
+    : [
+        {
+          ids: [a.id, b.id],
+          message: `${a.name} and ${b.name} have overlapping propeller discs${view}.`,
+        },
+      ];
 }
 
 // Screen projected swept discs conservatively. Axial staggering requires a
@@ -161,12 +195,7 @@ export function clashes(
           ids: [a.id, b.id],
           message: a.name + " overlaps " + b.name + ".",
         });
-      const view = discsMeet(a, b);
-      if (view !== null)
-        issues.push({
-          ids: [a.id, b.id],
-          message: `${a.name} and ${b.name} have overlapping propeller discs${view}.`,
-        });
+      issues.push(...discClash(a, b));
     }
   }
   issues.push(...airframeHits(geometry, known));

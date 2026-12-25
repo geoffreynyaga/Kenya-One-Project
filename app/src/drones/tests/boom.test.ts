@@ -2,7 +2,6 @@ import { boomLoad, readBoom } from "../model/boom";
 import type { Part } from "../model/equipment";
 import { writeChoices } from "../model/fields";
 import type { RotorArm } from "../model/hover";
-import { LIFT_SYSTEMS } from "../model/liftSystem";
 import {
   bendingMpa,
   endLoad,
@@ -44,20 +43,24 @@ test("a wider tube of the same mass moves less", () => {
   );
 });
 
-test("the longest arm carries one motor at full thrust", () => {
+test("the motor that bends its boom the most sets the load", () => {
   const at = (id: string, x: number, y: number) =>
-    ({ id, kind: "lift", point: [x, y, 0] }) as Part;
+    ({ id, kind: "lift", benchKg: 1.5, point: [x, y, 0] }) as Part;
   const parts = [
     at("lift0", -0.25, -0.5),
     at("lift1", 0.55, -0.5),
     at("lift2", -0.25, 0.5),
     at("lift3", 0.55, 0.5),
   ];
-  const arms = [0.25, 0.3].map((armM) => ({ armM }) as RotorArm);
+  const arms = [0.25, 0.3].map(
+    (armM, i) => ({ id: `lift${i}`, armM }) as RotorArm
+  );
   const tube = { outerMm: 25, wallMm: 1.4, material: carbon };
-  const system = LIFT_SYSTEMS[0];
-  const load = boomLoad(tube, system, arms, parts);
-  expect(load.momentNm).toBeCloseTo(system.test.thrustKg * 9.80665 * 0.3, 2);
+  const load = boomLoad(tube, arms, parts);
+  expect(load.momentNm).toBeCloseTo(1.5 * 9.80665 * 0.3, 2);
+  const [front, ...others] = parts;
+  const uneven = boomLoad(tube, arms, [{ ...front, benchKg: 4 }, ...others]);
+  expect(uneven.momentNm).toBeCloseTo(4 * 9.80665 * 0.25, 2);
   expect(load.kg).toBeCloseTo(tubeKg(tube, 1.6), 10);
 });
 

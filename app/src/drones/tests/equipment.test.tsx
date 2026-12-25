@@ -18,6 +18,8 @@ import { clashes, pointMass } from "../model/packaging";
 import { cadOmission } from "../model/cad";
 import { AVIONICS_PARTS } from "../model/referenceParts";
 import { LEGEND, PROPELLER } from "../ui/equipmentLegend";
+import { bodyCutAt } from "../model/geometry";
+import { startsOf } from "../model/starts";
 import { setStudyStore } from "../storage/studyStore";
 import { FLYING_WING } from "./fixtures";
 import { testStudy, renderDrones } from "./renderDrones";
@@ -157,7 +159,8 @@ test("the parts list selects parts, and reference sizes can be confirmed", async
   const user = userEvent.setup();
   const study = testStudy(FLYING_WING);
   const { rows } = renderDrones("/equipment", study);
-  await user.click(await screen.findByLabelText("Companion computer"));
+  await user.click(await screen.findByRole("button", { name: "Electronics" }));
+  await user.click(screen.getByLabelText("Companion computer"));
   const list = await screen.findByRole("list", { name: "Parts" });
   expect(
     within(list).getByRole("button", { name: /Companion computer/ })
@@ -178,6 +181,64 @@ test("the parts list selects parts, and reference sizes can be confirmed", async
   expect(
     screen.queryByRole("button", { name: "Confirm reference sizes" })
   ).toBeNull();
+});
+
+test("a menu over the drawing shows one group of entries at a time", async () => {
+  const user = userEvent.setup();
+  renderDrones("/equipment", testStudy(FLYING_WING));
+  const menu = await screen.findByRole("group", { name: "Equipment sections" });
+  const names = within(menu).getAllByRole("button").map((b) => b.textContent);
+  expect(names).toEqual(
+    ["Motors", "Battery", "Payload", "Electronics", "Spar", "Ribs", "Balance"]
+  );
+  expect(screen.getByRole("radio", { name: "Twin" })).toBeChecked();
+  await user.click(within(menu).getByRole("button", { name: "Ribs" }));
+  expect(screen.getByRole("heading", { name: "Wing ribs" })).toBeVisible();
+  expect(screen.queryByRole("radio", { name: "Twin" })).toBeNull();
+  const list = screen.getByRole("list", { name: "Parts" });
+  await user.click(within(list).getByRole("button", { name: /Main battery/ }));
+  expect(within(menu).getByRole("button", { name: "Battery" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  expect(screen.getByRole("heading", { name: "Main battery" })).toBeVisible();
+});
+
+test("a load goes where it is carried, even after a layout was confirmed", () => {
+  const inside = startsOf(
+    testStudy({
+      ...FLYING_WING,
+      layout: "conventional",
+      ...placement("payload", [0, 0, 0]),
+    }).draft
+  ).preview;
+  const loads = (mount: string) => {
+    const draft = writeChoices(inside, { mount });
+    const geometry = geometryOf(draft);
+    return {
+      geometry,
+      parts: equipment(draft, geometry, null).filter(
+        ({ group }) => group === "Payload"
+      ),
+    };
+  };
+  expect(loads("internal").parts[0].point).toEqual([0, 0, 0]);
+
+  const { geometry, parts } = loads("belly");
+  expect(parts).toHaveLength(1);
+  const { body } = geometry;
+  if (!body) throw Error("no body");
+  const top = parts[0].point[2] + parts[0].sizeMm![2] / 2000;
+  const { centre, height } = bodyCutAt(body, parts[0].point[0] - body.noseX);
+  expect(top).toBeLessThanOrEqual(centre - height / 2 + 1e-9);
+  expect(top).toBeGreaterThan(centre - height / 2 - 0.1);
+
+  const pair = loads("wing").parts;
+  expect(pair.map(({ point }) => Math.sign(point[1]))).toEqual([-1, 1]);
+  for (const { point, sizeMm } of pair) {
+    expect(sizeMm).toEqual([300, 100, 150]);
+    expect(point[2] + 0.075).toBeLessThan(0);
+  }
 });
 
 test("a study without an airframe points to Design", async () => {

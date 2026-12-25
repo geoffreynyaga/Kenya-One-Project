@@ -20,7 +20,7 @@ import {
 import { FigureNote } from "../ui/DragPart";
 import { FieldGroups } from "../ui/FieldGroups";
 import { MaterialPicker } from "../ui/MaterialPicker";
-import { ReferencePicker } from "../ui/ReferencePicker";
+import { ReferenceNote } from "../ui/ReferenceNote";
 import { ResizeWing } from "../ui/ResizeWing";
 import { PanelSection, StepFrame } from "../ui/StepFrame";
 import { Unavailable } from "../ui/Unavailable";
@@ -104,7 +104,7 @@ export function DesignStep() {
       ]}
       rail={
         <>
-          <ReferencePicker />
+          <ReferenceNote />
           <MaterialPicker />
           {drawable ? (
             <ResizeWing onResize={() => setView({ name: view.name })} />
