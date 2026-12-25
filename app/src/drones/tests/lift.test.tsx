@@ -406,6 +406,25 @@ test("VTOL layout adjusts H/X layout and independent front, rear and boom dimens
   );
 });
 
+test("Motors falls back to initial sizing estimated MTOW when mission weights have not closed", async () => {
+  // Missing reserveShare blocks evaluateFlight while firstEstimate still solves.
+  const study = testStudy({
+    ...FLYING_WING,
+    ...VTOL,
+    reserveShare: "",
+  });
+  renderDrones("/equipment", study);
+  expect(await screen.findByText("Estimated MTOW")).toBeVisible();
+  expect(
+    screen.getByText(/Initial sizing estimate\. Updates once detailed mission weights close\./)
+  ).toBeVisible();
+  const select = screen.getByLabelText("Lift motors");
+  const texts = within(select)
+    .getAllByRole("option")
+    .map((option) => option.textContent ?? "");
+  expect(texts.some((text) => text.includes("est. MTOW"))).toBe(true);
+});
+
 test("a hover estimate looks unresolved until it is confirmed", async () => {
   renderDrones("/energy", testStudy({ ...FLYING_WING, ...VTOL }));
   const hoverTime = await screen.findByRole("textbox", { name: /^Hover time/ });

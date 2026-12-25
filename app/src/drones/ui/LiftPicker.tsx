@@ -12,6 +12,7 @@ import {
   tiltsFront,
   type LiftSystem,
 } from "../model/liftSystem";
+import { firstEstimate } from "../model/sizing";
 import type { Draft } from "../model/study";
 import { SELECT } from "./controls";
 
@@ -20,15 +21,17 @@ interface LiftOption {
   totalThrustKg: number | null;
   takeoffKg: number | null;
   ratio: number | null;
+  isEstimate: boolean;
   fits: boolean;
 }
 
 function liftOptionLabel(
-  { system, totalThrustKg, ratio }: LiftOption,
+  { system, totalThrustKg, ratio, isEstimate }: LiftOption,
   tilts: boolean
 ) {
   if (totalThrustKg !== null && ratio !== null) {
-    return `${system.name}, ${toText(totalThrustKg, 1)} kg total (${toText(ratio, 1)}× MTOW)`;
+    const basis = isEstimate ? "est. MTOW" : "MTOW";
+    return `${system.name}, ${toText(totalThrustKg, 1)} kg total (${toText(ratio, 1)}× ${basis})`;
   }
   if (!tilts) {
     return `${system.name}, ${toText(LIFT_ROTORS * system.test.thrustKg, 1)} kg total`;
@@ -72,6 +75,7 @@ export function LiftPicker({
           totalThrustKg: null,
           takeoffKg: null,
           ratio: null,
+          isEstimate: false,
           fits: false,
         };
       }
@@ -79,30 +83,44 @@ export function LiftPicker({
         (LIFT_ROTORS / 2) *
         (system.test.thrustKg +
           (front ? front.motor.testThrustG / 1000 : system.test.thrustKg));
-      const evaluation = evaluateFlight(
-        writeChoices(flightDraft, { [LIFT_ID]: system.id })
-      );
-      if (evaluation.status !== "ok") {
+      const candidate = writeChoices(flightDraft, { [LIFT_ID]: system.id });
+      const evaluation = evaluateFlight(candidate);
+      if (evaluation.status === "ok") {
+        const ratio = totalThrustKg / evaluation.takeoffKg;
         return {
           system,
           totalThrustKg,
-          takeoffKg: null,
-          ratio: null,
-          fits: false,
+          takeoffKg: evaluation.takeoffKg,
+          ratio,
+          isEstimate: false,
+          fits: ratio > 1,
         };
       }
-      const ratio = totalThrustKg / evaluation.takeoffKg;
+      const estimate = firstEstimate(candidate);
+      if (estimate.status === "ok") {
+        const ratio = totalThrustKg / estimate.loadedKg;
+        return {
+          system,
+          totalThrustKg,
+          takeoffKg: estimate.loadedKg,
+          ratio,
+          isEstimate: true,
+          fits: ratio > 1,
+        };
+      }
       return {
         system,
         totalThrustKg,
-        takeoffKg: evaluation.takeoffKg,
-        ratio,
-        fits: ratio > 1,
+        takeoffKg: null,
+        ratio: null,
+        isEstimate: false,
+        fits: false,
       };
     });
   }, [flightDraft, front, tilts]);
 
   const canFilter = options.some(({ ratio }) => ratio !== null);
+  const usingEstimate = canFilter && options.every((o) => o.ratio === null || o.isEstimate);
   const fitting = canFilter ? options.filter(({ fits }) => fits) : options;
   const belowMtow = canFilter ? options.filter(({ fits }) => !fits) : [];
   const active = options.find(({ system }) => system === lift);
@@ -117,7 +135,8 @@ export function LiftPicker({
   const ratio =
     lift && result && (front || !tilts)
       ? thrustToWeight(lift, result.takeoffKg, front)
-      : null;
+      : active?.ratio ?? null;
+  const ratioIsEstimate = !result && Boolean(active?.isEstimate);
 
   let primaryOptions = fitting.map((option) =>
     liftOptionElement(option, tilts)
@@ -181,7 +200,8 @@ export function LiftPicker({
 
       {canFilter && fitting.length === 0 ? (
         <p className="m-0 mt-1.5 text-small text-accent-dark">
-          No lift motor set in the catalogue can lift this MTOW.
+          No lift motor set in the catalogue can lift this{" "}
+          {usingEstimate ? "estimated MTOW" : "MTOW"}.
         </p>
       ) : null}
 
@@ -193,7 +213,8 @@ export function LiftPicker({
             checked={showAll}
             onChange={(event) => setShowAll(event.target.checked)}
           />
-          Show motors below MTOW ({belowMtow.length})
+          Show motors below {usingEstimate ? "estimated MTOW" : "MTOW"} (
+          {belowMtow.length})
         </label>
       ) : null}
 
@@ -214,7 +235,8 @@ export function LiftPicker({
                 ? `Tilting pair and ${liftMotors(draft)} rear rotors: `
                 : `${liftMotors(draft)} rotors: `}
               <span className="font-medium">
-                {toText(ratio, 2)} times the takeoff weight
+                {toText(ratio, 2)} times the{" "}
+                {ratioIsEstimate ? "estimated MTOW" : "takeoff weight"}
               </span>{" "}
               on the bench
               {ratio <= 1 ? " (cannot lift MTOW)." : "."}

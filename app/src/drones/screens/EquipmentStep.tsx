@@ -40,6 +40,7 @@ import { clashes, drawnDiscClashes, pointMass } from "../model/packaging";
 import { MOUNT } from "../model/payloadFields";
 import { changeDriveCount } from "../model/powerSystem";
 import { readRibs, ribFaces, ribPlan } from "../model/ribs";
+import { firstEstimate } from "../model/sizing";
 import { readSpar, sparLine } from "../model/spar";
 import type { Draft } from "../model/study";
 import type { Tube } from "../model/tube";
@@ -177,6 +178,48 @@ export function EquipmentStep() {
   const [changing, setChanging] = useState(false);
 
   const ok = result.status === "ok" ? result : null;
+  const sizing = useMemo(() => firstEstimate(flightDraft), [flightDraft]);
+  const estimatedMtowKg = sizing.status === "ok" ? sizing.loadedKg : null;
+  const mtowUpdated =
+    ok !== null &&
+    estimatedMtowKg !== null &&
+    Math.abs(ok.takeoffKg - estimatedMtowKg) >= 0.05;
+  let mtowRow: ReactNode;
+  if (ok) {
+    mtowRow = (
+      <div>
+        <dt>Takeoff mass (MTOW)</dt>
+        <dd className="font-semibold text-ink">{toText(ok.takeoffKg, 2)} kg</dd>
+      </div>
+    );
+  } else if (estimatedMtowKg !== null) {
+    mtowRow = (
+      <div>
+        <dt>Estimated MTOW</dt>
+        <dd>
+          <span className="rounded bg-attention-wash px-1.5 py-0.5 font-semibold text-ink">
+            {toText(estimatedMtowKg, 2)} kg
+          </span>
+        </dd>
+      </div>
+    );
+  } else {
+    mtowRow = (
+      <div>
+        <dt>Takeoff mass (MTOW)</dt>
+        <dd className="text-small text-ink-muted">
+          {result.status === "failed" ? "No mass closes" : "Waiting on sizing"}
+        </dd>
+      </div>
+    );
+  }
+  let mtowNote: string | null = null;
+  if (mtowUpdated) {
+    mtowNote = `Updated from ${toText(estimatedMtowKg!, 2)} kg initial sizing estimate.`;
+  } else if (!ok && estimatedMtowKg !== null) {
+    mtowNote =
+      "Initial sizing estimate. Updates once detailed mission weights close.";
+  }
   const loads = [false, true].map((end) =>
     equipment(draft, geometry, ok, end, starts.preview, roughMasses(starts))
   );
@@ -405,28 +448,22 @@ export function EquipmentStep() {
               onChoose={(count) => void changeMotors(count)}
             />
           )}
-          <dl className="m-0 mt-3 flex flex-col gap-1 border-t border-studio-fill pt-2.5 text-copy [&>div]:flex [&>div]:items-baseline [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:text-right [&_dt]:text-ink-muted">
-            <div>
-              <dt>Takeoff mass (MTOW)</dt>
-              <dd
-                className={
-                  ok
-                    ? "font-semibold text-ink"
-                    : "text-small text-ink-muted"
-                }
-              >
-                {ok ? `${toText(ok.takeoffKg, 2)} kg` : "Waiting on mass"}
-              </dd>
-            </div>
-            {ok && ok.loadedKg > ok.takeoffKg + 1e-6 ? (
-              <div>
-                <dt>Max loaded mass</dt>
-                <dd className="font-semibold text-ink">
-                  {toText(ok.loadedKg, 2)} kg
-                </dd>
-              </div>
+          <div className="mt-3 border-t border-studio-fill pt-2.5">
+            <dl className="m-0 flex flex-col gap-1 text-copy [&>div]:flex [&>div]:items-baseline [&>div]:justify-between [&>div]:gap-3 [&_dd]:m-0 [&_dd]:text-right [&_dt]:text-ink-muted">
+              {mtowRow}
+              {ok && ok.loadedKg > ok.takeoffKg + 1e-6 ? (
+                <div>
+                  <dt>Max loaded mass</dt>
+                  <dd className="font-semibold text-ink">
+                    {toText(ok.loadedKg, 2)} kg
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            {mtowNote ? (
+              <p className="m-0 mt-1 text-small text-ink-muted">{mtowNote}</p>
             ) : null}
-          </dl>
+          </div>
           <div className="mt-3">
             {lifted ? (
               <LiftPicker
