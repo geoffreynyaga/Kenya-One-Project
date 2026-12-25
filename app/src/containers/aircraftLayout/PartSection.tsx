@@ -14,10 +14,13 @@ const HERE = "aircraft-layout";
 
 const isOptional = ({ hint }: Field) => /\boptional\b/i.test(hint);
 
-/** Entries on this sheet that still hold the part back. */
+/** Entries on this sheet that still need a value or a confirmation. */
 export const openFields = ({ fields }: Section) =>
   fields.filter(
-    (field) => field.error || (!field.value.trim() && !isOptional(field))
+    (field) =>
+      field.error ||
+      field.estimate ||
+      (!field.value.trim() && !isOptional(field))
   );
 
 /** Quantities other sheets owe, listed under a link to each sheet. */
@@ -105,7 +108,7 @@ export function PartSection({
             <div className="bg-attention-wash px-5 py-3.5">
               <p className="m-0 mb-2">
                 {ready
-                  ? "Some details wait for:"
+                  ? "Drawn with estimates until you confirm:"
                   : "This part is not drawn yet. It waits for:"}
               </p>
               <MissingList items={missing} />
@@ -141,13 +144,19 @@ export function PartSection({
                       label: field.label,
                       unit: field.unit,
                       body: field.hint,
+                      cite: field.cite,
                     }}
                     value={field.value}
                     error={
                       field.error ??
                       (blank && !optional ? "Enter a value." : null)
                     }
+                    estimate={field.estimate}
+                    onConfirm={() => field.set(field.value)}
                     onChange={field.set}
+                    onBlur={(raw) => {
+                      if (!raw.trim()) field.restore?.();
+                    }}
                     placeholder={optional ? "Optional" : undefined}
                   />
                 );

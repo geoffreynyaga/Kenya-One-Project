@@ -10,6 +10,23 @@ import {
   resolvedPlanformAtom,
 } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
+import {
+  cabinEstimates,
+  engineSize,
+  enginePosition,
+  gearEstimates,
+  legEstimates,
+  propEstimates,
+  rowEstimates,
+  seatEstimates,
+  tailPosition,
+  tailShape,
+  tankEstimates,
+  tyreEstimates,
+  wingEngineOffset,
+  type Estimate,
+  type Estimates,
+} from "./estimates";
 import { checks, rad, type SceneData, type Point } from "./model";
 import { uprightSeating } from "./fuselage";
 import type { Layout, Section, Finish } from "./types";
@@ -31,8 +48,11 @@ const heightHint =
   "Height above the fuselage centreline. Use a negative value below it.";
 const weights = "detailed-weights",
   plan = "wing-and-airfoil";
-type Choices = { finish?: Finish; entries?: Record<string, string> };
-type Write = (changes: Record<string, string>) => void;
+type Choices = {
+  finish?: Finish;
+  entries?: Record<string, string | undefined>;
+};
+type Write = (changes: Record<string, string | undefined>) => void;
 function readDesign(get: Getter) {
   const statuses = get(a.quantityStatusesAtom);
   type NumericKey = {
@@ -56,6 +76,13 @@ function readDesign(get: Getter) {
         ? estimatedFuselageLengthM(get(a.aircraftTypeAtom), mtow)
         : length,
     estimate: length === null,
+    type: get(a.aircraftTypeAtom),
+    mtow,
+    area: wing?.area,
+    tailArm: read("tailArmFt"),
+    tailSweep: read("horizontalTailSweepDeg", angle),
+    finSweep: read("verticalTailSweepDeg", angle),
+    finRatio: read("verticalTailThicknessRatio"),
     spare: get(layoutInputsAtom),
     span: wing?.span,
     mean: wing?.mean,
@@ -91,6 +118,20 @@ function readDesign(get: Getter) {
   };
 }
 const designAtom = atom(readDesign);
+/** Panel order. Parts are worked out in the order their estimates need. */
+const ORDER = [
+  "body",
+  "wing",
+  "tail",
+  "fin",
+  "people",
+  "cabin",
+  "engines",
+  "prop",
+  "tanks",
+  "gear",
+];
+const rounded = ({ value }: Estimate) => String(Number(value.toFixed(3)));
 const metres = (n: number) => n.toFixed(3) + " m";
 
 export function assemble(
@@ -116,11 +157,35 @@ export function assemble(
       actions: [],
     };
     sections.push(s);
-    function need(raw: unknown, label: string, path: string, rule = positive) {
+    const guess: Estimates = {};
+    function need(
+      raw: unknown,
+      label: string,
+      path: string,
+      rule = positive,
+      standIn?: Estimate,
+      unit = ""
+    ) {
       const result = rule.safeParse(raw);
-      if (!result.success) s.missing.push({ label, path });
-      return result.success ? result.data : NaN;
+      if (result.success) return result.data;
+      s.missing.push({
+        label: standIn
+          ? label + " (estimate " + (rounded(standIn) + " " + unit).trim() + ")"
+          : label,
+        path,
+      });
+      return standIn?.value ?? NaN;
     }
+    function read(key: string, rule = positive) {
+      const raw = choices.entries?.[id + "." + key];
+      const standIn = guess[key];
+      const estimate = typeof raw !== "string" && standIn !== undefined;
+      const value = estimate ? rounded(standIn) : (raw ?? "");
+      return { value, estimate, result: decimal.pipe(rule).safeParse(value) };
+    }
+    /** The value a field holds, before it is listed. */
+    const value = (key: string, rule = positive) =>
+      read(key, rule).result.data ?? NaN;
     function field(
       key: string,
       label: string,
@@ -130,27 +195,32 @@ export function assemble(
       optional = false
     ) {
       const name = id + "." + key;
-      const raw = choices.entries?.[name];
-      const value = typeof raw === "string" ? raw : "";
-      const result = decimal.pipe(rule).safeParse(value);
+      const standIn = guess[key];
+      const { value, estimate, result } = read(key, rule);
       s.fields.push({
         id: key,
         label,
-        hint: (optional ? "Optional. " : "") + hint,
+        hint:
+          (optional ? "Optional. " : "") +
+          hint +
+          (standIn ? " Estimate: " + standIn.basis : ""),
+        cite: standIn?.cite,
         unit,
         value,
+        estimate,
         error:
           !result.success && value.trim()
             ? result.error.issues[0].message
             : undefined,
         set: (raw) => write({ [name]: raw }),
+        restore: standIn && (() => write({ [name]: undefined })),
       });
       return result.success ? result.data : NaN;
     }
     const fact = (label: string, value: string, hint?: string) =>
       s.facts.push({ label, value, hint });
     const resolved = (...numbers: number[]) => numbers.every(Number.isFinite);
-    return { s, need, field, fact, resolved };
+    return { s, guess, need, read, value, field, fact, resolved };
   };
   const g = d.spare;
   {
@@ -176,7 +246,14 @@ export function assemble(
     );
   }
   {
-    const { s, need, field, fact, resolved } = part("wing", "Wing and ribs");
+    const { s, guess, need, field, fact, resolved } = part(
+      "wing",
+      "Wing and ribs"
+    );
+    guess.y = {
+      value: 0,
+      basis: "On the fuselage centreline. Use a negative value for a low wing.",
+    };
     const x = need(g.leDistanceM, "leading edge datum", weights, signed);
     const y = field("y", "Root height", heightHint, signed);
     const span = need(d.span, "wing area and aspect ratio", "sref");
@@ -223,13 +300,48 @@ export function assemble(
     s.notes.push("Cutaway shows the ribs. Spar lines are schematic.");
   }
   for (const vertical of [false, true]) {
-    const { s, need, field, resolved, fact } = part(
+    const { s, guess, need, value, field, resolved, fact } = part(
       vertical ? "fin" : "tail",
       vertical ? "Fin" : "Tailplane"
     );
+    const shape = tailShape({
+      vertical,
+      type: d.type,
+      engines: d.engines,
+      plan:
+        d.area && d.mean && d.span
+          ? { area: d.area, mean: d.mean, span: d.span }
+          : null,
+      length: scene.body?.length ?? null,
+      arm: d.tailArm && d.tailArm * M_PER_FT,
+      wing: scene.wing,
+      sweep: vertical ? d.finSweep : d.tailSweep,
+      ratio: vertical ? d.finRatio : null,
+    });
     const path = vertical ? "control/rudder" : "control/elevator";
     const [area, ar, taper] = (vertical ? d.vertical : d.horizontal).map(
-      (n, i) => need(n, ["area", "aspect ratio", "taper"][i], path)
+      (n, i) =>
+        need(
+          n,
+          ["area", "aspect ratio", "taper"][i],
+          path,
+          positive,
+          [shape.area, shape.aspect, shape.taper][i],
+          i ? "" : "m²"
+        )
+    );
+    const reach = Math.sqrt(area * ar) / (vertical ? 1 : 2);
+    const root = (2 * area) / (Math.sqrt(area * ar) * (1 + taper));
+    Object.assign(guess, { sweep: shape.sweep, tc: shape.ratio });
+    Object.assign(
+      guess,
+      resolved(reach, root, value("sweep", angle)) &&
+        tailPosition(
+          { root, reach, taper, vertical, sweep: value("sweep", angle) },
+          shape.arm,
+          scene.wing,
+          scene.body
+        )
     );
     const x = field("x", "Root leading edge", lengthHint, signed),
       y = field("y", "Root height", heightHint, signed);
@@ -248,12 +360,11 @@ export function assemble(
       ""
     );
     if (resolved(area, ar, taper, x, y, sweep, ratio)) {
-      const span = Math.sqrt(area * ar);
       scene[vertical ? "fin" : "tail"] = {
         x,
         y,
-        reach: vertical ? span : span / 2,
-        root: (2 * area) / (span * (1 + taper)),
+        reach,
+        root,
         taper,
         ratio,
         sweep,
@@ -265,7 +376,7 @@ export function assemble(
       s.ready = true;
       fact(
         vertical ? "Height" : "Span",
-        metres(span),
+        metres(vertical ? reach : 2 * reach),
         "Square root of area × aspect ratio."
       );
     }
@@ -274,113 +385,7 @@ export function assemble(
     );
   }
   {
-    const { s, field, need, fact, resolved } = part(
-      "people",
-      "Seats and occupants"
-    );
-    const n = need(d.pilots, "pilot count", "mtow", count),
-      p = need(d.passengers, "passenger count", "mtow", count);
-    const total = n + p;
-    if (total > 0 && total <= 32) {
-      fact("Occupants", n + " crew, " + p + " passengers");
-      const x = field("x", "First row", lengthHint, signed),
-        y = field("y", "Seat height", heightHint, signed);
-      const h = field(
-        "height",
-        "Seated height",
-        "Seat cushion to crown. The pose and limb proportions illustrate the available space."
-      );
-      const across = field(
-        "across",
-        "Seats per row",
-        "Number of seats across the cabin.",
-        count.positive().max(total),
-        ""
-      );
-      const pitch =
-        total > across
-          ? field(
-              "pitch",
-              "Row pitch",
-              "Distance between successive seat reference points."
-            )
-          : 0;
-      const spacing =
-        across > 1
-          ? field(
-              "spacing",
-              "Seat spacing",
-              "Lateral distance between adjacent seat centres."
-            )
-          : 0;
-      if (resolved(x, y, h, across, pitch, spacing)) {
-        const people = Array.from({ length: total }, (_, i) => {
-          const row = Math.floor(i / across),
-            cols = Math.min(across, total - row * across);
-          const name = i < n ? "Pilot " + (i + 1) : "Passenger " + (i - n + 1);
-          const offset = (axis: string) =>
-            field(
-              i + axis,
-              name + " " + axis,
-              "Offset from the row position. X moves aft, Y up and Z across the cabin.",
-              signed,
-              "m",
-              true
-            );
-          const delta = ["X", "Y", "Z"].map((axis) => offset(axis));
-          const at: Point = [
-            x + row * pitch + (delta[0] || 0),
-            y + (delta[1] || 0),
-            ((i % across) - (cols - 1) / 2) * spacing + (delta[2] || 0),
-          ];
-          return { at, height: h, pilot: i < n, name, row };
-        });
-        if (!s.fields.some((f) => f.error)) {
-          scene.people = people;
-          s.ready = true;
-        }
-      }
-    } else if (total > 32)
-      s.notes.push("The viewer supports up to 32 occupants.");
-    s.notes.push(
-      "FAR Part 23 § 23.771 (Sadraey, Aircraft Design, 2012, ch. 8, p. 451, Fig. 8.18) requires pilots and aerodynamic controls to stay clear of ±5° from the plane of rotation of any inboard propeller; avoiding passenger seats there is also recommended.",
-      "Seat positions do not change the mass balance. Use the Cabin view to inspect each row."
-    );
-  }
-  {
-    const { s, field, resolved } = part("cabin", "Cabin clearances");
-    const width = field(
-      "width",
-      "Clear width",
-      "Internal width between side linings at the seats."
-    );
-    const height = field(
-      "height",
-      "Clear height",
-      "Internal height from floor to headlining."
-    );
-    const floor = field("floor", "Floor height", heightHint, signed);
-    if (resolved(width, height, floor)) {
-      scene.cabin = { width, height, floor };
-      s.ready = true;
-    }
-    s.notes.push(
-      "Gudmundsson, General Aviation Aircraft Design (2013), ch. 12, p. 533, Fig. 12-15 recommends 20 in per person and 44 in of height for upright seating. The height guidance excludes sailplanes."
-    );
-    if (scene.cabin) {
-      const rows = scene.people?.map((person) => person.row) ?? [];
-      const seats = Math.max(
-        0,
-        ...rows.map((r) => rows.filter((j) => j === r).length)
-      );
-      if (width < seats * uprightSeating.perSeat * inch)
-        s.notes.push("Below the recommended width for " + seats + " abreast.");
-      if (!d.glider && height < uprightSeating.height * inch)
-        s.notes.push("Below the recommended upright height.");
-    }
-  }
-  {
-    const { s, need, field, fact, resolved } = part(
+    const { s, guess, need, value, field, fact, resolved } = part(
       "engines",
       "Engine installation"
     );
@@ -389,6 +394,27 @@ export function assemble(
     else if (number === 1 || number === 2) {
       const model = d.engine.name;
       fact("Model", model);
+      const known = model === "O-320-D2J";
+      if (!known) {
+        const typical = engineSize(d.engine.ratedHp);
+        guess[model + "Length"] = typical.Length;
+        guess[model + "Height"] = typical.Height;
+        guess[model + "Width"] = typical.Width;
+      }
+      const diameter =
+        (d.diameter ?? propEstimates(d.engine, null).diameterFt?.value ?? NaN) *
+        M_PER_FT;
+      guess.z = wingEngineOffset(scene.body, diameter);
+      Object.assign(
+        guess,
+        enginePosition(
+          number,
+          known ? 29.05 * inch : value(model + "Length"),
+          diameter,
+          value("z"),
+          scene
+        )
+      );
       const x = field("x", "Propeller plane", lengthHint, signed),
         y = field("y", "Shaft height", heightHint, signed);
       const z =
@@ -399,7 +425,6 @@ export function assemble(
               "Distance from the centreline to either engine."
             )
           : 0;
-      const known = model === "O-320-D2J";
       const size: Point = known
         ? [29.05 * inch, 23 * inch, 32.24 * inch]
         : (["Length", "Height", "Width"].map((key) =>
@@ -436,9 +461,21 @@ export function assemble(
       );
   }
   {
-    const { s, need, field, fact, resolved } = part("prop", "Propellers");
+    const { s, guess, need, field, fact, resolved } = part(
+      "prop",
+      "Propellers"
+    );
+    const typical = propEstimates(d.engine, d.diameter);
+    guess.blades = typical.blades;
     const diameter =
-      need(d.diameter, "propeller diameter", "performance/take-off") * M_PER_FT;
+      need(
+        d.diameter,
+        "propeller diameter",
+        "performance/take-off",
+        positive,
+        typical.diameterFt,
+        "ft"
+      ) * M_PER_FT;
     const hub = need(
       d.hub,
       "hub diameter ratio",
@@ -470,8 +507,158 @@ export function assemble(
     }
   }
   {
-    const { s, need, field, fact, resolved } = part("tanks", "Fuel tanks");
-    const n = need(g.nTanks, "tank count", weights, count.positive());
+    const { s, guess, field, resolved } = part("cabin", "Cabin clearances");
+    Object.assign(guess, cabinEstimates(scene.body));
+    const width = field(
+      "width",
+      "Clear width",
+      "Internal width between side linings at the seats."
+    );
+    const height = field(
+      "height",
+      "Clear height",
+      "Internal height from floor to headlining."
+    );
+    const floor = field("floor", "Floor height", heightHint, signed);
+    if (resolved(width, height, floor)) {
+      scene.cabin = { width, height, floor };
+      s.ready = true;
+    }
+    s.notes.push(
+      "Gudmundsson, General Aviation Aircraft Design (2013), ch. 12, p. 533, Fig. 12-15 recommends 20 in per person and 44 in of height for upright seating. The height guidance excludes sailplanes."
+    );
+  }
+  {
+    const { s, guess, field, need, read, value, fact, resolved } = part(
+      "people",
+      "Seats and occupants"
+    );
+    const n = need(d.pilots, "pilot count", "mtow", count),
+      p = need(d.passengers, "passenger count", "mtow", count);
+    const total = n + p;
+    if (total > 0 && total <= 32) {
+      fact("Occupants", n + " crew, " + p + " passengers");
+      Object.assign(guess, seatEstimates(total, scene.cabin));
+      const abreast = value("across", count.positive().max(total));
+      const seats = (
+        x: number,
+        y: number,
+        across: number,
+        pitch: number,
+        spacing: number
+      ) =>
+        Array.from({ length: total }, (_, i) => {
+          const row = Math.floor(i / across),
+            cols = Math.min(across, total - row * across);
+          const at: Point = [
+            x + row * pitch,
+            y,
+            ((i % across) - (cols - 1) / 2) * spacing,
+          ];
+          const name = i < n ? "Pilot " + (i + 1) : "Passenger " + (i - n + 1);
+          return { at, height: value("height"), pilot: i < n, name, row };
+        });
+      const spread = abreast > 1 ? value("spacing") : 0;
+      const typed = (key: string) => {
+        const { value, result } = read(key, signed);
+        return value ? (result.data ?? NaN) : undefined;
+      };
+      if (abreast)
+        Object.assign(
+          guess,
+          rowEstimates(
+            scene,
+            value("height"),
+            ((abreast - 1) / 2) * spread,
+            { x: typed("x"), y: typed("y") },
+            (x, y) =>
+              seats(x, y, abreast, total > abreast ? value("pitch") : 0, spread)
+          )
+        );
+      const x = field("x", "First row", lengthHint, signed),
+        y = field("y", "Seat height", heightHint, signed);
+      const h = field(
+        "height",
+        "Seated height",
+        "Seat cushion to crown. The pose and limb proportions illustrate the available space."
+      );
+      const across = field(
+        "across",
+        "Seats per row",
+        "Number of seats across the cabin.",
+        count.positive().max(total),
+        ""
+      );
+      const pitch =
+        total > across
+          ? field(
+              "pitch",
+              "Row pitch",
+              "Distance between successive seat reference points."
+            )
+          : 0;
+      const spacing =
+        across > 1
+          ? field(
+              "spacing",
+              "Seat spacing",
+              "Lateral distance between adjacent seat centres."
+            )
+          : 0;
+      if (resolved(x, y, h, across, pitch, spacing)) {
+        const people = seats(x, y, across, pitch, spacing).map((person, i) => {
+          const offset = (axis: string) =>
+            field(
+              i + axis,
+              person.name + " " + axis,
+              "Offset from the row position. X moves aft, Y up and Z across the cabin.",
+              signed,
+              "m",
+              true
+            );
+          const delta = ["X", "Y", "Z"].map((axis) => offset(axis) || 0);
+          return {
+            ...person,
+            at: person.at.map((p, axis) => p + delta[axis]) as Point,
+          };
+        });
+        if (!s.fields.some((f) => f.error)) {
+          scene.people = people;
+          s.ready = true;
+        }
+      }
+    } else if (total > 32)
+      s.notes.push("The viewer supports up to 32 occupants.");
+    s.notes.push(
+      "FAR Part 23 § 23.771 (Sadraey, Aircraft Design, 2012, ch. 8, p. 451, Fig. 8.18) requires pilots and aerodynamic controls to stay clear of ±5° from the plane of rotation of any inboard propeller; avoiding passenger seats there is also recommended.",
+      "Seat positions do not change the mass balance. Use the Cabin view to inspect each row."
+    );
+    if (scene.cabin) {
+      const cabinNotes = sections.find(({ id }) => id === "cabin")!.notes;
+      const rows = scene.people?.map((person) => person.row) ?? [];
+      const seats = Math.max(
+        0,
+        ...rows.map((r) => rows.filter((j) => j === r).length)
+      );
+      if (scene.cabin.width < seats * uprightSeating.perSeat * inch)
+        cabinNotes.push("Below the recommended width for " + seats + " abreast.");
+      if (!d.glider && scene.cabin.height < uprightSeating.height * inch)
+        cabinNotes.push("Below the recommended upright height.");
+    }
+  }
+  {
+    const { s, guess, need, field, fact, resolved } = part(
+      "tanks",
+      "Fuel tanks"
+    );
+    const n = need(g.nTanks, "tank count", weights, count.positive(), {
+      value: 2,
+      basis: "One tank in each wing.",
+    });
+    Object.assign(
+      guess,
+      tankEstimates(n, d.fuel && (d.fuel * 3.785411784) / 1000, scene)
+    );
     const x = field("x", "Centre station", lengthHint, signed),
       y = field("y", "Centre height", heightHint, signed);
     const z =
@@ -536,12 +723,37 @@ export function assemble(
     );
   }
   {
-    const { s, need, field, resolved, fact } = part("gear", "Landing gear");
-    const width = need(g.tyreWidthIn, "tyre width", "drag-analysis") * inch,
-      diameter =
-        need(g.tyreDiameterIn, "tyre diameter", "drag-analysis") * inch;
-    const mainLeg = need(g.lMainGearIn, "main strut", weights) * inch,
-      noseLeg = need(g.lNoseGearIn, "nose strut", weights) * inch;
+    const { s, guess, need, value, field, resolved, fact } = part(
+      "gear",
+      "Landing gear"
+    );
+    const tyre = tyreEstimates(d.type, d.mtow);
+    const inches = (
+      raw: number | undefined,
+      label: string,
+      path: string,
+      standIn?: Estimate
+    ) => need(raw, label, path, positive, standIn, "in") * inch;
+    const width = inches(
+        g.tyreWidthIn,
+        "tyre width",
+        "drag-analysis",
+        tyre.width
+      ),
+      diameter = inches(
+        g.tyreDiameterIn,
+        "tyre diameter",
+        "drag-analysis",
+        tyre.diameter
+      );
+    Object.assign(guess, gearEstimates(scene, { diameter, width }));
+    const legs = legEstimates(scene, {
+      axle: value("axle", signed),
+      nose: value("nose", signed),
+      track: value("track"),
+    });
+    const mainLeg = inches(g.lMainGearIn, "main strut", weights, legs.main),
+      noseLeg = inches(g.lNoseGearIn, "nose strut", weights, legs.nose);
     const nose = field("nose", "Nose axle", lengthHint, signed),
       main = field("main", "Main axle", lengthHint, signed);
     const track = field(
@@ -580,6 +792,7 @@ export function assemble(
       "All three wheels use the tyre size from Drag. Legs are shown vertical and unloaded."
     );
   }
+  sections.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   return { scene, sections, finish, warnings: checks(scene) };
 }
 
