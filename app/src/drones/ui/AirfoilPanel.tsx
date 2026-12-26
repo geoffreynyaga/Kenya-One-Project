@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+
+import { SectionAnalysis } from "../../components/airfoils/SectionAnalysis";
 
 import {
   AIRFOIL_KEY,
@@ -215,6 +218,27 @@ export function AirfoilPanel({ geometry }: { geometry: Geometry }) {
           ) : null}
         </div>
       ) : null}
+      <SectionAnalysis
+        designation={
+          current.isDefault || draft.provisional.includes(AIRFOIL_KEY)
+            ? null
+            : section?.designation ?? null
+        }
+        cruise={reynolds}
+        missingCruise={
+          <p className="text-accent-dark">
+            Confirm the wing dimensions,{" "}
+            <Link className="underline" to={`/drones/${study.id}/sizing`}>
+              cruise speed
+            </Link>{" "}
+            and{" "}
+            <Link className="underline" to={`/drones/${study.id}/altitude`}>
+              launch elevation and cruise heights
+            </Link>
+            . Cruise analysis covers 0 to 11,000 m above sea level.
+          </p>
+        }
+      />
     </PanelSection>
   );
 }

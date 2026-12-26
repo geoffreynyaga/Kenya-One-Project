@@ -4,6 +4,7 @@
  * Tauri desktop shell compute locally.
  */
 
+import { sectionAnalysisSchema } from "./neuralfoil";
 import { liftingLine } from "../compute/wingAerodynamics";
 import { bladeElements } from "../compute/propulsion";
 import { calculateCosts } from "../compute/costAnalysis";
@@ -19,6 +20,11 @@ import { STALL_LIMITS } from "../data/stallLimits";
 import type { CalculationClient } from "./client";
 
 export const localCalculationClient: CalculationClient = {
+  sectionAnalysis: async (input) => {
+    const validated = sectionAnalysisSchema.parse(input);
+    const { evaluateSection } = await import("../compute/neuralfoil");
+    return evaluateSection(validated);
+  },
   liftingLine: async (request) => liftingLine(request),
   bladeElements: async (...args) => bladeElements(...args),
   srefSizing: async (request) => calculateSref(request),

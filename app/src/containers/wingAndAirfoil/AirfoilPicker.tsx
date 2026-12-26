@@ -5,7 +5,8 @@
  * form, so any valid designation works and there is no catalogue ceiling. Type
  * a designation the list does not offer and it is built anyway.
  *
- * The API is used for one thing only — tunnel data, which cannot be derived.
+ * The catalogue supplies tunnel data. The separate NeuralFoil analysis
+ * predicts section coefficients locally and never changes the applied data.
  * Thin-airfoil theory has no stall, so it has no CL max; where a section has
  * measured coefficients the catalogue names the source, and where it does not
  * the picker says so rather than showing a number nobody measured.
@@ -15,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { airfoilKeys, TunnelSection } from "../../api/airfoils";
 import { getCalculationClient } from "../../api/client";
+import { SectionAnalysis } from "../../components/airfoils/SectionAnalysis";
 import { Panel } from "../../components/sheet/Panel";
 import { QUIET_BUTTON } from "../../components/sheet/quietButton";
 import { ValueRow } from "../../components/sheet/ValueRow";
@@ -111,7 +113,7 @@ export default function AirfoilPicker({
   onApply: (selection: AirfoilSelection, name: string) => void;
 }) {
   const [term, setTerm] = useState("");
-  const [chosen, setChosen] = useState("4412");
+  const [chosen, setChosen] = useState(() => applied?.replace(/^NACA\s*/i, "") ?? "");
   // The list is a few hundred rows, so keep typing responsive.
   const deferredTerm = useDeferredValue(term);
 
@@ -309,6 +311,7 @@ export default function AirfoilPicker({
                   `Measured coefficients from ${tunnel.source}.`)
                 : "No wind tunnel data for this airfoil, so there is no CL max. Read one from a tunnel report before sizing on it."}
             </p>
+            <SectionAnalysis designation={section.designation} />
           </div>
         )}
       </div>
