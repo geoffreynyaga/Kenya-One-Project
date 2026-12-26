@@ -1,0 +1,31 @@
+{
+  "name": "neuralfoil-ts",
+  "version": "0.1.0",
+  "description": "Independent TypeScript port of NeuralFoil 0.4.3 small for 2D airfoil predictions",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/geoffreynyaga/ostrich.git",
+    "directory": "app/packages/neuralfoil"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/neuralfoil.d.ts",
+      "import": "./dist/neuralfoil.js"
+    },
+    "./small.bin": "./small-0.4.3.bin"
+  },
+  "types": "./dist/neuralfoil.d.ts",
+  "keywords": ["airfoil", "aerodynamics", "neuralfoil", "typescript"],
+  "files": ["dist", "src", "small-0.4.3.bin", "LICENSE.txt", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "test": "vitest run tests"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.11"
+  }
+}
