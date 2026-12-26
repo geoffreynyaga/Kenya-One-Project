@@ -9,6 +9,7 @@
  * Results stay leaf-local in TanStack Query. Nothing here writes to jotai.
  */
 
+import type { SectionAnalysis, SectionPoint } from "./neuralfoil";
 import type { AeroClass } from "./aeroClasses";
 import type { TunnelSection } from "./airfoils";
 import type { AircraftType } from "./aircraftTypes";
@@ -30,6 +31,8 @@ type LiftingLine = typeof import("../compute/wingAerodynamics").liftingLine;
 type BladeElements = typeof import("../compute/propulsion").bladeElements;
 
 export interface CalculationClient {
+  /** NeuralFoil predictions for an isolated section, separate from measured data. */
+  sectionAnalysis(input: SectionAnalysis): Promise<SectionPoint[]>;
   /** Symmetric wing lift distribution and induced drag. */
   liftingLine(
     ...args: Parameters<LiftingLine>

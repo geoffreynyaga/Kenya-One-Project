@@ -33,6 +33,18 @@ The project began as Kenya One in the Aerospace Department at the Technical Univ
 
 </details>
 
+## NeuralFoil section analysis
+
+Ostrich includes [neuralfoil-ts](app/packages/neuralfoil/README.md), an independent TypeScript port of [Peter Sharpe’s NeuralFoil 0.4.3](https://github.com/peterdsharpe/NeuralFoil/tree/v0.4.3). The small model runs locally in the web and desktop apps. The trained weights ship with the calculation code. You can also [install the standalone npm package](https://www.npmjs.com/package/neuralfoil-ts) with `npm install neuralfoil-ts`.
+
+1. In **Wing & Airfoil**, pick a NACA section. In **Drones → Airframe → Design**, select a section under **Airfoil section**.
+2. Open **NeuralFoil section analysis**. Enter Reynolds number, Mach number, Ncrit and angle of attack. Drones can also use confirmed cruise conditions at the root, mean aerodynamic chord or tip.
+3. Enter an optional end angle to plot a sweep. Move the slider to inspect lift, drag, pitching moment, transition on each surface and model confidence.
+
+These estimates describe an isolated airfoil with natural transition. They leave measured data and aircraft stall calculations unchanged. The [upstream documentation](https://github.com/peterdsharpe/NeuralFoil/tree/v0.4.3#valid-range) describes the training range and the [XFOIL benchmark](https://github.com/peterdsharpe/NeuralFoil/tree/v0.4.3#speed) describes the accuracy comparison.
+
+The [TypeScript source](app/packages/neuralfoil/src/neuralfoil.ts), [adapted upstream tests](app/packages/neuralfoil/tests) and [MIT notice](app/packages/neuralfoil/LICENSE.txt) live together. The [Ostrich integration tests](app/src/compute/tests/neuralfoil.test.ts) compare all six outputs against Python on 180 conditions across five NACA sections.
+
 ## General aviation layout
 
 Open **Sizing → 3D layout** and choose **Cutaway** to see where the seats, engine and fuel tanks sit relative to the wing ribs and landing gear. This example shows a pilot and three passengers in two rows.

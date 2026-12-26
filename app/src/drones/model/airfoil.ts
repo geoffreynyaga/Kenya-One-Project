@@ -1,5 +1,5 @@
 import { nacaSection, type NacaSection } from "../../domain/naca";
-import { altitudeProfile } from "./altitudeFields";
+import { ALTITUDE_UNIT, altitudeProfile } from "./altitudeFields";
 import type { Geometry } from "./designFields";
 import { densityKgM3 } from "./energy";
 import { readNumber } from "./fields";
@@ -85,11 +85,21 @@ export function wingReynolds(draft: Draft, geometry: Geometry): WingReynolds | n
   if (!geometry.wing || !geometry.mac) return null;
   const speed = readNumber(draft, CRUISE_SPEED);
   if (speed.status !== "ok") return null;
-  const { elevationM, phases } = altitudeProfile(draft);
-  const altM = Math.min(
-    11000,
-    Math.max(0, (elevationM ?? 0) + Math.max(0, ...phases.map((p) => p.heightM ?? 0)))
-  );
+  const { elevationM, phases, conflicts } = altitudeProfile(draft);
+  // Never treat an unresolved altitude as sea level or clamp it into the model.
+  if (
+    elevationM === null ||
+    !phases.length ||
+    conflicts.length ||
+    draft.provisional.includes(ALTITUDE_UNIT.id)
+  ) return null;
+  let highest = 0;
+  for (const phase of phases) {
+    if (phase.heightM === null) return null;
+    highest = Math.max(highest, phase.heightM);
+  }
+  const altM = elevationM + highest;
+  if (altM < 0 || altM > 11000) return null;
   const speedMps = speed.value / 3.6;
   const rho = densityKgM3(altM);
   const mu = dynamicViscosityPaS(altM);

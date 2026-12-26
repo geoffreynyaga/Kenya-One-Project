@@ -10,6 +10,7 @@ import {
 import { localCalculationClient } from "./localCalculationClient";
 
 const OPERATIONS: (keyof CalculationClient)[] = [
+  "sectionAnalysis",
   "liftingLine",
   "bladeElements",
   "srefSizing",
