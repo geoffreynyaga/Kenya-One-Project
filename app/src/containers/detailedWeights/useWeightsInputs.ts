@@ -13,7 +13,10 @@ import {
   aircraftTypeAtom,
   aspectRatioAtom,
   crewLbAtom,
+  cruiseDensityAtom,
+  cruiseSpeedKnotsAtom,
   emptyWeightLbAtom,
+  engineCountAtom,
   fuelGallonsAtom,
   fuelWeightLbAtom,
   fuselageLengthMAtom,
@@ -29,8 +32,10 @@ import {
   payloadLbAtom,
   pilotCountAtom,
   rootChordFtAtom,
+  selectedEngineAtom,
   sweepHalfChordDegAtom,
   sweepQuarterChordDegAtom,
+  tailArmMAtom,
   taperRatioAtom,
   thicknessToChordAtom,
   ultimateLoadFactorAtom,
@@ -44,6 +49,7 @@ import {
   wingspanMAtom,
 } from "../../domain/atoms";
 import {
+  KNOT_TO_FPS,
   M_PER_FT,
   SEA_LEVEL_DENSITY_SLUG_FT3,
 } from "../../domain/constants";
@@ -102,6 +108,11 @@ export function useWeightsInputs(entry: WeightsGeometryEntry): WeightsInputs {
   const landingLoadFactor = useAtomValue(landingLoadFactorAtom);
 
   const takeoffSpeedKt = useAtomValue(vmaxKnotsAtom);
+  const cruiseSpeedKt = useAtomValue(cruiseSpeedKnotsAtom);
+  const cruiseDensity = useAtomValue(cruiseDensityAtom);
+  const tailArmM = useAtomValue(tailArmMAtom);
+  const selectedEngine = useAtomValue(selectedEngineAtom);
+  const engineCount = useAtomValue(engineCountAtom);
   const horizontalTailAreaM2 = useAtomValue(horizontalTailAreaM2Atom);
   const horizontalTailAspectRatio = useAtomValue(
     horizontalTailAspectRatioAtom
@@ -142,9 +153,23 @@ export function useWeightsInputs(entry: WeightsGeometryEntry): WeightsInputs {
     landingLoadFactor,
   };
 
+  const cruiseDynamicPressure =
+    0.5 * cruiseDensity * (cruiseSpeedKt * KNOT_TO_FPS) ** 2;
+  const horizontalTailChordM = Math.sqrt(
+    horizontalTailAreaM2 / Math.max(0.5, horizontalTailAspectRatio)
+  );
+  const takeoffEngineAllowanceLb = selectedEngine?.dryWeightLb
+    ? selectedEngine.dryWeightLb * Math.max(1, engineCount)
+    : SEEDED_FROM_OTHER_WORKBOOKS.takeoffEngineAllowanceLb;
+
   const seeded: WeightsSeeded = {
     ...SEEDED_FROM_OTHER_WORKBOOKS,
+    cruiseDynamicPressure,
     takeoffSpeedKt,
+    takeoffEngineAllowanceLb,
+    tailMomentArmM: tailArmM,
+    horizontalTailArmM: tailArmM,
+    horizontalTailChordM,
     horizontalTailAreaM2,
     horizontalTailAspectRatio,
     horizontalTailSweepDeg,
@@ -156,8 +181,14 @@ export function useWeightsInputs(entry: WeightsGeometryEntry): WeightsInputs {
     verticalTailThicknessRatio,
   };
 
+  const resolvedEntry: WeightsGeometryEntry = {
+    ...entry,
+    ...(selectedEngine?.dryWeightLb ? { wEngineLb: selectedEngine.dryWeightLb } : {}),
+    nEngines: engineCount,
+  };
+
   return {
-    geometry: completeGeometry(entry, {
+    geometry: completeGeometry(resolvedEntry, {
       fuselageOverallLengthM,
       mtowLb,
     }),

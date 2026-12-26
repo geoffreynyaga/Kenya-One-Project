@@ -83,6 +83,13 @@ function FuelMTOWSizing() {
               passengerCount: request.pax,
               pilotCount: request.crew,
               propEfficiencyCruise: request.propellerEfficiency,
+              cargoPayloadLb: request.payloadLb ?? 0,
+              cruiseAltitudeFt: request.altitude,
+              aspectRatio: request.aspectRatio,
+              ...(request.cruiseSpeedKnots !== undefined
+                ? { cruiseSpeedKnots: request.cruiseSpeedKnots }
+                : {}),
+              ...(request.sfc !== undefined ? { cruiseSfc: request.sfc } : {}),
             }}
           />
         ) : null

@@ -81,6 +81,10 @@ export interface DragInputs {
   strutDiameterIn: number;
   /** [1]take-off C7 — installed engine weight, lb. Seeded. */
   engineWeightLb: number;
+  /** Retractable landing gear produces zero gear drag in cruise. */
+  retractableGear?: boolean;
+  /** Jet and unpowered aircraft do not carry piston air-cooling baffle drag. */
+  skipPistonCooling?: boolean;
 }
 
 export type SurfaceKey = "fuselage" | "wing" | "horizontalTail" | "verticalTail";
@@ -224,9 +228,10 @@ export function dragBuildUp(inputs: DragInputs): DragResult {
     (inputs.tyreWidthIn * inputs.tyreDiameterIn) / 144;
   const strutFrontalAreaFt2 =
     inputs.strutHeightM * FT_PER_M * (inputs.strutDiameterIn / 12);
-  const gearCd0 =
-    (1.2 * (0.25 * tyreFrontalAreaFt2 + 0.3 * strutFrontalAreaFt2)) /
-    wingAreaFt2;
+  const gearCd0 = inputs.retractableGear
+    ? 0
+    : (1.2 * (0.25 * tyreFrontalAreaFt2 + 0.3 * strutFrontalAreaFt2)) /
+      wingAreaFt2;
 
   const cockpitCd0 =
     (inputs.cockpitAreaM2 * FT2_PER_M2 * 0.07) / wingAreaFt2;
@@ -235,13 +240,18 @@ export function dragBuildUp(inputs: DragInputs): DragResult {
     1.05 *
     (surfaces.reduce((sum, s) => sum + s.cd0, 0) + gearCd0 + cockpitCd0);
 
-  const coolingDragArea =
-    4.97e-7 *
-    (inputs.engineWeightLb / (inputs.cruiseSpeedKt * FPS_PER_KNOT)) *
-    ((inputs.ambientTempC + 273.15) * (9 / 5)) ** 2;
-  const coolingCd0 = (coolingDragArea / wingAreaFt2) * 3;
+  const coolingDragArea = inputs.skipPistonCooling
+    ? 0
+    : 4.97e-7 *
+      (inputs.engineWeightLb / (inputs.cruiseSpeedKt * FPS_PER_KNOT)) *
+      ((inputs.ambientTempC + 273.15) * (9 / 5)) ** 2;
+  const coolingCd0 = inputs.skipPistonCooling
+    ? 0
+    : (coolingDragArea / wingAreaFt2) * 3;
 
-  const miscCd0 = (2e-4 * inputs.engineWeightLb) / wingAreaFt2;
+  const miscCd0 = inputs.skipPistonCooling
+    ? 0
+    : (2e-4 * inputs.engineWeightLb) / wingAreaFt2;
 
   return {
     cruiseMach,

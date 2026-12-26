@@ -11,8 +11,13 @@ import type { WeightMethod } from "../../components/chart/WeightChart";
 import { QUIET_BUTTON } from "../../components/sheet/quietButton";
 import { Attention } from "../../components/sheet/SheetFrame";
 import {
+  aspectRatioAtom,
+  cargoPayloadLbAtom,
   committedStagesAtom,
+  cruiseAltitudeFtAtom,
   cruiseFractionAtom,
+  cruiseSfcAtom,
+  cruiseSpeedKnotsAtom,
   designRangeKmAtom,
   emptyWeightFractionAtom,
   fuelFractionAtom,
@@ -38,6 +43,11 @@ const SETTLED = {
   passengerCount: passengerCountAtom,
   pilotCount: pilotCountAtom,
   propEfficiencyCruise: propEfficiencyCruiseAtom,
+  cargoPayloadLb: cargoPayloadLbAtom,
+  cruiseAltitudeFt: cruiseAltitudeFtAtom,
+  aspectRatio: aspectRatioAtom,
+  cruiseSpeedKnots: cruiseSpeedKnotsAtom,
+  cruiseSfc: cruiseSfcAtom,
 };
 
 type Settled = Partial<Record<keyof typeof SETTLED, number>>;
@@ -47,6 +57,11 @@ export interface SizedMission {
   passengerCount: number;
   pilotCount: number;
   propEfficiencyCruise: number;
+  cargoPayloadLb?: number;
+  cruiseAltitudeFt?: number;
+  aspectRatio?: number;
+  cruiseSpeedKnots?: number;
+  cruiseSfc?: number;
 }
 
 /**
@@ -76,7 +91,16 @@ export function CarryForward({
 
   // A pound either way is rounding.
   const differs = Math.abs(weight - carried) > 1;
-  const unsettled = Object.keys(SETTLED).some(
+  const requiredKeys: (keyof typeof SETTLED)[] = [
+    "emptyWeightFraction",
+    "fuelFraction",
+    "cruiseFraction",
+    "designRangeKm",
+    "passengerCount",
+    "pilotCount",
+    "propEfficiencyCruise",
+  ];
+  const unsettled = requiredKeys.some(
     (key) => sharedNumericQuantity(statuses, key, 0).status !== "confirmed"
   );
 

@@ -17,6 +17,7 @@ import {
   GRAVITY_FPS2,
   HP_TO_FT_LB_PER_S,
   KNOT_TO_FPS,
+  MAX_ISA_ALTITUDE_FT,
   SEA_LEVEL_DENSITY_SLUG_FT3,
   densityAt,
 } from "../domain/constants";
@@ -31,7 +32,38 @@ export class SrefCalculationError extends Error {
 const SWEEP_START_WING_LOADING = 10.0;
 const SWEEP_STEP = 2.0;
 const SWEEP_POINTS = 19;
-const MAX_DENSITY_MODEL_CEILING_FT = 20805.7;
+const SWEEP_END_WING_LOADING =
+  SWEEP_START_WING_LOADING + (SWEEP_POINTS - 1) * SWEEP_STEP;
+
+/**
+ * Wing-loading grid for the constraint curves.
+ * Keeps the exact workbook range [10, 46] lb/ft² (step 2) when the stall limit
+ * and design point fall within it; widens smoothly for high-wing-loading jets
+ * or low-wing-loading sailplanes.
+ */
+function wingLoadingSweep(stallLimit: number, designWingLoading: number): number[] {
+  const minTarget = Math.min(stallLimit, designWingLoading);
+  const maxTarget = Math.max(stallLimit, designWingLoading);
+  if (
+    minTarget >= SWEEP_START_WING_LOADING &&
+    maxTarget <= SWEEP_END_WING_LOADING
+  ) {
+    return Array.from(
+      { length: SWEEP_POINTS },
+      (_, index) => SWEEP_START_WING_LOADING + index * SWEEP_STEP
+    );
+  }
+  const start = Math.max(
+    2,
+    Math.floor(Math.min(SWEEP_START_WING_LOADING, minTarget * 0.5) / 2) * 2
+  );
+  const end =
+    Math.ceil(Math.max(SWEEP_END_WING_LOADING, maxTarget * 1.4) / 2) * 2;
+  const step = (end - start) / (SWEEP_POINTS - 1);
+  return Array.from({ length: SWEEP_POINTS }, (_, index) =>
+    index === SWEEP_POINTS - 1 ? end : start + index * step
+  );
+}
 
 const finiteNumber = (name: string) =>
   z.number().refine(Number.isFinite, {
@@ -55,12 +87,18 @@ const fractionNumber = (name: string) =>
 
 export const srefSizingRequestSchema = z.object({
   atmosphere: z.object({
-    altitude_ft: positiveNumber("altitude_ft"),
-    service_ceiling_ft: positiveNumber("service_ceiling_ft").refine(
-      (v) => v < MAX_DENSITY_MODEL_CEILING_FT,
+    altitude_ft: nonNegativeNumber("altitude_ft").refine(
+      (v) => v <= MAX_ISA_ALTITUDE_FT,
       {
         message:
-          "service_ceiling_ft exceeds the density model range (20,805 ft).",
+          "altitude_ft exceeds the ISA lower-stratosphere model range (65,617 ft).",
+      }
+    ),
+    service_ceiling_ft: positiveNumber("service_ceiling_ft").refine(
+      (v) => v <= MAX_ISA_ALTITUDE_FT,
+      {
+        message:
+          "service_ceiling_ft exceeds the ISA lower-stratosphere model range (65,617 ft).",
       }
     ),
   }),
@@ -99,8 +137,8 @@ export const srefSizingRequestSchema = z.object({
     wing_loading_lb_per_ft2: positiveNumber("wing_loading_lb_per_ft2"),
     power_loading_lb_per_hp: positiveNumber("power_loading_lb_per_hp"),
     engine_count: finiteNumber("engine_count").refine(
-      (v) => Number.isInteger(v) && v >= 1,
-      { message: "engine_count must be a whole number of at least one." }
+      (v) => Number.isInteger(v) && v >= 0,
+      { message: "engine_count must be a whole number of zero or more." }
     ),
   }),
 });
@@ -220,25 +258,25 @@ export function calculateSref(request: SrefSizingRequest): SrefSizingResult {
   const weightEnd = weightStart * weights.cruise_fraction;
   const weightAverage = (weightStart + weightEnd) / 2.0;
 
-  const curves: SrefCurvePoint[] = Array.from(
-    { length: SWEEP_POINTS },
-    (_, index) => {
-      const wingLoading = SWEEP_START_WING_LOADING + index * SWEEP_STEP;
-      return {
-        wing_loading: wingLoading,
-        wp_vmax: wpVmax(wingLoading, req, aero, k, atm),
-        wp_takeoff: wpTakeoff(wingLoading, req, aero, k),
-        wp_climb: wpClimb(wingLoading, req, aero, k),
-        wp_ceiling: wpCeiling(wingLoading, req, aero, k, atm),
-      };
-    }
-  );
+  const curves: SrefCurvePoint[] = wingLoadingSweep(
+    stallLimit,
+    point.wing_loading_lb_per_ft2
+  ).map((wingLoading) => ({
+    wing_loading: wingLoading,
+    wp_vmax: wpVmax(wingLoading, req, aero, k, atm),
+    wp_takeoff: wpTakeoff(wingLoading, req, aero, k),
+    wp_climb: wpClimb(wingLoading, req, aero, k),
+    wp_ceiling: wpCeiling(wingLoading, req, aero, k, atm),
+  }));
 
   const wingAreaFt2 = weights.design_weight_lb / point.wing_loading_lb_per_ft2;
   const wingAreaM2 = wingAreaFt2 / FT2_PER_M2;
   const powerRequiredHp =
-    weights.design_weight_lb / point.power_loading_lb_per_hp;
-  const powerPerEngineHp = powerRequiredHp / point.engine_count;
+    point.engine_count === 0
+      ? 0
+      : weights.design_weight_lb / point.power_loading_lb_per_hp;
+  const powerPerEngineHp =
+    point.engine_count > 0 ? powerRequiredHp / point.engine_count : 0;
   const cruiseCl =
     (2.0 * weightAverage) /
     (wingAreaM2 *

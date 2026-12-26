@@ -1,9 +1,13 @@
 import type { ElectricRequest } from "./crewedElectric";
-import { atom, WritableAtom } from "jotai";
-import { atomWithStorage } from "jotai/utils";
+import { atom, Atom, Getter, Setter, WritableAtom } from "jotai";
+import { atomWithStorage, RESET } from "jotai/utils";
 
 import {
-  AVGAS_LB_PER_GAL,
+  fuelDensityLbPerGal,
+  getAircraftCategoryMeta,
+  isJetCategory,
+} from "../data/aircraftTypes";
+import {
   BAGGAGE_PER_PASSENGER_LB,
   CREW_WEIGHT_LB,
   densityAt,
@@ -12,6 +16,7 @@ import {
   KNOT_TO_MPS,
   LIFT_OFF_SPEED_COEFFICIENT,
   M_PER_FT,
+  NEWTON_PER_LBF,
   PASSENGER_WEIGHT_LB,
   SEA_LEVEL_DENSITY_SLUG_FT3,
   SPEED_OF_SOUND_MPS,
@@ -20,15 +25,42 @@ import { estimatedFuselageLengthM } from "./fuselageLength";
 import { polhamusLiftSlopePerRad } from "./liftSlope";
 import { Stage, STAGES } from "./stages";
 import {
+  armFraction,
+  armFractionKeyFor,
+  raymerTailArm,
+  TAIL_VOLUMES,
+} from "./tailSizing";
+import {
   NewProjectRecord,
   nextProjectId,
   ProjectRecord,
 } from "./projects";
+import {
+  loadSnapshot,
+  ProjectSnapshot,
+  readDesignState,
+  saveSnapshot,
+  writeDesignState,
+} from "./projectState";
 
-const persisted = <T>(key: string, initial: T) =>
+const stored = <T>(key: string, initial: T) =>
   atomWithStorage<T>(`design:${key}`, initial, undefined, {
     getOnInit: true,
   });
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type StoredAtom = WritableAtom<any, [any], unknown>;
+
+const projectAtoms = new Map<string, StoredAtom>();
+
+/** Makes a stored atom follow the open project. Call once, at declaration. */
+export function followsProject<A extends StoredAtom>(key: string, target: A): A {
+  projectAtoms.set(key, target);
+  return target;
+}
+
+const persisted = <T>(key: string, initial: T) =>
+  followsProject(`design:${key}`, stored(key, initial));
 
 export type QuantityStatus = "unresolved" | "provisional" | "confirmed";
 
@@ -69,13 +101,26 @@ type NumberUpdate = number | ((current: number) => number);
  */
 export type ProvisionalAtom = WritableAtom<number, [NumberUpdate], void>;
 
-const provisional = (key: string, initial: number): ProvisionalAtom => {
-  const valueAtom = persisted(key, initial);
+/** Quantities whose untouched value is worked out from the rest of the design. */
+const estimated = new Map<
+  string,
+  { stored: WritableAtom<number | null, [number], void>; shown: Atom<number> }
+>();
+
+const provisional = (
+  key: string,
+  initial: number,
+  estimate?: (get: Getter) => number | null
+): ProvisionalAtom => {
+  const valueAtom = persisted<number | null>(key, estimate ? null : initial);
+  const shown = atom(
+    (get) => get(valueAtom) ?? estimate?.(get) ?? initial
+  );
+  if (estimate) estimated.set(key, { stored: valueAtom, shown });
   return atom(
-    (get) => get(valueAtom),
+    (get) => get(shown),
     (get, set, update: NumberUpdate) => {
-      const current = get(valueAtom);
-      const next = typeof update === "function" ? update(current) : update;
+      const next = typeof update === "function" ? update(get(shown)) : update;
       set(valueAtom, next);
       set(quantityStatusesAtom, (statuses) => ({
         ...statuses,
@@ -85,13 +130,21 @@ const provisional = (key: string, initial: number): ProvisionalAtom => {
   );
 };
 
+/** Confirming an estimate keeps the figure that was on screen. */
 export const confirmQuantitiesAtom = atom(
   null,
-  (_get, set, keys: string[]) =>
+  (get, set, keys: string[]) => {
+    keys.forEach((key) => {
+      const quantity = estimated.get(key);
+      if (quantity && get(quantity.stored) === null) {
+        set(quantity.stored, get(quantity.shown));
+      }
+    });
     set(quantityStatusesAtom, (statuses) => ({
       ...statuses,
       ...Object.fromEntries(keys.map((key) => [key, "confirmed" as const])),
-    }))
+    }));
+  }
 );
 
 export const resetQuantitiesAtom = atom(
@@ -109,8 +162,41 @@ export const aircraftTypeAtom = persisted("aircraftType", "GA_Twin");
 
 // Project record choices. The name is intentionally blank on a fresh install.
 export const projectNameAtom = persisted("projectName", "");
-const activeProjectIdAtom = persisted("activeProjectId", "");
-export const projectsAtom = persisted<ProjectRecord[]>("projects:v1", []);
+export const projectsAtom = stored<ProjectRecord[]>("projects:v1", []);
+
+/** Null in a browser last used before each project kept its own design. */
+export const activeProjectIdAtom = stored<string | null>(
+  "activeProjectId",
+  null
+);
+
+function openDesign(set: Setter, state: ProjectSnapshot) {
+  writeDesignState(state);
+  projectAtoms.forEach((target, key) => {
+    set(target, key in state ? JSON.parse(state[key]) : RESET);
+  });
+}
+
+/**
+ * Files the open design under its project. Without an active project every
+ * recorded one was sharing the design, so each keeps a copy.
+ */
+function fileOpenDesign(get: Getter) {
+  const state = readDesignState();
+  const active = get(activeProjectIdAtom);
+  if (active !== null) {
+    saveSnapshot(active, state);
+    return;
+  }
+  get(projectsAtom).forEach(({ id, name, aircraftType }) => {
+    if (loadSnapshot(id)) return;
+    saveSnapshot(id, {
+      ...state,
+      "design:projectName": JSON.stringify(name),
+      "design:aircraftType": JSON.stringify(aircraftType),
+    });
+  });
+}
 
 // Store electric design choices separately so switching propulsion cannot
 // overwrite a fuel design or carry a fuel fraction into battery endurance.
@@ -118,17 +204,17 @@ type ElectricDraft = {
   electric: boolean;
   fields: Partial<Record<keyof ElectricRequest, string>>;
 };
-const propulsionByProject = persisted<Record<string, ElectricDraft>>(
+const propulsionByProject = stored<Record<string, ElectricDraft>>(
   "crewed-propulsion",
   {}
 );
 const fuelDraft: ElectricDraft = { electric: false, fields: {} };
 export const crewedPropulsionAtom = atom(
-  (get) => get(propulsionByProject)[get(activeProjectIdAtom)] ?? fuelDraft,
+  (get) => get(propulsionByProject)[get(activeProjectIdAtom) ?? ""] ?? fuelDraft,
   (get, set, next: ElectricDraft) =>
     set(propulsionByProject, {
       ...get(propulsionByProject),
-      [get(activeProjectIdAtom)]: next,
+      [get(activeProjectIdAtom) ?? ""]: next,
     })
 );
 
@@ -142,6 +228,14 @@ export const createProjectAtom = atom(
       createdAt: new Date().toISOString(),
     };
 
+    // A design named before the project list existed becomes the first project.
+    const adoptsOpenDesign =
+      projects.length === 0 && get(projectNameAtom).trim() === input.name.trim();
+    if (!adoptsOpenDesign) {
+      fileOpenDesign(get);
+      openDesign(set, {});
+    }
+
     set(projectsAtom, [...projects, record]);
     set(activeProjectIdAtom, record.id);
     set(projectNameAtom, record.name);
@@ -152,10 +246,17 @@ export const createProjectAtom = atom(
 
 export const activateProjectAtom = atom(null, (get, set, projectId: string) => {
   const project = get(projectsAtom).find(({ id }) => id === projectId);
-  if (!project) return;
-  set(activeProjectIdAtom, project.id);
+  if (!project || get(activeProjectIdAtom) === projectId) return;
+
+  fileOpenDesign(get);
+  openDesign(
+    set,
+    loadSnapshot(projectId) ?? {
+      "design:aircraftType": JSON.stringify(project.aircraftType),
+    }
+  );
+  set(activeProjectIdAtom, projectId);
   set(projectNameAtom, project.name);
-  set(aircraftTypeAtom, project.aircraftType);
 });
 
 export const deleteProjectAtom = atom(null, (get, set, projectId: string) => {
@@ -169,8 +270,18 @@ export const deleteProjectAtom = atom(null, (get, set, projectId: string) => {
   delete drafts[projectId];
   set(propulsionByProject, drafts);
 
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(`design:layout:v1:${projectId}`);
+      window.localStorage.removeItem(`design:projectState:v1:${projectId}`);
+    } catch {
+      // Storage may be unavailable or restricted.
+    }
+  }
+
   if (remaining.length === 0) {
-    set(activeProjectIdAtom, "");
+    openDesign(set, {});
+    set(activeProjectIdAtom, null);
     set(projectNameAtom, "");
   } else if (
     get(activeProjectIdAtom)
@@ -178,17 +289,14 @@ export const deleteProjectAtom = atom(null, (get, set, projectId: string) => {
       : get(projectNameAtom) === target.name
   ) {
     const fallback = remaining[0];
+    openDesign(
+      set,
+      loadSnapshot(fallback.id) ?? {
+        "design:aircraftType": JSON.stringify(fallback.aircraftType),
+      }
+    );
     set(activeProjectIdAtom, fallback.id);
     set(projectNameAtom, fallback.name);
-    set(aircraftTypeAtom, fallback.aircraftType);
-  }
-
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.removeItem(`design:layout:v1:${projectId}`);
-    } catch {
-      // Storage may be unavailable or restricted.
-    }
   }
 });
 
@@ -216,13 +324,29 @@ export const mtowLbAtom = provisional("mtowLb", 5850);
 export const clMaxAtom = provisional("clMax", 1.8);
 
 // @link spreadsheets/1. initial sizing.xlsx, Sref!B11
-export const stallSpeedKcasAtom = provisional("stallSpeedKcas", 61);
+// The ceiling 14 CFR 23 set for light aircraft, until the class is a faster one.
+export const stallSpeedKcasAtom = provisional("stallSpeedKcas", 61, (get) => {
+  const type = get(aircraftTypeAtom);
+  const wingLoading = getAircraftCategoryMeta(type).typicalWingLoadingLbFt2;
+  if (wingLoading === null || type.startsWith("GA_")) return null;
+  return Math.round(
+    Math.sqrt(
+      (2 * wingLoading) / (SEA_LEVEL_DENSITY_SLUG_FT3 * get(clMaxAtom))
+    ) / KNOT_TO_FPS
+  );
+});
 
 // @link spreadsheets/1. initial sizing.xlsx, Sref!B17
 export const aspectRatioAtom = provisional("aspectRatio", 7.8);
 
 // @link spreadsheets/1. initial sizing.xlsx, Sref!B14
-export const vmaxKnotsAtom = provisional("vmaxKnots", 170);
+// Sadraey Ch. 4, Eq. (4.49), p. 124: V_max ≈ 1.2–1.3 * V_cruise for jets.
+export const vmaxKnotsAtom = provisional("vmaxKnots", 170, (get) => {
+  const type = get(aircraftTypeAtom);
+  return isJetCategory(type)
+    ? Math.round(get(cruiseSpeedKnotsAtom) * 1.2)
+    : null;
+});
 
 // @link spreadsheets/1. initial sizing.xlsx, Sref!B4
 export const cruiseAltitudeFtAtom = provisional("cruiseAltitudeFt", 10000);
@@ -263,14 +387,52 @@ export const landingLoadFactorAtom = provisional("landingLoadFactor", 4.5);
 export const pilotCountAtom = provisional("pilotCount", 2);
 
 /**
- * Seeded until an empennage stage owns these.
- * @link spreadsheets/4. Control Surfaces.xlsx, Aileron!B8, Rudder!B2
+ * Raymer Eqs. (6.28) and (6.29) at the class's tail volume, until Tail arm
+ * settles the areas. Keeps the exact workbook GA twin seed (6.343 / 3.9496 m²)
+ * while untouched at the workbook reference state. @link Aileron!B8, Rudder!B2
  */
 export const horizontalTailAreaM2Atom = provisional(
   "horizontalTailAreaM2",
-  6.343
+  6.343,
+  (get) => {
+    const type = get(aircraftTypeAtom);
+    if (
+      type === "GA_Twin" &&
+      Math.abs(get(mtowLbAtom) - 5850) < 1e-6 &&
+      get(wingLoadingOverrideAtom) === null &&
+      get(fuselageLengthOverrideMAtom) === null
+    ) {
+      return null;
+    }
+    const volume = TAIL_VOLUMES[type];
+    if (!volume) return null;
+    return (
+      (volume.ht * get(meanChordMAtom) * get(wingAreaM2Atom)) /
+      get(tailArmMAtom)
+    );
+  }
 );
-export const verticalTailAreaM2Atom = provisional("verticalTailAreaM2", 3.9496);
+export const verticalTailAreaM2Atom = provisional(
+  "verticalTailAreaM2",
+  3.9496,
+  (get) => {
+    const type = get(aircraftTypeAtom);
+    if (
+      type === "GA_Twin" &&
+      Math.abs(get(mtowLbAtom) - 5850) < 1e-6 &&
+      get(wingLoadingOverrideAtom) === null &&
+      get(fuselageLengthOverrideMAtom) === null
+    ) {
+      return null;
+    }
+    const volume = TAIL_VOLUMES[type];
+    if (!volume) return null;
+    return (
+      (volume.vt * get(wingspanMAtom) * get(wingAreaM2Atom)) /
+      get(tailArmMAtom)
+    );
+  }
+);
 
 // @link spreadsheets/4. Control Surfaces.xlsx, Aileron!B17,B20,B19
 export const horizontalTailAspectRatioAtom = provisional(
@@ -324,7 +486,11 @@ export const engineLateralOffsetMAtom = provisional(
 );
 
 // @link spreadsheets/4. Control Surfaces.xlsx, Elevator!B13
-export const takeoffThrustNAtom = provisional("takeoffThrustN", 3800);
+export const takeoffThrustNAtom = provisional("takeoffThrustN", 3800, (get) =>
+  isJetCategory(get(aircraftTypeAtom))
+    ? get(thrustRequiredLbfAtom) * NEWTON_PER_LBF
+    : null
+);
 
 // @link spreadsheets/4. Control Surfaces.xlsx, Aileron!B19
 export const horizontalTailEfficiencyAtom = provisional(
@@ -362,8 +528,17 @@ export const fuselageLengthMAtom = atom(
     9.1
 );
 
-// Seeded until a layout stage owns it. @link Elevator!B3
-export const fuselageDiameterMAtom = provisional("fuselageDiameterM", 1.3462);
+/**
+ * Equivalent fuselage diameter: the length over the fineness ratio of the
+ * class, Raymer §6.5.1. @link Elevator!B3
+ */
+export const fuselageDiameterMAtom = provisional(
+  "fuselageDiameterM",
+  1.3462,
+  (get) =>
+    get(fuselageLengthMAtom) /
+    getAircraftCategoryMeta(get(aircraftTypeAtom)).typicalFinenessRatio
+);
 
 /**
  * Chordwise station of maximum thickness, fraction of chord.
@@ -400,7 +575,19 @@ export const wingLoadingOverrideAtom = persisted<number | null>(
 // @link spreadsheets/1. initial sizing.xlsx, Sref!D79
 export const powerLoadingAtom = provisional("powerLoading", 11.5);
 
-export const engineCountAtom = provisional("engineCount", 1);
+export const engineCountAtom = provisional(
+  "engineCount",
+  1,
+  (get) => getAircraftCategoryMeta(get(aircraftTypeAtom)).defaultEngineCount
+);
+
+/** Sea-level static thrust over takeoff weight, for jets. Raymer Table 5.1. */
+export const thrustToWeightAtom = provisional(
+  "thrustToWeight",
+  0.3,
+  (get) =>
+    getAircraftCategoryMeta(get(aircraftTypeAtom)).typicalThrustToWeight
+);
 
 // Only engine identity and rated operating data cross the Sref boundary.
 export interface SelectedEngine {
@@ -408,6 +595,9 @@ export interface SelectedEngine {
   name: string;
   ratedHp: number;
   rpm: number;
+  engineType?: string;
+  thrustLbf?: number;
+  dryWeightLb?: number;
 }
 
 export const selectedEngineAtom = persisted<SelectedEngine | null>(
@@ -452,8 +642,18 @@ export const sectionMomentCoefficientAtom = provisional(
  * fuselage depth at the wing quarter chord, and at the tail.
  * @link Gudmundsson Fig. 11-57
  */
-export const tailConeRootRadiusMAtom = provisional("tailConeRootRadiusM", 0.673);
-export const tailConeTipRadiusMAtom = provisional("tailConeTipRadiusM", 0.15);
+export const tailConeRootRadiusMAtom = provisional(
+  "tailConeRootRadiusM",
+  0.673,
+  (get) => get(fuselageDiameterMAtom) / 2
+);
+/** Tip over root radius of the tail cone the workbook was built around. */
+const TAIL_CONE_TAPER = 0.15 / 0.673;
+export const tailConeTipRadiusMAtom = provisional(
+  "tailConeTipRadiusM",
+  0.15,
+  (get) => get(tailConeRootRadiusMAtom) * TAIL_CONE_TAPER
+);
 
 /*
  * The tail arm, wing quarter chord to tail quarter chord. Feet is the source
@@ -461,7 +661,11 @@ export const tailConeTipRadiusMAtom = provisional("tailConeTipRadiusM", 0.15);
  * view. The tail-sizing sheet settles it, and it is an estimate until both
  * quarter chords are drawn — see `untilDrawn`.
  */
-export const tailArmFtAtom = provisional("tailArmFt", 16.728);
+export const tailArmFtAtom = provisional("tailArmFt", 16.728, (get) => {
+  const fraction = armFraction(armFractionKeyFor(get(aircraftTypeAtom)));
+  if (!fraction) return null;
+  return raymerTailArm(get(fuselageLengthMAtom) / M_PER_FT, fraction).arm;
+});
 export const thrustArmFtAtom = provisional("thrustArmFt", 1.9);
 export const thrustLineOffsetFtAtom = provisional("thrustLineOffsetFt", 0.5);
 
@@ -488,7 +692,16 @@ export const taxiFractionAtom = provisional("taxiFraction", 0.98);
 export const climbFractionAtom = provisional("climbFraction", 0.97);
 
 // @link Sref!G6
-export const cruiseSpeedKnotsAtom = provisional("cruiseSpeedKnots", 140);
+export const cruiseSpeedKnotsAtom = provisional(
+  "cruiseSpeedKnots",
+  140,
+  (get) => {
+    const type = get(aircraftTypeAtom);
+    return isJetCategory(type)
+      ? getAircraftCategoryMeta(type).defaultCruiseSpeedKnots
+      : null;
+  }
+);
 
 // CAUTION: DESIGN_LOOPS.cd0Area. @link Drag!E15, Sref!B15
 export const cd0Atom = provisional("cd0", 0.02521994401080592);
@@ -527,21 +740,33 @@ export const fuelWeightLbAtom = atom(
   (get) => get(mtowLbAtom) * get(fuelFractionAtom)
 );
 
-/** Usable fuel, US gallons — the volume Raymer's fuel-system weight takes. */
+/**
+ * Usable fuel, US gallons — the volume Raymer's fuel-system weight and the 3D
+ * tank layout take. Uses Jet-A density (6.75 lb/gal) for turbine categories
+ * and 100LL avgas (5.87 lb/gal) for piston categories.
+ */
 export const fuelGallonsAtom = atom(
-  (get) => get(fuelWeightLbAtom) / AVGAS_LB_PER_GAL
+  (get) => get(fuelWeightLbAtom) / fuelDensityLbPerGal(get(aircraftTypeAtom))
 );
 
 /**
+ * Non-passenger mission payload (cargo, weapons, hopper, equipment), lb.
+ * Owned by MTOW (Raymer 6th ed., Ch. 3, Eq. 3.4, p. 31).
+ */
+export const cargoPayloadLbAtom = provisional("cargoPayloadLb", 0);
+
+/**
  * The useful load, split the way the sizing service splits it: people at a
- * fixed weight each, and a baggage allowance per passenger.
+ * fixed weight each, a baggage allowance per passenger, plus mission cargo.
  */
 export const passengersLbAtom = atom(
   (get) => get(passengerCountAtom) * PASSENGER_WEIGHT_LB
 );
 
 export const payloadLbAtom = atom(
-  (get) => get(passengerCountAtom) * BAGGAGE_PER_PASSENGER_LB
+  (get) =>
+    get(passengerCountAtom) * BAGGAGE_PER_PASSENGER_LB +
+    get(cargoPayloadLbAtom)
 );
 
 export const crewLbAtom = atom((get) => get(pilotCountAtom) * CREW_WEIGHT_LB);
@@ -599,8 +824,15 @@ export const powerRequiredHpAtom = atom(
   (get) => get(mtowLbAtom) / get(powerLoadingAtom)
 );
 
-export const powerPerEngineHpAtom = atom(
-  (get) => get(powerRequiredHpAtom) / get(engineCountAtom)
+/** Zero when no engine is fitted. */
+export const powerPerEngineHpAtom = atom((get) => {
+  const engines = get(engineCountAtom);
+  return engines > 0 ? get(powerRequiredHpAtom) / engines : 0;
+});
+
+/** Sea-level static thrust the design needs, lbf. Raymer Table 5.1. */
+export const thrustRequiredLbfAtom = atom(
+  (get) => get(mtowLbAtom) * get(thrustToWeightAtom)
 );
 
 // Zero means no engine is installed; it is not a power requirement fallback.

@@ -1,6 +1,7 @@
 import { useAtom, useAtomValue } from "jotai";
 
 import type { MtowFieldErrors, MtowSizingRequest } from "../../api/mtowSizing";
+import { getAircraftCategoryMeta } from "../../data/aircraftTypes";
 import { aircraftTypeAtom, ldMaxAtom } from "../../domain/atoms";
 import { usePersistentValue } from "../../hooks/usePersistentState";
 
@@ -8,7 +9,10 @@ export type MtowValues = {
   aircraft_type: string;
   altitude: string;
   pax: string;
+  payloadLb: string;
   propellerEfficiency: string;
+  cruiseSpeedKnots: string;
+  sfc: string;
   range: string;
   aspectRatio: string;
   crew: string;
@@ -16,10 +20,14 @@ export type MtowValues = {
 
 function validate(values: MtowValues): MtowFieldErrors {
   const errors: MtowFieldErrors = {};
+  const meta = getAircraftCategoryMeta(values.aircraft_type);
   const passengerCount = Number(values.pax);
   const crewCount = Number(values.crew);
+  const cargoPayload = Number(values.payloadLb);
   const designRange = Number(values.range);
   const efficiency = Number(values.propellerEfficiency);
+  const cruiseSpeed = Number(values.cruiseSpeedKnots);
+  const sfcValue = Number(values.sfc);
   const cruiseAltitude = Number(values.altitude);
   const ratio = Number(values.aspectRatio);
 
@@ -38,20 +46,44 @@ function validate(values: MtowValues): MtowFieldErrors {
     errors.crew = "Enter at least one crew member.";
   }
   if (
+    values.payloadLb.trim() === "" ||
+    !Number.isFinite(cargoPayload) ||
+    cargoPayload < 0
+  ) {
+    errors.payloadLb = "Enter a payload mass of 0 lb or more.";
+  }
+  if (
     values.range.trim() === "" ||
     !Number.isFinite(designRange) ||
     designRange <= 0
   ) {
     errors.range = "Enter a design range greater than 0 km.";
   }
-  if (
-    values.propellerEfficiency.trim() === "" ||
-    !Number.isFinite(efficiency) ||
-    efficiency <= 0 ||
-    efficiency > 1
-  ) {
-    errors.propellerEfficiency =
-      "Enter a propeller efficiency greater than 0 and no more than 1.";
+  if (meta.propulsion === "jet") {
+    if (
+      values.cruiseSpeedKnots.trim() === "" ||
+      !Number.isFinite(cruiseSpeed) ||
+      cruiseSpeed <= 0
+    ) {
+      errors.cruiseSpeedKnots = "Enter a cruise speed greater than 0 kt.";
+    }
+    if (
+      values.sfc.trim() === "" ||
+      !Number.isFinite(sfcValue) ||
+      sfcValue <= 0
+    ) {
+      errors.sfc = "Enter a specific fuel consumption greater than 0.";
+    }
+  } else if (meta.propulsion !== "unpowered") {
+    if (
+      values.propellerEfficiency.trim() === "" ||
+      !Number.isFinite(efficiency) ||
+      efficiency <= 0 ||
+      efficiency > 1
+    ) {
+      errors.propellerEfficiency =
+        "Enter a propeller efficiency greater than 0 and no more than 1.";
+    }
   }
   if (
     values.altitude.trim() === "" ||
@@ -75,18 +107,25 @@ function validate(values: MtowValues): MtowFieldErrors {
 const SWEEP_LB = [3000, 6000];
 
 function toRequest(values: MtowValues, ldMax: number): MtowSizingRequest {
-  return {
+  const meta = getAircraftCategoryMeta(values.aircraft_type);
+  const base: MtowSizingRequest = {
     yAxisLimits: SWEEP_LB,
     xAxisLimits: SWEEP_LB,
     aircraft_type: values.aircraft_type,
     altitude: Number(values.altitude),
     pax: Number(values.pax),
-    propellerEfficiency: Number(values.propellerEfficiency),
+    payloadLb: Number(values.payloadLb),
+    propellerEfficiency: Number(values.propellerEfficiency) || 0.78,
     range: Number(values.range),
     aspectRatio: Number(values.aspectRatio),
     crew: Number(values.crew),
     ldMax,
   };
+  if (meta.propulsion === "jet") {
+    base.cruiseSpeedKnots = Number(values.cruiseSpeedKnots);
+    base.sfc = Number(values.sfc);
+  }
+  return base;
 }
 
 /**
@@ -97,14 +136,27 @@ export function useMtowSheet() {
   // The empty-weight model this sheet sizes against is also the classification
   // the statistical tables downstream are keyed on, so it is a shared quantity
   // rather than one of this sheet's private inputs.
-  const [aircraft_type, setAircraftType] = useAtom(aircraftTypeAtom);
+  const [aircraft_type, setAircraftTypeRaw] = useAtom(aircraftTypeAtom);
+  const meta = getAircraftCategoryMeta(aircraft_type);
   const [altitude, setAltitude] = usePersistentValue<string>(
     "kenya-one:mtow:altitude",
     "10000"
   );
   const [pax, setPax] = usePersistentValue<string>("kenya-one:mtow:pax", "4");
+  const [payloadLb, setPayloadLb] = usePersistentValue<string>(
+    "kenya-one:mtow:payloadLb",
+    "0"
+  );
   const [propellerEfficiency, setPropellerEfficiency] =
     usePersistentValue<string>("kenya-one:mtow:propellerEfficiency", "0.78");
+  const [cruiseSpeedKnots, setCruiseSpeedKnots] = usePersistentValue<string>(
+    "kenya-one:mtow:cruiseSpeedKnots",
+    String(meta.defaultCruiseSpeedKnots)
+  );
+  const [sfc, setSfc] = usePersistentValue<string>(
+    "kenya-one:mtow:sfc",
+    String(meta.defaultCruiseSfc || 0.5)
+  );
   const [range, setRange] = usePersistentValue<string>(
     "kenya-one:mtow:range",
     "1200"
@@ -115,11 +167,23 @@ export function useMtowSheet() {
   );
   const [crew, setCrew] = usePersistentValue<string>("kenya-one:mtow:crew", "2");
 
+  const setAircraftType = (nextType: string) => {
+    setAircraftTypeRaw(nextType);
+    const nextMeta = getAircraftCategoryMeta(nextType);
+    if (nextMeta.propulsion === "jet") {
+      setCruiseSpeedKnots(String(nextMeta.defaultCruiseSpeedKnots));
+      setSfc(String(nextMeta.defaultCruiseSfc));
+    }
+  };
+
   const setters: Record<keyof MtowValues, (value: string) => void> = {
     aircraft_type: setAircraftType,
     altitude: setAltitude,
     pax: setPax,
+    payloadLb: setPayloadLb,
     propellerEfficiency: setPropellerEfficiency,
+    cruiseSpeedKnots: setCruiseSpeedKnots,
+    sfc: setSfc,
     range: setRange,
     aspectRatio: setAspectRatio,
     crew: setCrew,
@@ -129,7 +193,10 @@ export function useMtowSheet() {
     aircraft_type,
     altitude,
     pax,
+    payloadLb,
     propellerEfficiency,
+    cruiseSpeedKnots,
+    sfc,
     range,
     aspectRatio,
     crew,

@@ -1,8 +1,46 @@
 import type { AircraftType } from "../api/aircraftTypes";
+import { AVGAS_LB_PER_GAL, JET_A_LB_PER_GAL } from "../domain/constants";
 
 export interface EmptyWeightConstants {
   readonly a: number;
   readonly c: number;
+}
+
+export type PropulsionKind = "piston" | "turboprop" | "jet" | "unpowered";
+export type WeightEquationFamily = "ga" | "transport_bomber" | "fighter";
+export type FuelKind = "avgas" | "jet_a" | "none";
+
+export interface AircraftCategoryMeta {
+  readonly propulsion: PropulsionKind;
+  readonly fuel: FuelKind;
+  /**
+   * Default cruise SFC from Raymer 6th ed., Table 3.3 (p. 36, 1/hr for jets)
+   * or Table 3.4 (p. 37, lb/hr/bhp for props). Zero for unpowered sailplanes.
+   */
+  readonly defaultCruiseSfc: number;
+  /**
+   * Default cruise true airspeed in knots used for jet Breguet sizing when no
+   * explicit cruise speed is supplied.
+   */
+  readonly defaultCruiseSpeedKnots: number;
+  /** Typical sea-level static thrust-to-weight ratio (Raymer 6th ed., Table 5.1, p. 117). */
+  readonly typicalThrustToWeight: number | null;
+  /**
+   * Typical takeoff wing loading in lb/ft² (Raymer 6th ed., Table 5.5, p. 124).
+   * Null where that table has no row for the category.
+   */
+  readonly typicalWingLoadingLbFt2: number | null;
+  /**
+   * Fuselage length over equivalent diameter. Raymer 6th ed., §6.5.1, p. 157:
+   * 6 to 8 at subsonic speed, 10 to 15 for a supersonic aircraft.
+   */
+  readonly typicalFinenessRatio: number;
+  /** Engines fitted before anyone chooses. */
+  readonly defaultEngineCount: number;
+  /** Raymer Ch. 15 component-weight equation family (6th ed., §15.3, pp. 571–576). */
+  readonly weightFamily: WeightEquationFamily;
+  /** Default retractable landing gear assumption for drag/weight estimates. */
+  readonly retractableGearDefault: boolean;
 }
 
 /**
@@ -86,8 +124,225 @@ export const AIRCRAFT_TYPE_CATALOG: readonly AircraftType[] = [
   { value: "UAV_Small", group: "Unmanned", label: "Small UAV" },
 ];
 
+export const AIRCRAFT_CATEGORY_META: Readonly<
+  Record<string, AircraftCategoryMeta>
+> = {
+  SailPlane_Unpowered: {
+    propulsion: "unpowered",
+    fuel: "none",
+    defaultCruiseSfc: 0,
+    defaultCruiseSpeedKnots: 60,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: 6,
+    typicalFinenessRatio: 8,
+    defaultEngineCount: 0,
+    weightFamily: "ga",
+    retractableGearDefault: true,
+  },
+  SailPlane_Powered: {
+    propulsion: "piston",
+    fuel: "avgas",
+    defaultCruiseSfc: 0.4,
+    defaultCruiseSpeedKnots: 85,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: 6,
+    typicalFinenessRatio: 8,
+    defaultEngineCount: 1,
+    weightFamily: "ga",
+    retractableGearDefault: true,
+  },
+  Homebuilt_Metal_or_Wood: {
+    propulsion: "piston",
+    fuel: "avgas",
+    defaultCruiseSfc: 0.4,
+    defaultCruiseSpeedKnots: 120,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: 11,
+    typicalFinenessRatio: 6.5,
+    defaultEngineCount: 1,
+    weightFamily: "ga",
+    retractableGearDefault: false,
+  },
+  Homebuilt_Composite: {
+    propulsion: "piston",
+    fuel: "avgas",
+    defaultCruiseSfc: 0.4,
+    defaultCruiseSpeedKnots: 140,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: 11,
+    typicalFinenessRatio: 7,
+    defaultEngineCount: 1,
+    weightFamily: "ga",
+    retractableGearDefault: true,
+  },
+  GA_Single: {
+    propulsion: "piston",
+    fuel: "avgas",
+    defaultCruiseSfc: 0.4,
+    defaultCruiseSpeedKnots: 125,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: 17,
+    typicalFinenessRatio: 6.5,
+    defaultEngineCount: 1,
+    weightFamily: "ga",
+    retractableGearDefault: false,
+  },
+  GA_Twin: {
+    propulsion: "piston",
+    fuel: "avgas",
+    defaultCruiseSfc: 0.4,
+    defaultCruiseSpeedKnots: 160,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: 26,
+    typicalFinenessRatio: 7,
+    defaultEngineCount: 1,
+    weightFamily: "ga",
+    retractableGearDefault: true,
+  },
+  Agricultural: {
+    propulsion: "turboprop",
+    fuel: "jet_a",
+    defaultCruiseSfc: 0.5,
+    defaultCruiseSpeedKnots: 140,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: null,
+    typicalFinenessRatio: 7.5,
+    defaultEngineCount: 1,
+    weightFamily: "ga",
+    retractableGearDefault: false,
+  },
+  Twin_Turboprop: {
+    propulsion: "turboprop",
+    fuel: "jet_a",
+    defaultCruiseSfc: 0.5,
+    defaultCruiseSpeedKnots: 260,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: 40,
+    typicalFinenessRatio: 7.5,
+    defaultEngineCount: 2,
+    weightFamily: "transport_bomber",
+    retractableGearDefault: true,
+  },
+  Flying_Boat: {
+    propulsion: "piston",
+    fuel: "avgas",
+    defaultCruiseSfc: 0.4,
+    defaultCruiseSpeedKnots: 140,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: null,
+    typicalFinenessRatio: 7.5,
+    defaultEngineCount: 1,
+    weightFamily: "ga",
+    retractableGearDefault: true,
+  },
+  Jet_Trainer: {
+    propulsion: "jet",
+    fuel: "jet_a",
+    defaultCruiseSfc: 0.8,
+    defaultCruiseSpeedKnots: 400,
+    typicalThrustToWeight: 0.4,
+    typicalWingLoadingLbFt2: 50,
+    typicalFinenessRatio: 8,
+    defaultEngineCount: 1,
+    weightFamily: "fighter",
+    retractableGearDefault: true,
+  },
+  Jet_Fighter: {
+    propulsion: "jet",
+    fuel: "jet_a",
+    defaultCruiseSfc: 0.8,
+    defaultCruiseSpeedKnots: 480,
+    typicalThrustToWeight: 0.6,
+    typicalWingLoadingLbFt2: 70,
+    typicalFinenessRatio: 10,
+    defaultEngineCount: 1,
+    weightFamily: "fighter",
+    retractableGearDefault: true,
+  },
+  Military_cargo_or_bomber: {
+    propulsion: "jet",
+    fuel: "jet_a",
+    defaultCruiseSfc: 0.5,
+    defaultCruiseSpeedKnots: 450,
+    typicalThrustToWeight: 0.25,
+    typicalWingLoadingLbFt2: 120,
+    typicalFinenessRatio: 8,
+    defaultEngineCount: 2,
+    weightFamily: "transport_bomber",
+    retractableGearDefault: true,
+  },
+  Jet_Transport: {
+    propulsion: "jet",
+    fuel: "jet_a",
+    defaultCruiseSfc: 0.5,
+    defaultCruiseSpeedKnots: 450,
+    typicalThrustToWeight: 0.3,
+    typicalWingLoadingLbFt2: 120,
+    typicalFinenessRatio: 8,
+    defaultEngineCount: 2,
+    weightFamily: "transport_bomber",
+    retractableGearDefault: true,
+  },
+  UAV_Tac_Recce_or_UCAV: {
+    propulsion: "jet",
+    fuel: "jet_a",
+    defaultCruiseSfc: 0.8,
+    defaultCruiseSpeedKnots: 380,
+    typicalThrustToWeight: 0.4,
+    typicalWingLoadingLbFt2: null,
+    typicalFinenessRatio: 8,
+    defaultEngineCount: 1,
+    weightFamily: "fighter",
+    retractableGearDefault: true,
+  },
+  UAV_High_Altitude: {
+    propulsion: "piston",
+    fuel: "avgas",
+    defaultCruiseSfc: 0.4,
+    defaultCruiseSpeedKnots: 120,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: null,
+    typicalFinenessRatio: 8,
+    defaultEngineCount: 1,
+    weightFamily: "ga",
+    retractableGearDefault: true,
+  },
+  UAV_Small: {
+    propulsion: "piston",
+    fuel: "avgas",
+    defaultCruiseSfc: 0.4,
+    defaultCruiseSpeedKnots: 70,
+    typicalThrustToWeight: null,
+    typicalWingLoadingLbFt2: null,
+    typicalFinenessRatio: 7.5,
+    defaultEngineCount: 1,
+    weightFamily: "ga",
+    retractableGearDefault: false,
+  },
+};
+
 export function getEmptyWeightConstants(
   aircraftType: string
 ): EmptyWeightConstants | null {
   return EMPTY_WEIGHT_CONSTANTS[aircraftType] ?? null;
+}
+
+export function getAircraftCategoryMeta(
+  aircraftType: string
+): AircraftCategoryMeta {
+  return AIRCRAFT_CATEGORY_META[aircraftType] ?? AIRCRAFT_CATEGORY_META.GA_Twin;
+}
+
+export function isJetCategory(aircraftType: string): boolean {
+  return getAircraftCategoryMeta(aircraftType).propulsion === "jet";
+}
+
+export function isUnpoweredCategory(aircraftType: string): boolean {
+  return getAircraftCategoryMeta(aircraftType).propulsion === "unpowered";
+}
+
+export function fuelDensityLbPerGal(aircraftType: string): number {
+  return getAircraftCategoryMeta(aircraftType).fuel === "jet_a"
+    ? JET_A_LB_PER_GAL
+    : AVGAS_LB_PER_GAL;
 }

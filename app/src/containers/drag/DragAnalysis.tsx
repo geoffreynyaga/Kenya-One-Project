@@ -23,16 +23,30 @@ import {
 import { UntilDrawnTag } from "../../components/sheet/UntilDrawnTag";
 import { useLayoutEntries } from "../../components/sheet/useLayoutEntries";
 import {
+  aircraftTypeAtom,
   cd0Atom,
   committedStagesAtom,
   cruiseSpeedKnotsAtom,
+  engineCountAtom,
   fuselageDiameterMAtom,
   fuselageLengthMAtom,
+  horizontalTailAreaM2Atom,
+  horizontalTailAspectRatioAtom,
+  horizontalTailSweepDegAtom,
   meanChordMAtom,
+  selectedEngineAtom,
+  sweepQuarterChordDegAtom,
   thicknessToChordAtom,
+  verticalTailAreaM2Atom,
+  verticalTailAspectRatioAtom,
+  verticalTailSweepDegAtom,
   wingAreaM2Atom,
   wingMaxThicknessStationAtom,
 } from "../../domain/atoms";
+import {
+  isJetCategory,
+  isUnpoweredCategory,
+} from "../../data/aircraftTypes";
 import {
   DRAG_LAYOUT_INPUT_KEYS,
   isDragLayoutInputKey,
@@ -52,8 +66,13 @@ const nf = (value: number, digits = 4) => {
 const millions = (value: number) => `${nf(value / 1e6, 2)}\u00a0×\u00a010⁶`;
 const counts = (value: number) => `${nf(value * 1e4, 1)}`;
 
+type NumericDragField = Exclude<
+  keyof DragInputs,
+  "retractableGear" | "skipPistonCooling"
+>;
+
 interface EntrySpec extends HintSpec {
-  field: keyof DragInputs;
+  field: NumericDragField;
   unit?: string;
 }
 
@@ -98,12 +117,12 @@ const SEED_FIELDS: EntrySpec[] = [
 ];
 
 interface ViewState {
-  inputs: DragInputs;
+  overrides: Partial<DragInputs>;
   openSections: string[];
 }
 
 const DEFAULT_VIEW: ViewState = {
-  inputs: WORKBOOK_INPUTS,
+  overrides: {},
   openSections: ["wetted"],
 };
 
@@ -127,6 +146,7 @@ export default function DragAnalysis() {
    * The quantities other stages own, read live. The sheet used to hold the
    * workbook's copy of each and only claim they were carried.
    */
+  const aircraftType = useAtomValue(aircraftTypeAtom);
   const wingAreaM2 = useAtomValue(wingAreaM2Atom);
   const meanChordM = useAtomValue(meanChordMAtom);
   const wingThicknessToChord = useAtomValue(thicknessToChordAtom);
@@ -134,10 +154,57 @@ export default function DragAnalysis() {
   const cruiseSpeedKt = useAtomValue(cruiseSpeedKnotsAtom);
   const fuselageLengthM = useAtomValue(fuselageLengthMAtom);
   const fuselageDiameterM = useAtomValue(fuselageDiameterMAtom);
+  const horizontalTailAreaM2 = useAtomValue(horizontalTailAreaM2Atom);
+  const horizontalTailAspectRatio = useAtomValue(horizontalTailAspectRatioAtom);
+  const horizontalTailSweepDeg = useAtomValue(horizontalTailSweepDegAtom);
+  const verticalTailAreaM2 = useAtomValue(verticalTailAreaM2Atom);
+  const verticalTailAspectRatio = useAtomValue(verticalTailAspectRatioAtom);
+  const verticalTailSweepDeg = useAtomValue(verticalTailSweepDegAtom);
+  const wingSweepDeg = useAtomValue(sweepQuarterChordDegAtom);
+  const selectedEngine = useAtomValue(selectedEngineAtom);
+  const engineCount = useAtomValue(engineCountAtom);
 
-  const inputs = useMemo<DragInputs>(
-    () => ({
-      ...view.inputs,
+  const jetOrUnpowered =
+    isJetCategory(aircraftType) || isUnpoweredCategory(aircraftType);
+
+  const inputs = useMemo<DragInputs>(() => {
+    // Raymer 6th ed., §7.6 / Eq. (12.27): S_wet ≈ S_exp * (1.977 + 0.52 * t/c) for wings,
+    // 2.0 * S for tails, and π * D * L * 0.78 for a tapered fuselage body.
+    const estimatedWingWettedM2 =
+      wingAreaM2 * (1.977 + 0.52 * wingThicknessToChord);
+    const estimatedHtWettedM2 = 2.0 * horizontalTailAreaM2;
+    const estimatedVtWettedM2 = 2.0 * verticalTailAreaM2;
+    const estimatedFuselageWettedM2 =
+      Math.PI * fuselageDiameterM * fuselageLengthM * 0.78;
+    const estimatedHtChordM = Math.sqrt(
+      horizontalTailAreaM2 / Math.max(0.5, horizontalTailAspectRatio)
+    );
+    const estimatedVtChordM = Math.sqrt(
+      verticalTailAreaM2 / Math.max(0.5, verticalTailAspectRatio)
+    );
+    const estimatedEngineWeightLb =
+      engineCount === 0
+        ? 0
+        : selectedEngine?.dryWeightLb
+          ? selectedEngine.dryWeightLb * engineCount
+          : WORKBOOK_INPUTS.engineWeightLb;
+
+    return {
+      ...WORKBOOK_INPUTS,
+      wingWettedM2: estimatedWingWettedM2,
+      horizontalTailWettedM2: estimatedHtWettedM2,
+      verticalTailWettedM2: estimatedVtWettedM2,
+      fuselageWettedM2: estimatedFuselageWettedM2,
+      horizontalTailChordM: estimatedHtChordM,
+      verticalTailChordM: estimatedVtChordM,
+      wingMaxThicknessSweepDeg: wingSweepDeg,
+      horizontalTailSweepDeg,
+      verticalTailSweepDeg,
+      engineWeightLb: estimatedEngineWeightLb,
+      cockpitAreaM2: jetOrUnpowered ? 0 : WORKBOOK_INPUTS.cockpitAreaM2,
+      retractableGear: jetOrUnpowered,
+      skipPistonCooling: jetOrUnpowered,
+      ...(view.overrides ?? {}),
       ...(layoutInputs.tyreWidthIn !== undefined
         ? { tyreWidthIn: layoutInputs.tyreWidthIn }
         : {}),
@@ -151,20 +218,29 @@ export default function DragAnalysis() {
       cruiseSpeedKt,
       fuselageLengthM,
       fuselageDiameterM,
-    }),
-    [
-      cruiseSpeedKt,
-      fuselageDiameterM,
-      fuselageLengthM,
-      layoutInputs.tyreDiameterIn,
-      layoutInputs.tyreWidthIn,
-      meanChordM,
-      view.inputs,
-      wingAreaM2,
-      wingMaxThicknessStation,
-      wingThicknessToChord,
-    ]
-  );
+    };
+  }, [
+    cruiseSpeedKt,
+    engineCount,
+    fuselageDiameterM,
+    fuselageLengthM,
+    horizontalTailAreaM2,
+    horizontalTailAspectRatio,
+    horizontalTailSweepDeg,
+    jetOrUnpowered,
+    layoutInputs.tyreDiameterIn,
+    layoutInputs.tyreWidthIn,
+    meanChordM,
+    selectedEngine,
+    verticalTailAreaM2,
+    verticalTailAspectRatio,
+    verticalTailSweepDeg,
+    view.overrides,
+    wingAreaM2,
+    wingMaxThicknessStation,
+    wingSweepDeg,
+    wingThicknessToChord,
+  ]);
 
   const result = useMemo(() => dragBuildUp(inputs), [inputs]);
 
@@ -188,11 +264,11 @@ export default function DragAnalysis() {
   };
   const warnings = useMemo(() => dragWarnings(result), [result]);
 
-  const setField = (field: keyof DragInputs, next: number) => {
+  const setField = (field: NumericDragField, next: number) => {
     withdraw();
     setView((current) => ({
       ...current,
-      inputs: { ...current.inputs, [field]: next },
+      overrides: { ...(current.overrides ?? {}), [field]: next },
     }));
   };
 

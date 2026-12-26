@@ -105,10 +105,10 @@ describe("calculateSref workbook parity", () => {
         ...WORKBOOK_SREF_INPUTS,
         atmosphere: {
           ...WORKBOOK_SREF_INPUTS.atmosphere,
-          service_ceiling_ft: 30000,
+          service_ceiling_ft: 70000,
         },
       })
-    ).toThrow("20,805 ft");
+    ).toThrow("65,617 ft");
 
     expect(() =>
       calculateSref({
@@ -119,5 +119,48 @@ describe("calculateSref workbook parity", () => {
         },
       })
     ).toThrow(SrefCalculationError);
+  });
+
+  it("supports high-altitude stratospheric ceilings and high-wing-loading bombers", () => {
+    const bomber = calculateSref({
+      ...WORKBOOK_SREF_INPUTS,
+      atmosphere: {
+        altitude_ft: 35000,
+        service_ceiling_ft: 45000,
+      },
+      requirements: {
+        ...WORKBOOK_SREF_INPUTS.requirements,
+        cl_max: 2.6,
+        stall_speed_kcas: 115,
+        vmax_knots: 520,
+        takeoff_run_ft: 6500,
+      },
+      aerodynamics: {
+        ...WORKBOOK_SREF_INPUTS.aerodynamics,
+        cd0: 0.018,
+        aspect_ratio: 8.5,
+        oswald_efficiency: 0.8,
+        induced_drag_factor_override: null,
+        ld_max: 17,
+      },
+      weights: {
+        ...WORKBOOK_SREF_INPUTS.weights,
+        design_weight_lb: 130000,
+        cruise_speed_knots: 450,
+      },
+      design_point: {
+        wing_loading_lb_per_ft2: 110,
+        power_loading_lb_per_hp: 4.0,
+        engine_count: 4,
+      },
+    });
+
+    // Raymer Table B.1 (p. 964): rho(45,000 ft) ≈ 4.62e-4 slug/ft³.
+    expect(bomber.atmosphere.rho_ceiling_slug_per_ft3).toBeCloseTo(4.60e-4, 5);
+    expect(bomber.curves).toHaveLength(19);
+    expect(bomber.curves[18].wing_loading).toBeGreaterThanOrEqual(
+      bomber.stall_limit_wing_loading
+    );
+    expect(bomber.sizing.wing_area_ft2).toBeCloseTo(130000 / 110, 6);
   });
 });

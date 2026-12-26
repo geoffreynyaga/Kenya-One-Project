@@ -38,6 +38,7 @@ export interface Engine {
   at: Point;
   size: Point;
   cylinders?: number;
+  kind?: "piston" | "turboprop" | "turbofan";
 }
 export interface Gear {
   main: number;
@@ -276,8 +277,20 @@ function outside(b: Body, [x, y, z]: Point) {
   return ((y - f.y) / f.ry) ** 2 + (z / f.rz) ** 2 > 1;
 }
 export function checks(scene: SceneData) {
-  const { body, people, gear, engines, prop, tanks, wing, cabin } = scene;
+  const { body, people, gear, engines, prop, tanks, wing, tail, fin, cabin } =
+    scene;
   const warnings: string[] = [];
+  if (wing && (tail || fin)) {
+    const wingArea = wing.reach * wing.root * (1 + wing.taper);
+    const tailArea =
+      (tail ? tail.reach * tail.root * (1 + tail.taper) : 0) +
+      (fin ? 0.5 * fin.reach * fin.root * (1 + fin.taper) : 0);
+    if (wingArea > 0 && tailArea / wingArea > 0.6) {
+      warnings.push(
+        "Combined tail area exceeds 60% of wing area. Review takeoff weight, wing loading, and tail arm sizing."
+      );
+    }
+  }
   people?.forEach((person, i) => {
     const {
       at: [x, y, z],
@@ -317,7 +330,8 @@ export function checks(scene: SceneData) {
         )
     )
       warnings.push(name + " overlaps another seating envelope.");
-    if (engines?.length && personInPropExclusion(person, engines))
+    const propEngines = engines?.filter((e) => e.kind !== "turbofan") ?? [];
+    if (propEngines.length && personInPropExclusion(person, propEngines))
       warnings.push(
         person.pilot
           ? name +
@@ -338,19 +352,29 @@ export function checks(scene: SceneData) {
       "The propeller disc reaches the ground. Check the shaft height and landing gear."
     );
   if (
-    engines?.length === 2 &&
+    engines &&
+    engines.length >= 2 &&
     prop &&
-    Math.abs(engines[0].at[2]) * 2 <= prop.diameter
+    engines.some((eng, i) =>
+      engines
+        .slice(0, i)
+        .some((other) => Math.abs(eng.at[2] - other.at[2]) <= prop.diameter)
+    )
   )
     warnings.push("The propeller discs overlap. Increase the engine spacing.");
   if (
-    engines?.length === 2 &&
+    engines &&
+    engines.length >= 2 &&
     prop &&
     body &&
-    engines[0].at[0] >= 0 &&
-    engines[0].at[0] <= body.length &&
-    Math.abs(engines[0].at[2]) - prop.diameter / 2 <
-      frame(body, engines[0].at[0] / body.length).rz
+    engines.some(
+      (eng) =>
+        eng.at[2] !== 0 &&
+        eng.at[0] >= 0 &&
+        eng.at[0] <= body.length &&
+        Math.abs(eng.at[2]) - prop.diameter / 2 <
+          frame(body, eng.at[0] / body.length).rz
+    )
   )
     warnings.push(
       "The propeller disc may intersect the fuselage. Check its lateral clearance."

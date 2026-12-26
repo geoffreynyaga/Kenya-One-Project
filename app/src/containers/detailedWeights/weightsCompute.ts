@@ -321,6 +321,22 @@ const MTOW_CASE_OMITS_OIL_WEIGHT = true;
  */
 const RAYMER_TAIL_USES_WING_THICKNESS_AND_TAPER = true;
 
+import { getAircraftCategoryMeta } from "../../data/aircraftTypes";
+
+/**
+ * A fourth workbook defect, reproduced for GA parity.
+ *
+ * Raymer Eq. (15.49) (6th ed., p. 576) takes tail length L_t in feet, while
+ * the workbook feeds the tail moment arm cell in metres without converting.
+ * {@link weightsWarnings} surfaces it on the sheet.
+ */
+const RAYMER_FUSELAGE_ARM_IS_METRES = true;
+
+function isTransportOrBomber(aircraftType?: string): boolean {
+  if (!aircraftType) return false;
+  return getAircraftCategoryMeta(aircraftType).weightFamily === "transport_bomber";
+}
+
 /** Component weight by each method that the workbook fills in for that row. */
 export type MethodWeights = Partial<Record<MethodKey, number>>;
 
@@ -328,6 +344,21 @@ function wingWeights(i: WeightsInputs, workbook: boolean): MethodWeights {
   const { carried: c, seeded: s } = i;
   const sw = c.wingAreaM2 * FT2_PER_M2;
   const nzW = c.ultimateLoadFactor * c.mtowLb;
+  if (isTransportOrBomber(c.aircraftType)) {
+    // Raymer 6th ed., §15.3.2 Cargo/Transport Weights, Eq. (15.25), p. 574.
+    const scsw = 0.25 * sw;
+    const raymer =
+      0.0051 *
+      nzW ** 0.557 *
+      sw ** 0.649 *
+      c.aspectRatio ** 0.5 *
+      c.thicknessToChord ** -0.4 *
+      (1 + c.taperRatio) ** 0.1 *
+      cosDeg(c.sweepQuarterDeg) ** -1.0 *
+      scsw ** 0.1;
+    return { raymer };
+  }
+
   const lambdaTerm =
     workbook && RAYMER_WING_LAMBDA_IS_SPAN ? c.wingSpanM : c.taperRatio;
 
@@ -396,9 +427,29 @@ function noseGearWeights(i: WeightsInputs): MethodWeights {
 }
 
 function horizontalTailWeights(i: WeightsInputs): MethodWeights {
-  const { carried: c, seeded: s } = i;
+  const { carried: c, geometry: g, seeded: s } = i;
   const nzW = c.ultimateLoadFactor * c.mtowLb;
   const areaFt2 = s.horizontalTailAreaM2 * FT2_PER_M2;
+
+  if (isTransportOrBomber(c.aircraftType)) {
+    // Raymer 6th ed., §15.3.2 Cargo/Transport Weights, Eq. (15.26), p. 574.
+    const ltFt = Math.max(1, s.tailMomentArmM * FT_PER_M);
+    const ky = 0.3 * ltFt;
+    const bhFt = Math.sqrt(areaFt2 * s.horizontalTailAspectRatio);
+    const fwFt = g.wFuselageFt * 0.5;
+    const raymer =
+      0.0379 *
+      (1 + fwFt / Math.max(1, bhFt)) ** -0.25 *
+      c.mtowLb ** 0.639 *
+      c.ultimateLoadFactor ** 0.1 *
+      areaFt2 ** 0.75 *
+      ltFt ** -1.0 *
+      ky ** 0.704 *
+      cosDeg(s.horizontalTailSweepDeg) ** -1.0 *
+      s.horizontalTailAspectRatio ** 0.166 *
+      (1 + 0.3) ** 0.1;
+    return { raymer };
+  }
 
   // See RAYMER_TAIL_USES_WING_THICKNESS_AND_TAPER: 15.47 wants the tail's own
   // thickness ratio over the cosine of its sweep, and gets neither.
@@ -447,6 +498,23 @@ function horizontalTailWeights(i: WeightsInputs): MethodWeights {
 function verticalTailWeights(i: WeightsInputs): MethodWeights {
   const { carried: c, seeded: s } = i;
   const nzW = c.ultimateLoadFactor * c.mtowLb;
+  if (isTransportOrBomber(c.aircraftType)) {
+    // Raymer 6th ed., §15.3.2 Cargo/Transport Weights, Eq. (15.27), p. 574.
+    const ltFt = Math.max(1, s.tailMomentArmM * FT_PER_M);
+    const kz = ltFt;
+    const svtFt2 = s.verticalTailAreaM2 * FT2_PER_M2;
+    const raymer =
+      0.0026 *
+      c.mtowLb ** 0.556 *
+      c.ultimateLoadFactor ** 0.536 *
+      ltFt ** -0.5 *
+      svtFt2 ** 0.5 *
+      kz ** 0.875 *
+      cosDeg(s.verticalTailSweepDeg) ** -1.0 *
+      s.verticalTailAspectRatio ** 0.35 *
+      s.verticalTailThicknessRatio ** -0.5;
+    return { raymer };
+  }
   return {
     raymer:
       0.073 *
@@ -465,11 +533,38 @@ function verticalTailWeights(i: WeightsInputs): MethodWeights {
 function fuselageWeights(i: WeightsInputs): MethodWeights {
   const { carried: c, geometry: g, seeded: s } = i;
   const nzW = c.ultimateLoadFactor * c.mtowLb;
+
+  if (isTransportOrBomber(c.aircraftType)) {
+    // Raymer 6th ed., §15.3.2 Cargo/Transport Weights, Eq. (15.28), p. 574.
+    const lFt = Math.max(1, g.lFusM * FT_PER_M);
+    const sfFt2 = g.sFusM2 * FT2_PER_M2;
+    const bwFt = c.wingSpanM * FT_PER_M;
+    const kDoor = c.aircraftType === "Military_cargo_or_bomber" ? 1.12 : 1.06;
+    const kWs =
+      0.75 *
+      ((1 + 2 * c.taperRatio) / (1 + c.taperRatio)) *
+      (bwFt / lFt) *
+      Math.tan(rad(c.sweepQuarterDeg));
+    const ldRatio = Math.max(1, lFt / Math.max(1, g.dFsFt));
+    const raymer =
+      0.328 *
+      kDoor *
+      nzW ** 0.5 *
+      lFt ** 0.25 *
+      sfFt2 ** 0.302 *
+      (1 + Math.max(0, kWs)) ** 0.04 *
+      ldRatio ** 0.1;
+    return { raymer };
+  }
+
+  const ltTerm = RAYMER_FUSELAGE_ARM_IS_METRES
+    ? s.tailMomentArmM
+    : s.tailMomentArmM * FT_PER_M;
   const raymer =
     0.052 *
       (g.sFusM2 * FT2_PER_M2) ** 1.086 *
       nzW ** 0.177 *
-      s.tailMomentArmM ** -0.051 *
+      ltTerm ** -0.051 *
       ((g.lFusM * FT_PER_M) / g.dFsFt) ** -0.072 *
       s.cruiseDynamicPressure ** 0.241 +
     11.9 * (g.vPressurisedFt3 * g.deltaP) ** 0.271;
@@ -487,6 +582,10 @@ function fuselageWeights(i: WeightsInputs): MethodWeights {
 
 function installedEngineWeights(i: WeightsInputs): MethodWeights {
   const { carried: c, geometry: g, seeded: s } = i;
+  if (isTransportOrBomber(c.aircraftType)) {
+    // Raymer 6th ed., Table 15.2 (p. 568): Transport & Bomber installed engine = 1.3 * W_en * N_en.
+    return { raymer: 1.3 * g.wEngineLb * g.nEngines };
+  }
   const raymer = 2.575 * g.wEngineLb ** 0.922 * g.nEngines;
   return {
     raymer,
@@ -846,6 +945,18 @@ export function weightsWarnings(result: WeightsResult): WeightsWarning[] {
         "over the cosine of its sweep. This sheet feeds it the wing's " +
         "thickness ratio over the cosine of the tail's taper ratio, which is " +
         "not an angle. Reproduced as the sheet has always computed it.",
+    });
+  }
+
+  if (RAYMER_FUSELAGE_ARM_IS_METRES) {
+    warnings.push({
+      key: "raymer-fuselage-arm-units",
+      severity: "defect",
+      cell: "E11",
+      message:
+        "Raymer's general-aviation fuselage weight equation expects the tail " +
+        "moment arm in feet, while the ported expression passes it in metres " +
+        "(Raymer 6th ed., Eq. 15.49, p. 576). Reproduced for GA parity.",
     });
   }
 

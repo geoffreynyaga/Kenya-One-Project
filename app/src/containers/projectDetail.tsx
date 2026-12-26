@@ -24,10 +24,15 @@
  * Copyright (c) 2020 KENYA ONE PROJECT
  */
 
-import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
-import { useAtomValue } from "jotai";
-import { aircraftTypeAtom } from "../domain/atoms";
+import { lazy, Suspense, useLayoutEffect } from "react";
+import { Routes, Route, useParams } from "react-router-dom";
+import { useAtomValue, useSetAtom } from "jotai";
+import {
+  activateProjectAtom,
+  activeProjectIdAtom,
+  aircraftTypeAtom,
+  projectsAtom,
+} from "../domain/atoms";
 import { isUnmannedType } from "../domain/projects";
 import AviationShell from "../navigation/AviationShell";
 
@@ -65,7 +70,26 @@ const SizingSheet = () => {
   return isUnmannedType(aircraftType) ? <UasSizing /> : <MTOWSizing />;
 };
 
+/**
+ * Opens the project the address names, and holds the sheets back until then:
+ * a sheet reads its entries once, when it first appears.
+ */
+function useOpenProject(): { id: string | undefined; ready: boolean } {
+  const { id } = useParams();
+  const projects = useAtomValue(projectsAtom);
+  const activeId = useAtomValue(activeProjectIdAtom);
+  const activate = useSetAtom(activateProjectAtom);
+  const ready = activeId === id || !projects.some((entry) => entry.id === id);
+
+  useLayoutEffect(() => {
+    if (!ready && id) activate(id);
+  }, [activate, id, ready]);
+
+  return { id, ready };
+}
+
 const ProjectDetail = () => {
+  const { id, ready } = useOpenProject();
   const routes = [
     {
       path: "mtow",
@@ -149,8 +173,10 @@ const ProjectDetail = () => {
     },
   ];
 
+  if (!ready) return null;
+
   return (
-    <AviationShell>
+    <AviationShell key={id}>
       <Suspense fallback={null}>
         <Routes>
           {routes.map((route) => (

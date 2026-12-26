@@ -2,8 +2,11 @@
 export type MtowField =
   | "pax"
   | "crew"
+  | "payloadLb"
   | "range"
   | "propellerEfficiency"
+  | "cruiseSpeedKnots"
+  | "sfc"
   | "altitude"
   | "aspectRatio";
 
@@ -15,7 +18,13 @@ export interface MtowSizingRequest {
   aircraft_type: string;
   altitude: number;
   pax: number;
+  /** Additional non-passenger payload mass (cargo, ordnance, hopper, equipment), lb. */
+  payloadLb?: number;
   propellerEfficiency: number;
+  /** Cruise true airspeed, kt (used by the jet Breguet range equation). */
+  cruiseSpeedKnots?: number;
+  /** Cruise SFC: 1/hr (lb/hr/lbf) for jets, lb/hr/bhp for props. */
+  sfc?: number;
   range: number;
   aspectRatio: number;
   crew: number;

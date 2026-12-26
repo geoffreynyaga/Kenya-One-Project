@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   aspectRatioAtom,
   clMaxAtom,
+  followsProject,
   mtowLbAtom,
   quantityStatusesAtom,
   stallSpeedKcasAtom,
@@ -163,11 +164,13 @@ const layoutInputsStorage = {
     baseStorage.setItem(key, sanitizeLayoutInputs(newValue)),
 };
 
-const storedLayoutInputsAtom = atomWithStorage<LayoutInputs>(
-  "design:layoutInputs:v1",
-  {},
-  layoutInputsStorage,
-  { getOnInit: true }
+const STORAGE_KEY = "design:layoutInputs:v1";
+
+const storedLayoutInputsAtom = followsProject(
+  STORAGE_KEY,
+  atomWithStorage<LayoutInputs>(STORAGE_KEY, {}, layoutInputsStorage, {
+    getOnInit: true,
+  })
 );
 
 /**

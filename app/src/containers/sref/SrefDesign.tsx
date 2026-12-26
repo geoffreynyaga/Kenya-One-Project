@@ -36,7 +36,11 @@ import {
   requirementFields,
   weightFields,
 } from "./srefFields";
-import { computeLocal, recommendEngines } from "./srefCompute";
+import {
+  computeLocal,
+  recommendEngines,
+  recommendTurbofans,
+} from "./srefCompute";
 import { srefFormErrors, toSrefRequest } from "./srefSchema";
 import { useSrefSheet } from "./useSrefSheet";
 import {
@@ -52,6 +56,7 @@ import {
   Senses,
 } from "./srefFeasibility";
 import {
+  aircraftTypeAtom,
   confirmQuantitiesAtom,
   committedStagesAtom,
   powerPerEngineHpAtom,
@@ -62,8 +67,10 @@ import {
   selectedEngineAtom,
   sharedNumericQuantity,
   stallLimitWingLoadingAtom,
+  thrustToWeightAtom,
   wingAreaM2Atom,
 } from "../../domain/atoms";
+import { isJetCategory } from "../../data/aircraftTypes";
 import { FT2_PER_M2 } from "../../domain/constants";
 import { loopsFor } from "../../domain/loops";
 import WingGeometryGuide, {
@@ -229,6 +236,8 @@ function FuelSrefDesign() {
     restoreField,
     isOverridden,
     upstreamValue,
+    applyDesignWeight,
+    carriedDesignWeight,
     reset: resetSheet,
   } = useSrefSheet();
 
@@ -250,10 +259,59 @@ function FuelSrefDesign() {
     sharedNumericQuantity(quantityStatuses, "cruiseFraction", 0).status ===
       "confirmed";
 
-  const wingAreaM2 = useAtomValue(wingAreaM2Atom);
-  const powerRequiredHp = useAtomValue(powerRequiredHpAtom);
-  const powerPerEngineHp = useAtomValue(powerPerEngineHpAtom);
+  const aircraftType = useAtomValue(aircraftTypeAtom);
+  const thrustToWeight = useAtomValue(thrustToWeightAtom);
+  const jet = isJetCategory(aircraftType);
+
+  const committedWingAreaM2 = useAtomValue(wingAreaM2Atom);
+  const committedPowerRequiredHp = useAtomValue(powerRequiredHpAtom);
+  const committedPowerPerEngineHp = useAtomValue(powerPerEngineHpAtom);
   const stallLimitWingLoading = useAtomValue(stallLimitWingLoadingAtom);
+
+  const designWeightLb = Number(values.designWeight);
+  const wingLoadingValue = Number(values.wingLoading);
+  const powerLoadingValue = Number(values.powerLoading);
+  const engineCountValue = Number(values.engineCount);
+
+  const wingAreaM2 =
+    Number.isFinite(designWeightLb) &&
+    designWeightLb > 0 &&
+    Number.isFinite(wingLoadingValue) &&
+    wingLoadingValue > 0
+      ? designWeightLb / wingLoadingValue / FT2_PER_M2
+      : committedWingAreaM2;
+
+  const powerRequiredHp =
+    Number.isFinite(engineCountValue) && engineCountValue === 0
+      ? 0
+      : Number.isFinite(designWeightLb) &&
+          designWeightLb > 0 &&
+          Number.isFinite(powerLoadingValue) &&
+          powerLoadingValue > 0
+        ? designWeightLb / powerLoadingValue
+        : committedPowerRequiredHp;
+
+  const powerPerEngineHp =
+    Number.isFinite(engineCountValue) && engineCountValue > 0
+      ? powerRequiredHp / engineCountValue
+      : engineCountValue === 0
+        ? 0
+        : committedPowerPerEngineHp;
+
+  const thrustRequiredLbf =
+    Number.isFinite(designWeightLb) && designWeightLb > 0
+      ? designWeightLb * thrustToWeight
+      : 0;
+  const thrustPerEngineLbf =
+    Number.isFinite(engineCountValue) && engineCountValue > 0
+      ? thrustRequiredLbf / engineCountValue
+      : 0;
+
+  const weightOverridePending =
+    isOverridden("designWeight") &&
+    Number.isFinite(designWeightLb) &&
+    designWeightLb > 0 &&
+    Math.abs(designWeightLb - carriedDesignWeight) > 1;
 
   const local = useMemo(
     () =>
@@ -294,8 +352,11 @@ function FuelSrefDesign() {
   const engines = useMemo(() => catalog.data ?? [], [catalog.data]);
 
   const recommendations = useMemo(
-    () => recommendEngines(engines, powerPerEngineHp),
-    [engines, powerPerEngineHp]
+    () =>
+      jet
+        ? recommendTurbofans(engines, thrustPerEngineLbf)
+        : recommendEngines(engines, powerPerEngineHp),
+    [engines, jet, powerPerEngineHp, thrustPerEngineLbf]
   );
 
   const selectedNumber =
@@ -318,6 +379,9 @@ function FuelSrefDesign() {
       name: selectedEngine.name,
       ratedHp: selectedEngine.hp,
       rpm: selectedEngine.rpm,
+      engineType: selectedEngine.engine_type,
+      thrustLbf: selectedEngine.thrust_lbf ?? undefined,
+      dryWeightLb: selectedEngine.weight_lb,
     });
   }, [publishEngine, selectedEngine]);
 
@@ -736,7 +800,7 @@ function FuelSrefDesign() {
       }
       note={`At ${formatNumber(picked.wingLoading)} lb/ft² and ${formatNumber(picked.powerLoading)} lb/hp, for a takeoff weight of ${formatNumber(Number(values.designWeight), 0)} lb.`}
       attention={
-        feasibility.feasible ? null : (
+        !feasibility.feasible ? (
           <Attention
             title="The design point is not allowed"
             action={
@@ -753,18 +817,41 @@ function FuelSrefDesign() {
               .map(({ label, requires }) => `${label} needs ${requires}.`)
               .join(" ")}
           </Attention>
-        )
+        ) : weightOverridePending ? (
+          <Attention
+            title={`Other sheets still use ${formatNumber(carriedDesignWeight, 0)} lb`}
+            action={`Use ${formatNumber(designWeightLb, 0)} lb across design`}
+            onAction={applyDesignWeight}
+          >
+            Wing area here uses the replaced takeoff weight of{" "}
+            {formatNumber(designWeightLb, 0)} lb. Apply it so the 3D layout and
+            downstream sheets match.
+          </Attention>
+        ) : null
       }
       results={[
         { label: "Wing area", value: `${formatNumber(wingAreaM2)} m²` },
-        {
-          label: "Power needed",
-          value: `${formatNumber(powerRequiredHp, 1)} hp`,
-        },
-        {
-          label: "Each engine",
-          value: `${formatNumber(powerPerEngineHp, 1)} hp`,
-        },
+        ...(jet
+          ? [
+              {
+                label: "Thrust needed",
+                value: `${formatNumber(thrustRequiredLbf, 0)} lb`,
+              },
+              {
+                label: "Each engine",
+                value: `${formatNumber(thrustPerEngineLbf, 0)} lb`,
+              },
+            ]
+          : [
+              {
+                label: "Power needed",
+                value: `${formatNumber(powerRequiredHp, 1)} hp`,
+              },
+              {
+                label: "Each engine",
+                value: `${formatNumber(powerPerEngineHp, 1)} hp`,
+              },
+            ]),
         ...(selectedEngine
           ? [{ label: "Engine", value: engineName(selectedEngine) }]
           : []),
@@ -863,7 +950,11 @@ function FuelSrefDesign() {
 
       <Panel
         flush
-        title={`Engines closest to ${formatNumber(powerPerEngineHp, 1)} hp`}
+        title={
+          jet
+            ? `Engines closest to ${formatNumber(thrustPerEngineLbf, 0)} lb thrust`
+            : `Engines closest to ${formatNumber(powerPerEngineHp, 1)} hp`
+        }
       >
         {catalog.isError ? (
           <p role="alert" className="m-0 px-5 pb-4 text-accent-dark">
@@ -877,7 +968,9 @@ function FuelSrefDesign() {
         ) : null}
         {catalog.data && !recommendations.length ? (
           <p className="m-0 px-5 pb-4">
-            No engine listed here has this much power.
+            {jet
+              ? "No turbofan listed here delivers this much static thrust."
+              : "No engine listed here has this much power."}
           </p>
         ) : null}
         {recommendations.length ? (

@@ -15,7 +15,10 @@ import type {
   ServerData,
   SizingWarning,
 } from "../containers/InitialSizing/types";
-import { getEmptyWeightConstants } from "../data/aircraftTypes";
+import {
+  getAircraftCategoryMeta,
+  getEmptyWeightConstants,
+} from "../data/aircraftTypes";
 import {
   BAGGAGE_PER_PASSENGER_LB,
   CREW_WEIGHT_LB,
@@ -28,20 +31,28 @@ const PLOT_SAMPLE_COUNT = 401;
 const MAX_MTOW_LBF = 10_000_000;
 
 /**
- * Baseline cruise/fuel parameters for the MTOW sizing solver.
+ * Baseline cruise/fuel parameters for the MTOW sizing solver
+ * (Raymer 6th ed., Chapter 3, Tables 3.2–3.4, Eqs. 3.6, 3.10, 3.13, pp. 34–41).
  * `ldMax` defaults to 13 only when a caller omits it.
  */
 const DEFAULT_LD_MAX = 13;
-const DEFAULT_CBHP = 0.4;
 const DEFAULT_FUEL_ALLOWANCE_PERCENT = 5;
+/** Raymer 6th ed., Eq. (3.13), p. 41 specifies 6% reserve and trapped fuel. */
+const RAYMER_FUEL_ALLOWANCE_PERCENT = 6;
+/** Raymer 6th ed., p. 41 & Sadraey Eq. (4.14), p. 105: jet cruise L/D = 0.866 * (L/D)_max. */
+const JET_CRUISE_LD_RATIO = 0.866;
 /** Exact conversion factor retained for cruise-fraction parity. */
 const FT_PER_KM_SIZING = 3280.8399;
+const KM_PER_NM = 1.852;
 
 const MTOW_FIELD_SET = new Set<string>([
   "pax",
   "crew",
+  "payloadLb",
   "range",
   "propellerEfficiency",
+  "cruiseSpeedKnots",
+  "sfc",
   "altitude",
   "aspectRatio",
 ]);
@@ -71,12 +82,27 @@ export const mtowSizingRequestSchema = z.object({
   crew: finiteNum.refine((v) => Number.isInteger(v) && v >= 1, {
     message: "At least one crew member is required.",
   }),
+  payloadLb: finiteNum
+    .refine((v) => v >= 0, {
+      message: "Payload cannot be negative.",
+    })
+    .optional(),
   range: finiteNum.refine((v) => v > 0, {
     message: "Design range must be greater than 0 km.",
   }),
   propellerEfficiency: finiteNum.refine((v) => v > 0 && v <= 1, {
     message: "Propeller efficiency must be greater than 0 and no more than 1.",
   }),
+  cruiseSpeedKnots: finiteNum
+    .refine((v) => v > 0, {
+      message: "Cruise speed must be greater than 0 kt.",
+    })
+    .optional(),
+  sfc: finiteNum
+    .refine((v) => v > 0, {
+      message: "Specific fuel consumption must be greater than 0.",
+    })
+    .optional(),
   ldMax: finiteNum
     .refine((v) => v >= 0.000001, {
       message: "L/D max must be greater than zero.",
@@ -116,7 +142,7 @@ function solveMtow(
   emptyWeightExponent: number,
   fuelFraction: number
 ): number {
-  if (!(fuelFraction > 0 && fuelFraction < 1)) {
+  if (!(fuelFraction >= 0 && fuelFraction < 1)) {
     throw new MtowSizingError(NO_SOLUTION_MESSAGE, {});
   }
 
@@ -254,32 +280,69 @@ export function calculateMtowSizing(
     aircraft_type: aircraftType,
     pax,
     crew,
+    payloadLb = 0,
     range,
     propellerEfficiency,
+    cruiseSpeedKnots,
+    sfc,
     xAxisLimits,
   } = parsed.data;
   const ldMax = parsed.data.ldMax ?? DEFAULT_LD_MAX;
+  const meta = getAircraftCategoryMeta(aircraftType);
 
   const paxTotal = pax * PASSENGER_WEIGHT_LB;
-  const payload = BAGGAGE_PER_PASSENGER_LB * pax + paxTotal;
+  const payload = BAGGAGE_PER_PASSENGER_LB * pax + paxTotal + payloadLb;
   const crewTotal = crew * CREW_WEIGHT_LB;
   const usefulLoad = payload + crewTotal;
 
-  const w4w3 = Math.exp(
-    ((-range * FT_PER_KM_SIZING * DEFAULT_CBHP) / SECONDS_PER_HOUR) /
-      (propellerEfficiency * ldMax * HP_TO_FT_LB_PER_S)
-  );
-  const w2w1 = 0.98;
-  const w3w2 = 0.97;
-  const w5w4 = 0.99;
-  const w6w5 = 0.997;
-  const allowance = 1 + DEFAULT_FUEL_ALLOWANCE_PERCENT / 100;
+  let w4w3: number;
+  let wfWtoRoskam: number;
+  let wfWtoRaymer: number;
+  let wfWtoGud: number;
+  let wfWtoSadraey: number;
 
-  const wfWtoRoskam =
-    allowance * (1 - w4w3 * 0.992 * 0.992 * 0.996 * 0.99 * 0.992 * 0.992);
-  const wfWtoRaymer = allowance * (1 - w4w3 * 0.97 * 0.985 * 0.995);
-  const wfWtoGud = allowance * (1 - w4w3 * 0.994 * 0.985 * 0.996 * 0.995);
-  const wfWtoSadraey = allowance * (1 - w2w1 * w3w2 * w4w3 * w5w4 * w6w5);
+  if (meta.propulsion === "unpowered") {
+    // Unpowered sailplanes carry no fuel (Raymer 6th ed., Table 3.1, p. 30).
+    w4w3 = 1;
+    wfWtoRoskam = 0;
+    wfWtoRaymer = 0;
+    wfWtoGud = 0;
+    wfWtoSadraey = 0;
+  } else {
+    if (meta.propulsion === "jet") {
+      // Jet Breguet range equation (Raymer 6th ed., Eq. 3.6, p. 34; Table 3.3, p. 36;
+      // cruise L/D = 0.866*(L/D)_max, p. 41; Sadraey Eq. 4.16, p. 105).
+      const jetSfc = sfc ?? meta.defaultCruiseSfc;
+      const cruiseKt = cruiseSpeedKnots ?? meta.defaultCruiseSpeedKnots;
+      const rangeNm = range / KM_PER_NM;
+      const cruiseLd = JET_CRUISE_LD_RATIO * ldMax;
+      w4w3 = Math.exp((-rangeNm * jetSfc) / (cruiseKt * cruiseLd));
+    } else {
+      // Propeller Breguet range equation (Raymer 6th ed., Eq. 3.6 & 3.10, pp. 34–36;
+      // Table 3.4, p. 37; Sadraey Eq. 4.18, p. 106).
+      const cbhp = sfc ?? meta.defaultCruiseSfc;
+      w4w3 = Math.exp(
+        ((-range * FT_PER_KM_SIZING * cbhp) / SECONDS_PER_HOUR) /
+          (propellerEfficiency * ldMax * HP_TO_FT_LB_PER_S)
+      );
+    }
+
+    const w2w1 = 0.98;
+    const w3w2 = 0.97;
+    const w5w4 = 0.99;
+    const w6w5 = 0.997;
+    const allowance = 1 + DEFAULT_FUEL_ALLOWANCE_PERCENT / 100;
+    const raymerAllowance =
+      meta.propulsion === "jet"
+        ? 1 + RAYMER_FUEL_ALLOWANCE_PERCENT / 100
+        : allowance;
+
+    wfWtoRoskam =
+      allowance * (1 - w4w3 * 0.992 * 0.992 * 0.996 * 0.99 * 0.992 * 0.992);
+    wfWtoRaymer = raymerAllowance * (1 - w4w3 * 0.97 * 0.985 * 0.995);
+    wfWtoGud = allowance * (1 - w4w3 * 0.994 * 0.985 * 0.996 * 0.995);
+    wfWtoSadraey = allowance * (1 - w2w1 * w3w2 * w4w3 * w5w4 * w6w5);
+  }
 
   const constants = getEmptyWeightConstants(aircraftType)!;
   const { a, c } = constants;

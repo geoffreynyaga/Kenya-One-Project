@@ -7,10 +7,13 @@
 import type { MtowField, MtowFieldErrors } from "../../api/mtowSizing";
 import { EntryRow, type RowSpec } from "../../components/sheet/EntryRow";
 import { Hint } from "../../components/sheet/Hint";
-import { AIRCRAFT_TYPE_CATALOG } from "../../data/aircraftTypes";
+import {
+  AIRCRAFT_TYPE_CATALOG,
+  getAircraftCategoryMeta,
+} from "../../data/aircraftTypes";
 import type { MtowValues } from "./useMtowSheet";
 
-const FIELDS: { id: string; field: MtowField; spec: RowSpec }[] = [
+const BASE_FIELDS: { id: string; field: MtowField; spec: RowSpec }[] = [
   {
     id: "pax",
     field: "pax",
@@ -28,6 +31,16 @@ const FIELDS: { id: string; field: MtowField; spec: RowSpec }[] = [
     },
   },
   {
+    id: "payloadLb",
+    field: "payloadLb",
+    spec: {
+      label: "Cargo or payload",
+      unit: "lb",
+      body: "Non-passenger payload mass such as cargo, ordnance, hopper load, or mission equipment.",
+      cite: "Raymer, 6th ed., Ch. 3, Eq. (3.4), p. 31",
+    },
+  },
+  {
     id: "range",
     field: "range",
     spec: {
@@ -42,7 +55,7 @@ const FIELDS: { id: string; field: MtowField; spec: RowSpec }[] = [
     spec: {
       label: "Altitude",
       unit: "ft",
-      body: "Cruise altitude in feet. It does not change this weight estimate.",
+      body: "Design cruise altitude in feet. Carried forward to wing area and performance sheets when this mission is applied.",
     },
   },
   {
@@ -50,15 +63,39 @@ const FIELDS: { id: string; field: MtowField; spec: RowSpec }[] = [
     field: "aspectRatio",
     spec: {
       label: "Aspect ratio",
-      body: "Wing aspect ratio. General aviation studies commonly start around 5–9. It does not change this weight estimate.",
+      body: "Wing aspect ratio. Carried forward to wing area and planform sheets when this mission is applied.",
+    },
+  },
+];
+
+const PROP_FIELD: { id: string; field: MtowField; spec: RowSpec } = {
+  id: "propellerEfficiency",
+  field: "propellerEfficiency",
+  spec: {
+    label: "Propeller efficiency",
+    body: "Propeller efficiency, ηp. Typical preliminary range: 0.50–0.90; must not exceed 1.00.",
+  },
+};
+
+const JET_FIELDS: { id: string; field: MtowField; spec: RowSpec }[] = [
+  {
+    id: "cruiseSpeedKnots",
+    field: "cruiseSpeedKnots",
+    spec: {
+      label: "Cruise speed",
+      unit: "kt",
+      body: "Cruise true airspeed used in the jet Breguet range equation.",
+      cite: "Raymer, 6th ed., Ch. 3, Eq. (3.6), p. 34",
     },
   },
   {
-    id: "propellerEfficiency",
-    field: "propellerEfficiency",
+    id: "sfc",
+    field: "sfc",
     spec: {
-      label: "Propeller efficiency",
-      body: "Propeller efficiency, ηp. Typical preliminary range: 0.50–0.90; must not exceed 1.00.",
+      label: "Thrust SFC",
+      unit: "1/hr",
+      body: "Cruise specific fuel consumption in lb/hr/lbf. Typical: 0.5 high-bypass turbofan, 0.8 low-bypass turbofan, 0.9 turbojet.",
+      cite: "Raymer, 6th ed., Table 3.3, p. 36",
     },
   },
 ];
@@ -75,6 +112,14 @@ export default function InitialValues({
   setField: (field: keyof MtowValues, value: string) => void;
   errors: MtowFieldErrors;
 }) {
+  const meta = getAircraftCategoryMeta(values.aircraft_type);
+  const fields =
+    meta.propulsion === "jet"
+      ? [...BASE_FIELDS, ...JET_FIELDS]
+      : meta.propulsion === "unpowered"
+        ? BASE_FIELDS
+        : [...BASE_FIELDS, PROP_FIELD];
+
   return (
     <>
       <h2 className="m-0 px-5 pb-1.5 pt-4 text-[16px] font-semibold text-ink">
@@ -110,7 +155,7 @@ export default function InitialValues({
           ))}
         </select>
       </div>
-      {FIELDS.map(({ id, field, spec }) => (
+      {fields.map(({ id, field, spec }) => (
         <EntryRow
           key={id}
           id={id}
