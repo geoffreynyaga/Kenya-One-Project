@@ -7,7 +7,7 @@ export interface Strip {
   y: number;
   /** Height of the strip above the wing root. */
   z: number;
-  /** Leading edge and chord at the middle of the strip. */
+  /** Leading edge and chord at the control point of the strip. */
   x: number;
   chord: number;
   width: number;
@@ -25,6 +25,8 @@ export interface Lattice {
   strips: Strip[];
 }
 
+export type SpanSpacing = "cosine" | "uniform";
+
 interface Panel {
   strip: number;
   /** Ends of the bound vortex, inboard first. */
@@ -33,6 +35,14 @@ interface Panel {
   /** Where the flow has to follow the surface. */
   control: Point;
   /** Tilt of the panel, so its normal is (0, -sin, cos). */
+  tilt: number;
+}
+
+interface WakeStrip {
+  inner: number;
+  outer: number;
+  zInner: number;
+  zOuter: number;
   tilt: number;
 }
 
@@ -125,36 +135,77 @@ export function sectionAt({ stations }: Surface, y: number) {
 export function solveLattice(
   { wing, surfaces, body, liftingM2, spanM }: Geometry,
   spanwise = SPANWISE,
-  chordwise = CHORDWISE
+  chordwise = CHORDWISE,
+  spacing: SpanSpacing = "cosine"
 ): Lattice | null {
   if (!wing || !liftingM2 || !spanM) return null;
   const level = [wing, ...surfaces.filter(({ vertical }) => !vertical)];
   const tipOf = ({ stations }: Surface) => stations[stations.length - 1].y;
-  const target = tipOf(wing) / spanwise;
+  const maxTip = Math.max(...level.map(tipOf));
+  if (!(maxTip > 0)) return null;
   // Shared cuts keep the wake of one surface between the points of another.
   const ends = [
     ...new Set(level.flatMap(({ stations }) => stations.map(({ y }) => y))),
   ].sort((a, b) => a - b);
-  const cuts = ends.slice(1).flatMap((end, index) => {
-    const start = ends[index];
-    const count = Math.max(1, Math.round((end - start) / target));
-    return Array.from(
-      { length: count },
-      (_, i) => start + ((i + 1) * (end - start)) / count
-    );
-  });
-  const edges = [0, ...cuts];
+  const edges: number[] = [ends[0] ?? 0];
+  const controls: number[] = [];
+  if (spacing === "cosine") {
+    // Half-cosine from the root to the first station and full-cosine on each
+    // outer segment, with theta-midpoint control points. This removes the
+    // O(1/N) tip effective-span bias on both the wing and any shorter
+    // foreplane or tailplane while keeping shared edges across surfaces.
+    for (let index = 0; index < ends.length - 1; index++) {
+      const [start, end] = [ends[index], ends[index + 1]];
+      if (end - start <= 1e-12) continue;
+      const count = Math.max(1, Math.round(((end - start) / maxTip) * spanwise));
+      if (edges.length === 1) {
+        for (let i = 0; i < count; i++) {
+          const edge = ((i + 1) * (Math.PI / 2)) / count;
+          const mid = ((i + 0.5) * (Math.PI / 2)) / count;
+          edges.push(
+            i === count - 1 ? end : start + (end - start) * Math.sin(edge)
+          );
+          controls.push(start + (end - start) * Math.sin(mid));
+        }
+      } else {
+        const centre = (start + end) / 2;
+        const half = (end - start) / 2;
+        for (let i = 0; i < count; i++) {
+          const edge = ((i + 1) * Math.PI) / count;
+          const mid = ((i + 0.5) * Math.PI) / count;
+          edges.push(i === count - 1 ? end : centre - half * Math.cos(edge));
+          controls.push(centre - half * Math.cos(mid));
+        }
+      }
+    }
+  } else {
+    const target = tipOf(wing) / spanwise;
+    for (let index = 0; index < ends.length - 1; index++) {
+      const [start, end] = [ends[index], ends[index + 1]];
+      if (end - start <= 1e-12) continue;
+      const count = Math.max(1, Math.round((end - start) / target));
+      for (let i = 0; i < count; i++) {
+        const inner = start + (i * (end - start)) / count;
+        const outer =
+          i === count - 1 ? end : start + ((i + 1) * (end - start)) / count;
+        edges.push(outer);
+        controls.push((inner + outer) / 2);
+      }
+    }
+  }
 
   const strips: Strip[] = [];
+  const wake: WakeStrip[] = [];
   const panels: Panel[] = [];
   for (const surface of level) {
     const tilt = (surface.dihedralDeg * Math.PI) / 180;
+    const slope = Math.tan(tilt);
     const { centre } = seatOf(surface, body);
-    const heightAt = (y: number) => centre + y * Math.tan(tilt);
+    const heightAt = (y: number) => centre + y * slope;
     for (let i = 1; i < edges.length; i++) {
       const [inner, outer] = [edges[i - 1], edges[i]];
       if (outer > tipOf(surface) + 1e-9) break;
-      const y = (inner + outer) / 2;
+      const y = controls[i - 1];
       strips.push({
         surface: surface.id,
         y,
@@ -162,6 +213,13 @@ export function solveLattice(
         ...sectionAt(surface, y),
         width: outer - inner,
         load: 0,
+      });
+      wake.push({
+        inner,
+        outer,
+        zInner: heightAt(inner),
+        zOuter: heightAt(outer),
+        tilt,
       });
       const at = (out: number, share: number): Point => {
         const { x, chord } = sectionAt(surface, out);
@@ -209,27 +267,23 @@ export function solveLattice(
   // Far behind, only the trailing vortices are left to push the air down.
   let drag = 0;
   strips.forEach((strip, index) => {
-    const tilt =
-      strip.surface === wing.id ? (wing.dihedralDeg * Math.PI) / 180 : 0;
+    const { tilt } = wake[index];
     let down = 0;
-    strips.forEach((other, at) => {
-      const slope =
-        other.surface === wing.id
-          ? Math.tan((wing.dihedralDeg * Math.PI) / 180)
-          : 0;
-      for (const [sign, edge] of [
-        [1, other.y + other.width / 2],
-        [-1, other.y - other.width / 2],
+    wake.forEach((other, at) => {
+      for (const [sign, edge, zEdge] of [
+        [1, other.outer, other.zOuter],
+        [-1, other.inner, other.zInner],
       ])
         for (const side of [1, -1]) {
           const y = strip.y - side * edge;
-          const z = strip.z - (other.z + (edge - other.y) * slope);
-          const size =
-            (side * sign * vortex[at]) / (2 * Math.PI * (y * y + z * z));
+          const z = strip.z - zEdge;
+          const across = y * y + z * z;
+          if (across < 1e-14) continue;
+          const size = (side * sign * vortex[at]) / (2 * Math.PI * across);
           down -= size * (y * Math.cos(tilt) + z * Math.sin(tilt));
         }
     });
-    drag += vortex[index] * down * strip.width;
+    drag += vortex[index] * down * (strip.width / Math.cos(tilt));
   });
 
   const liftSlope = (4 * lift) / liftingM2;
