@@ -37,6 +37,26 @@ import {
 export const SWEEP_START = 6;
 export const SWEEP_STEP = 2;
 export const SWEEP_POINTS = 14;
+const SWEEP_END = SWEEP_START + (SWEEP_POINTS - 1) * SWEEP_STEP;
+
+function missionWingLoadingSweep(desiredWingLoading: number): number[] {
+  if (desiredWingLoading >= SWEEP_START && desiredWingLoading <= SWEEP_END) {
+    return Array.from(
+      { length: SWEEP_POINTS },
+      (_, index) => SWEEP_START + index * SWEEP_STEP
+    );
+  }
+  const start = Math.max(
+    2,
+    Math.floor(Math.min(SWEEP_START, desiredWingLoading * 0.5) / 2) * 2
+  );
+  const end =
+    Math.ceil(Math.max(SWEEP_END, desiredWingLoading * 1.4) / 2) * 2;
+  const step = (end - start) / (SWEEP_POINTS - 1);
+  return Array.from({ length: SWEEP_POINTS }, (_, index) =>
+    index === SWEEP_POINTS - 1 ? end : start + index * step
+  );
+}
 
 export interface MissionInputs {
   /** Workbook B5, carried from MTOW & WEIGHTS I32. */
@@ -175,8 +195,7 @@ export function missionCurves(
   );
   const k = derived.inducedDragFactor;
 
-  return Array.from({ length: SWEEP_POINTS }, (_, index) => {
-    const x = SWEEP_START + index * SWEEP_STEP;
+  return missionWingLoadingSweep(inputs.desiredWingLoading).map((x) => {
 
     const twTurn = thrustToWeightLevelTurn(
       qCruiseAlt,

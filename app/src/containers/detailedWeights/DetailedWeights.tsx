@@ -3,6 +3,7 @@
  * into an empty weight, then a centre of gravity for each loading case.
  */
 import { useMemo } from "react";
+import { useAtomValue } from "jotai";
 
 import { DataTable } from "../../components/sheet/DataTable";
 import {
@@ -18,6 +19,13 @@ import { CarriedList } from "../../components/sheet/SheetEntry";
 import { SheetFrame } from "../../components/sheet/SheetFrame";
 import { ValueRow } from "../../components/sheet/ValueRow";
 import { useLayoutEntries } from "../../components/sheet/useLayoutEntries";
+import {
+  aircraftTypeAtom,
+  fuselageDiameterMAtom,
+  fuselageLengthMAtom,
+} from "../../domain/atoms";
+import { M_PER_FT } from "../../domain/constants";
+import { getAircraftCategoryMeta } from "../../data/aircraftTypes";
 import { WEIGHTS_LAYOUT_INPUT_KEYS, isWeightsLayoutInputKey } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useWeightsInputs } from "./useWeightsInputs";
@@ -185,13 +193,13 @@ const GEOMETRY_FIELDS: GeometrySpec[] = [
 ];
 
 interface ViewState {
-  /** Only the cells a human types. The rest are derived on every render. */
-  geometry: WeightsGeometryEntry;
+  /** Only the cells a human explicitly edited. Unedited cells follow live geometry. */
+  overrides: Partial<WeightsGeometryEntry>;
   openSections: string[];
 }
 
 const DEFAULT_VIEW: ViewState = {
-  geometry: FALLBACK_GEOMETRY,
+  overrides: {},
   openSections: ["geometry"],
 };
 
@@ -216,9 +224,30 @@ export default function DetailedWeights() {
   );
   const layout = useLayoutEntries(WEIGHTS_LAYOUT_INPUT_KEYS);
   const layoutInputs = layout.inputs;
+  const aircraftType = useAtomValue(aircraftTypeAtom);
+  const fuselageLengthM = useAtomValue(fuselageLengthMAtom);
+  const fuselageDiameterM = useAtomValue(fuselageDiameterMAtom);
 
   const effectiveGeometry = useMemo<WeightsGeometryEntry>(() => {
-    const next: WeightsGeometryEntry = { ...view.geometry };
+    const meta = getAircraftCategoryMeta(aircraftType);
+    const useScaledFuselage =
+      meta.weightFamily !== "ga" ||
+      aircraftType.startsWith("SailPlane") ||
+      aircraftType === "Agricultural" ||
+      aircraftType === "Flying_Boat";
+    const diameterFt = fuselageDiameterM / M_PER_FT;
+    const estimatedWettedM2 = Math.PI * fuselageDiameterM * fuselageLengthM * 0.78;
+    const next: WeightsGeometryEntry = {
+      ...FALLBACK_GEOMETRY,
+      ...(useScaledFuselage
+        ? {
+            sFusM2: estimatedWettedM2,
+            wFuselageFt: diameterFt,
+            dFsFt: diameterFt,
+          }
+        : {}),
+      ...(view.overrides ?? {}),
+    };
     for (const key of WEIGHTS_LAYOUT_INPUT_KEYS) {
       const confirmed = layoutInputs[key];
       if (confirmed !== undefined) {
@@ -226,7 +255,7 @@ export default function DetailedWeights() {
       }
     }
     return next;
-  }, [layoutInputs, view.geometry]);
+  }, [aircraftType, fuselageDiameterM, fuselageLengthM, layoutInputs, view.overrides]);
 
   const inputs = useWeightsInputs(effectiveGeometry);
   const { geometry } = inputs;
@@ -236,7 +265,7 @@ export default function DetailedWeights() {
   const setGeometry = (field: keyof WeightsGeometryEntry, next: number) =>
     setView((current) => ({
       ...current,
-      geometry: { ...current.geometry, [field]: next },
+      overrides: { ...(current.overrides ?? {}), [field]: next },
     }));
 
   const section = (key: string) => ({

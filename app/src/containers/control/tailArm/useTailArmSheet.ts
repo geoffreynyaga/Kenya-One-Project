@@ -6,7 +6,7 @@
  * and with it the tail areas that arm implies.
  */
 import { useAtomValue, useSetAtom } from "jotai";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import {
   aircraftTypeAtom,
@@ -38,6 +38,7 @@ import {
   TailSizingInputs,
   TailSizingResult,
   armFraction,
+  armFractionKeyFor,
   combinedTailSizing,
   horizontalTailSizing,
   SADRAEY_KC,
@@ -47,6 +48,7 @@ import {
   verticalTailSizing,
   wettedAreaAt,
 } from "../../../domain/tailSizing";
+import { isJetCategory } from "../../../data/aircraftTypes";
 import { usePersistentState } from "../../../hooks/usePersistentState";
 import type { TailSurroundings } from "./TailGeometry";
 
@@ -67,6 +69,7 @@ export interface Method {
 }
 
 export interface TailArmView {
+  aircraftType?: string;
   htVolume: number;
   vtVolume: number;
   htAspectRatio: number;
@@ -92,14 +95,13 @@ const VIEW_KEY = "kenya-one:tail-arm:v1";
 function defaultsFor(aircraftType: string): TailArmView {
   const volumes = TAIL_VOLUMES[aircraftType] ?? TAIL_VOLUMES.GA_Single;
   return {
+    aircraftType,
     htVolume: volumes.ht,
     vtVolume: volumes.vt,
     htAspectRatio: 4,
     vtAspectRatio: 1.5,
-    kc: SADRAEY_KC.gaProp,
-    armFractionKey: aircraftType.startsWith("SailPlane")
-      ? "sailplane"
-      : "frontProp",
+    kc: isJetCategory(aircraftType) ? 1.2 : SADRAEY_KC.gaProp,
+    armFractionKey: armFractionKeyFor(aircraftType),
     chosen: null,
     openSections: SECTION_DEFAULTS,
   };
@@ -137,6 +139,17 @@ export function useTailArmSheet() {
     VIEW_KEY,
     defaultsFor(aircraftType)
   );
+
+  // When the user changes aircraft class, refresh class-keyed defaults
+  // (Raymer Table 6.4 volumes, arm fraction, and Sadraey Kc).
+  useEffect(() => {
+    if (view.aircraftType && view.aircraftType !== aircraftType) {
+      setView((current) => ({
+        ...defaultsFor(aircraftType),
+        openSections: current.openSections,
+      }));
+    }
+  }, [aircraftType, setView, view.aircraftType]);
 
   const inputs: TailSizingInputs = useMemo(
     () => ({

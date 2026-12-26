@@ -9,6 +9,7 @@ import {
   loftPoint,
   type Person,
   type Point,
+  rad,
   type SceneData,
   sectionPoints,
   type Surface,
@@ -297,17 +298,36 @@ export function buildAircraft(
       const window = paint(0x294452, 0.32, 0.17);
       window.transparent = true;
       window.opacity = internal ? 0.12 : 0.9;
+      const profile = b.profile ?? "ga";
+      const panes: readonly [number, number, number, number][] =
+        profile === "transport_bomber"
+          ? [
+              [0.068, 0.125, 0.18, 1.25],
+              [0.13, 0.17, 0.18, 0.95],
+            ]
+          : profile === "agricultural"
+            ? [[0.405, 0.545, 0.2, 1.32]]
+            : profile === "sailplane"
+              ? [[0.08, 0.34, 0.12, 1.42]]
+              : profile === "flying_boat"
+                ? [
+                    [0.105, 0.175, 0.15, 1.3],
+                    [0.185, 0.25, 0.15, 0.85],
+                  ]
+                : [
+                    [0.182, 0.267, 0.115, 1.4],
+                    [0.275, 0.36, 0.115, 0.841],
+                    [0.371, 0.452, 0.115, 0.841],
+                    [0.463, 0.526, 0.115, 0.841],
+                  ];
       for (const side of [-1, 1]) {
-        for (const [a, end] of [
-          [0.182, 0.267],
-          [0.275, 0.36],
-          [0.371, 0.452],
-          [0.463, 0.526],
-        ]) {
+        for (const [a, end, baseAngle, sweepAngle] of panes) {
           const point = (t: number, w: number): Point => {
-            const angle = 0.115 + w * (a < 0.2 ? 1.4 : 0.841);
+            const angle = baseAngle + w * sweepAngle;
             const u =
-              a + (end - a) * t + (a < 0.2 ? 0.05 : 0.015) * (1 - t) * w;
+              a +
+              (end - a) * t +
+              (sweepAngle > 1.1 ? 0.04 : 0.015) * (1 - t) * w;
             const [x, y, z] = loftPoint(b, u, angle);
             return [
               x,
@@ -328,7 +348,7 @@ export function buildAircraft(
               0x182932
             );
         }
-        if (!internal)
+        if (!internal && profile === "ga")
           skinGrid(g, dark, 75, 1, (t, w) => {
             const [x, y, z] = loftPoint(
               b,
@@ -428,8 +448,49 @@ export function buildAircraft(
     at: [x, y, z],
     size: [l, h, w],
     cylinders,
+    kind,
   } of scene.engines ?? []) {
     const g = part("engines");
+    if (kind === "turbofan") {
+      const nacelle =
+        !internal && scene.finish ? solidSkin(scene.finish) : metal;
+      const r = Math.min(h, w) / 2;
+      // Cylindrical high-bypass turbofan nacelle with intake lip and tapered exhaust.
+      skinGrid(g, nacelle, 36, 48, (t, u) => {
+        const angle = u * tau;
+        const radius =
+          t < 0.12
+            ? 0.86 + 0.14 * Math.sin((t / 0.12) * (Math.PI / 2))
+            : t < 0.72
+              ? 1.0 - 0.06 * ((t - 0.12) / 0.6)
+              : 0.94 - 0.28 * ((t - 0.72) / 0.28);
+        return [
+          x + l * t,
+          y + r * radius * Math.sin(angle),
+          z + r * radius * Math.cos(angle),
+        ];
+      });
+      // Dark fan intake face and central spinner cone.
+      oval(g, dark, [x + 0.08 * l, y, z], [l * 0.04, r * 0.82, r * 0.82]);
+      oval(g, metal, [x + 0.06 * l, y, z], [l * 0.12, r * 0.22, r * 0.22]);
+      // Core exhaust cone extending aft of the bypass nozzle.
+      tube(g, dark, [x + 0.82 * l, y, z], [x + 1.08 * l, y, z], r * 0.42, r * 0.16);
+      // Pylon strut connecting underwing nacelle up to the wing soffit when applicable.
+      if (scene.wing && z !== 0 && y < scene.wing.y) {
+        const wingY =
+          scene.wing.y + Math.abs(z) * Math.tan(rad(scene.wing.dihedral));
+        if (wingY > y + r * 0.6) {
+          box(
+            g,
+            dark,
+            [x + 0.52 * l, (y + r * 0.85 + wingY) / 2, z],
+            [l * 0.55, Math.max(0.08, wingY - (y + r * 0.85)), r * 0.16],
+            0.03
+          );
+        }
+      }
+      continue;
+    }
     if (!internal && scene.finish) {
       const cowling = solidSkin(scene.finish);
       skinGrid(g, cowling, 36, 48, (t, u) => {

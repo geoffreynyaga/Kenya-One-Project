@@ -27,8 +27,12 @@ import {
   type Estimate,
   type Estimates,
 } from "./estimates";
+import {
+  isJetCategory,
+  isUnpoweredCategory,
+} from "../../data/aircraftTypes";
 import { checks, rad, type SceneData, type Point } from "./model";
-import { uprightSeating } from "./fuselage";
+import { fuselageProfileFor, uprightSeating } from "./fuselage";
 import type { Layout, Section, Finish } from "./types";
 
 const inch = M_PER_FT / 12;
@@ -111,9 +115,12 @@ function readDesign(get: Getter) {
         ? get(a.fuelGallonsAtom)
         : null,
     engine: get(a.committedStagesAtom).sref ? get(a.selectedEngineAtom) : null,
-    engines: read("engineCount", count.positive()),
+    engines: read("engineCount", count),
     diameter: read("propellerDiameterFt"),
     hub: read("hubDiameterRatio", positive.lt(1)),
+    aircraftType: get(a.aircraftTypeAtom),
+    jet: isJetCategory(get(a.aircraftTypeAtom)),
+    unpowered: isUnpoweredCategory(get(a.aircraftTypeAtom)),
     glider: get(a.aircraftTypeAtom).startsWith("SailPlane"),
   };
 }
@@ -229,7 +236,11 @@ export function assemble(
       width = need(g.wFuselageFt, "fuselage width", weights) * M_PER_FT,
       depth = need(g.dFsFt, "structural depth", weights) * M_PER_FT;
     if (resolved(length, width, depth)) {
-      scene.body = { length, width, depth };
+      const profile = fuselageProfileFor(d.aircraftType);
+      scene.body =
+        profile === "ga"
+          ? { length, width, depth }
+          : { length, width, depth, profile };
       s.ready = true;
       fact(
         d.estimate ? "Estimated length" : "Length",
@@ -384,126 +395,229 @@ export function assemble(
       "The preview uses symmetric sections with no twist or incidence."
     );
   }
+  let isTurbofan = false;
   {
     const { s, guess, need, value, field, fact, resolved } = part(
       "engines",
       "Engine installation"
     );
-    const number = need(d.engines, "engine count", "sref", count.positive());
-    if (!d.engine) s.missing.push({ path: "sref", label: "engine selection" });
-    else if (number === 1 || number === 2) {
+    const number = d.unpowered
+      ? 0
+      : need(d.engines, "engine count", "sref", count);
+    if (d.unpowered || number === 0) {
+      s.ready = true;
+      fact("Configuration", "Unpowered");
+      s.notes.push("Unpowered aircraft require no engine installation.");
+    } else if (!d.engine) {
+      s.missing.push({ path: "sref", label: "engine selection" });
+    } else if (number >= 1 && number <= 4) {
       const model = d.engine.name;
+      isTurbofan =
+        d.engine.engineType === "turbofan" ||
+        (d.jet && d.engine.ratedHp === 0);
+      const engineKind = isTurbofan
+        ? ("turbofan" as const)
+        : d.engine.engineType === "turboprop"
+          ? ("turboprop" as const)
+          : ("piston" as const);
       fact("Model", model);
-      const known = model === "O-320-D2J";
-      if (!known) {
+      const knownPiston = model === "O-320-D2J";
+      const turbofanThrust =
+        isTurbofan && d.engine.thrustLbf && d.engine.thrustLbf > 0
+          ? d.engine.thrustLbf
+          : null;
+      if (!knownPiston && turbofanThrust === null) {
         const typical = engineSize(d.engine.ratedHp);
         guess[model + "Length"] = typical.Length;
         guess[model + "Height"] = typical.Height;
         guess[model + "Width"] = typical.Width;
       }
+      const turbofanDims =
+        turbofanThrust !== null
+          ? (() => {
+              // Raymer 6th ed., Ch. 10, Eqs. (10.5)–(10.6), p. 284 (non-afterburning turbofan).
+              const bpr = turbofanThrust >= 10000 ? 5.1 : 3.5;
+              const mach = 0.8;
+              const lengthM =
+                0.185 * turbofanThrust ** 0.4 * mach ** 0.2 * M_PER_FT;
+              const diameterM =
+                0.033 * turbofanThrust ** 0.5 * Math.exp(0.04 * bpr) * M_PER_FT;
+              return { lengthM, diameterM };
+            })()
+          : null;
       const diameter =
-        (d.diameter ?? propEstimates(d.engine, null).diameterFt?.value ?? NaN) *
-        M_PER_FT;
+        turbofanDims !== null
+          ? turbofanDims.diameterM
+          : (d.diameter ?? propEstimates(d.engine, null).diameterFt?.value ?? NaN) *
+            M_PER_FT;
       guess.z = wingEngineOffset(scene.body, diameter);
+      if (number === 4 && guess.z) {
+        guess.z2 = {
+          value: guess.z.value * 1.8,
+          basis: "Outboard pair estimate at 1.8× the inboard offset.",
+        };
+      }
       Object.assign(
         guess,
         enginePosition(
-          number,
-          known ? 29.05 * inch : value(model + "Length"),
+          number >= 2 ? 2 : 1,
+          knownPiston
+            ? 29.05 * inch
+            : turbofanDims
+              ? turbofanDims.lengthM
+              : value(model + "Length"),
           diameter,
           value("z"),
           scene
         )
       );
-      const x = field("x", "Propeller plane", lengthHint, signed),
-        y = field("y", "Shaft height", heightHint, signed);
+      const x = field(
+          "x",
+          isTurbofan ? "Inlet plane" : "Propeller plane",
+          lengthHint,
+          signed
+        ),
+        y = field(
+          "y",
+          isTurbofan ? "Nacelle height" : "Shaft height",
+          heightHint,
+          signed
+        );
       const z =
-        number === 2
+        number >= 2
           ? field(
               "z",
-              "Shaft offset",
-              "Distance from the centreline to either engine."
+              isTurbofan ? "Inboard offset" : "Shaft offset",
+              "Distance from the centreline to the inboard engine pair."
             )
           : 0;
-      const size: Point = known
-        ? [29.05 * inch, 23 * inch, 32.24 * inch]
-        : (["Length", "Height", "Width"].map((key) =>
-            field(
-              model + key,
-              key,
-              "Overall engine dimension including accessories for the selected model."
+      const zOut =
+        number === 4
+          ? field(
+              "z2",
+              "Outboard offset",
+              "Distance from the centreline to the outboard engine pair."
             )
-          ) as Point);
-      if (known)
+          : 0;
+      let size: Point;
+      if (knownPiston) {
+        size = [29.05 * inch, 23 * inch, 32.24 * inch];
         fact(
           "L × H × W",
           "29.05 × 23 × 32.24 in",
           "Lycoming O-320 Series Operator’s Manual, Table 1, p. 1-3, D2J."
         );
+      } else if (turbofanDims !== null) {
+        size = [
+          turbofanDims.lengthM,
+          turbofanDims.diameterM,
+          turbofanDims.diameterM,
+        ];
+        fact(
+          "Nacelle L × D",
+          `${turbofanDims.lengthM.toFixed(2)} × ${turbofanDims.diameterM.toFixed(2)} m`,
+          "Raymer, 6th ed., Ch. 10, Eqs. (10.5)–(10.6), p. 284."
+        );
+      } else {
+        size = ["Length", "Height", "Width"].map((key) =>
+          field(
+            model + key,
+            key,
+            "Overall engine dimension including accessories for the selected model."
+          )
+        ) as Point;
+      }
       if (model === "O-200-A")
         s.notes.push(
           "EASA IM.E.101 issue 3, p. 6 gives inconsistent length units for the O-200-A. Use your installation drawing."
         );
-      if (resolved(...size, x, y, z)) {
-        scene.engines = (number === 2 ? [-1, 1] : [0]).map((side) => ({
-          at: [x, y, side * z],
-          size,
-          cylinders: known || model === "O-200-A" ? 4 : undefined,
-        }));
+      if (resolved(...size, x, y, z, zOut)) {
+        const offsets =
+          number === 1
+            ? [0]
+            : number === 2
+              ? [-z, z]
+              : number === 3
+                ? [-z, 0, z]
+                : [-zOut, -z, z, zOut];
+        const sweep = scene.wing ? Math.tan(rad(scene.wing.sweep)) : 0;
+        const dihedral = scene.wing ? Math.tan(rad(scene.wing.dihedral)) : 0;
+        scene.engines = offsets.map((oz) => {
+          const extraR =
+            number === 4 && Math.abs(oz) === zOut ? Math.max(0, zOut - z) : 0;
+          return {
+            at: [x + extraR * sweep, y + extraR * dihedral, oz],
+            size,
+            kind: engineKind,
+            cylinders: knownPiston || model === "O-200-A" ? 4 : undefined,
+          };
+        });
         s.ready = true;
       }
       s.notes.push(
-        "The envelope starts at the propeller plane. Mounts and accessory shapes are illustrative."
+        isTurbofan
+          ? "Nacelles start at the inlet plane. Pylons and cowlings are illustrative."
+          : "The envelope starts at the propeller plane. Mounts and accessory shapes are illustrative."
       );
-    } else if (number > 2)
-      s.notes.push(
-        "Only centreline singles and symmetric twins are supported."
-      );
+    } else if (number > 4)
+      s.notes.push("Up to four engines are supported in the 3D layout.");
   }
   {
     const { s, guess, need, field, fact, resolved } = part(
       "prop",
       "Propellers"
     );
-    const typical = propEstimates(d.engine, d.diameter);
-    guess.blades = typical.blades;
-    const diameter =
-      need(
-        d.diameter,
-        "propeller diameter",
-        "performance/take-off",
-        positive,
-        typical.diameterFt,
-        "ft"
-      ) * M_PER_FT;
-    const hub = need(
-      d.hub,
-      "hub diameter ratio",
-      "performance/take-off",
-      positive.lt(1)
-    );
-    const blades = field(
-      "blades",
-      "Blade count",
-      "Whole number of blades per propeller. The viewer supports up to 32.",
-      count.positive().max(32),
-      ""
-    );
-    if (!scene.engines)
-      s.missing.push({ path: "aircraft-layout", label: "engine installation" });
-    if (d.engine?.name === "O-320-D2J")
-      s.notes.push(
-        "Cessna 172P landplane, Pilot’s Operating Handbook (1981), §1. McCauley two-blade, 74–75 in diameter."
-      );
-    if (d.engine?.name === "O-200-A")
-      s.notes.push(
-        "Cessna 150M, Pilot’s Operating Handbook (1976), §1. Two blades, 67.5–69 in diameter."
-      );
-    if (scene.engines && resolved(diameter, hub, blades)) {
-      scene.prop = { diameter, hub: hub * diameter, blades };
+    if (d.unpowered || isTurbofan || d.engines === 0) {
       s.ready = true;
-      fact("Diameter", metres(diameter));
-      s.notes.push("Blade sections and pitch are illustrative.");
+      s.notes.push(
+        isTurbofan
+          ? "Turbofan engines do not use propellers."
+          : "Unpowered aircraft do not use propellers."
+      );
+    } else {
+      const typical = propEstimates(d.engine, d.diameter);
+      guess.blades = typical.blades;
+      const diameter =
+        need(
+          d.diameter,
+          "propeller diameter",
+          "performance/take-off",
+          positive,
+          typical.diameterFt,
+          "ft"
+        ) * M_PER_FT;
+      const hub = need(
+        d.hub,
+        "hub diameter ratio",
+        "performance/take-off",
+        positive.lt(1)
+      );
+      const blades = field(
+        "blades",
+        "Blade count",
+        "Whole number of blades per propeller. The viewer supports up to 32.",
+        count.positive().max(32),
+        ""
+      );
+      if (!scene.engines)
+        s.missing.push({
+          path: "aircraft-layout",
+          label: "engine installation",
+        });
+      if (d.engine?.name === "O-320-D2J")
+        s.notes.push(
+          "Cessna 172P landplane, Pilot’s Operating Handbook (1981), §1. McCauley two-blade, 74–75 in diameter."
+        );
+      if (d.engine?.name === "O-200-A")
+        s.notes.push(
+          "Cessna 150M, Pilot’s Operating Handbook (1976), §1. Two blades, 67.5–69 in diameter."
+        );
+      if (scene.engines && resolved(diameter, hub, blades)) {
+        scene.prop = { diameter, hub: hub * diameter, blades };
+        s.ready = true;
+        fact("Diameter", metres(diameter));
+        s.notes.push("Blade sections and pitch are illustrative.");
+      }
     }
   }
   {

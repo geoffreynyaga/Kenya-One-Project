@@ -81,8 +81,8 @@ export interface EngineRecommendation {
  * Shortlist the shaft-power engines that can deliver the required power per
  * engine, closest fit first, breaking ties on time between overhauls.
  *
- * Turbofans are excluded: they are rated in static thrust, which is not
- * comparable to a horsepower requirement.
+ * Turbofans are excluded here because they are rated in static thrust (lbf),
+ * not shaft horsepower; use `recommendTurbofans` for jet categories.
  */
 export function recommendEngines(
   engines: SrefEngineSpec[],
@@ -97,6 +97,33 @@ export function recommendEngines(
         engine.engine_type !== "turbofan" && engine.hp >= powerPerEngineHp
     )
     .map((engine) => ({ engine, margin: engine.hp / powerPerEngineHp - 1 }))
+    .sort(
+      (a, b) => a.margin - b.margin || b.engine.tbo_hours - a.engine.tbo_hours
+    )
+    .slice(0, limit);
+}
+
+/**
+ * Shortlist turbofans that meet or exceed the required sea-level static thrust
+ * per engine (lbf), closest fit first, breaking ties on time between overhauls.
+ */
+export function recommendTurbofans(
+  engines: SrefEngineSpec[],
+  thrustPerEngineLbf: number,
+  limit = 3
+): EngineRecommendation[] {
+  if (!Number.isFinite(thrustPerEngineLbf) || thrustPerEngineLbf <= 0) return [];
+
+  return engines
+    .filter(
+      (engine) =>
+        engine.engine_type === "turbofan" &&
+        (engine.thrust_lbf ?? 0) >= thrustPerEngineLbf
+    )
+    .map((engine) => ({
+      engine,
+      margin: (engine.thrust_lbf ?? 0) / thrustPerEngineLbf - 1,
+    }))
     .sort(
       (a, b) => a.margin - b.margin || b.engine.tbo_hours - a.engine.tbo_hours
     )

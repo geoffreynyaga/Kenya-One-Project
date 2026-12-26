@@ -56,6 +56,8 @@ export interface SrefSheet {
   restoreField: (field: FormField) => void;
   isOverridden: (field: FormField) => boolean;
   upstreamValue: (field: FormField) => number | null;
+  applyDesignWeight: () => void;
+  carriedDesignWeight: number;
   reset: () => void;
 }
 
@@ -264,6 +266,17 @@ export function useSrefSheet(): SrefSheet {
     ]
   );
 
+  const applyDesignWeight = useCallback(() => {
+    const next = shadows.designWeight;
+    if (next === undefined || !Number.isFinite(next) || next <= 0) return;
+    setDesignWeight(next);
+    setShadows((current) => {
+      const copy = { ...current };
+      delete copy.designWeight;
+      return copy;
+    });
+  }, [setDesignWeight, setShadows, shadows.designWeight]);
+
   const reset = useCallback(() => {
     resetPrivates();
     resetShadows();
@@ -279,6 +292,8 @@ export function useSrefSheet(): SrefSheet {
     restoreField,
     isOverridden,
     upstreamValue,
+    applyDesignWeight,
+    carriedDesignWeight: designWeight,
     reset,
   };
 }

@@ -100,6 +100,22 @@ export const RAYMER_ARM_FRACTIONS: ArmFraction[] = [
 export const armFraction = (key: string): ArmFraction | undefined =>
   RAYMER_ARM_FRACTIONS.find((entry) => entry.key === key);
 
+const ARM_FRACTION_KEYS: Record<string, string> = {
+  SailPlane_Unpowered: "sailplane",
+  SailPlane_Powered: "sailplane",
+  GA_Twin: "wingEngines",
+  Twin_Turboprop: "wingEngines",
+  Flying_Boat: "wingEngines",
+  Jet_Trainer: "aftEngines",
+  Jet_Fighter: "aftEngines",
+  Military_cargo_or_bomber: "wingEngines",
+  Jet_Transport: "wingEngines",
+};
+
+/** Where the engines usually sit in this class, until a layout says otherwise. */
+export const armFractionKeyFor = (aircraftType: string): string =>
+  ARM_FRACTION_KEYS[aircraftType] ?? "frontProp";
+
 /** Raymer's estimate: a fraction of the fuselage length, chapter 6. */
 export function raymerTailArm(fuselageLength: number, fraction: ArmFraction) {
   const mid = (fraction.low + fraction.high) / 2;

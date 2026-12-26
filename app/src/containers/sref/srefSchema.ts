@@ -62,7 +62,7 @@ export const srefFormSchema = z
     engineCount: numericText(
       z
         .number()
-        .positive("Must be greater than zero.")
+        .nonnegative("Cannot be negative.")
         .int("Enter a whole number.")
     ),
   })

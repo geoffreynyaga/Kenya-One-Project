@@ -191,3 +191,57 @@ test("wing tank pairs follow wing sweep and dihedral while an odd centre tank st
   expect(tanks[2].at).toEqual([5.65, -0.4, 0]);
   expect(result.current.warnings).toEqual([]);
 });
+
+test("a four-engine bomber uses transport_bomber fuselage, Raymer turbofan nacelles, and auto-settles propellers", () => {
+  const { store, result, part, fill } = setup("bomber-quad");
+  act(() => {
+    store.set(a.aircraftTypeAtom, "Military_cargo_or_bomber");
+    store.set(a.mtowLbAtom, 130000);
+    store.set(a.aspectRatioAtom, 8.5);
+    store.set(a.wingLoadingOverrideAtom, 110);
+    store.set(a.taperRatioAtom, 0.35);
+    store.set(a.wingIncidenceDegAtom, 2);
+    store.set(a.thicknessToChordAtom, 0.11);
+    store.set(a.sweepQuarterChordDegAtom, 32);
+    store.set(a.wingDihedralDegAtom, 3);
+    store.set(a.wingTwistDegAtom, -2);
+    store.set(a.engineCountAtom, 4);
+    store.set(a.selectedEngineAtom, {
+      number: 29,
+      name: "CFM56-7B24",
+      ratedHp: 0,
+      rpm: 0,
+      engineType: "turbofan",
+      thrustLbf: 24000,
+      dryWeightLb: 5257,
+    });
+    store.set(a.committedStagesAtom, (prev) => ({ ...prev, sref: true }));
+    store.set(layoutInputsAtom, { wFuselageFt: 10, dFsFt: 10, leDistanceM: 8 });
+  });
+  fill("wing", { y: "0.2" });
+  fill("engines", { x: "9", y: "-0.9", z: "4.5", z2: "9.0" });
+
+  expect(result.current.scene.body?.profile).toBe("transport_bomber");
+  expect(result.current.scene.engines).toHaveLength(4);
+  expect(result.current.scene.engines?.every((e) => e.kind === "turbofan")).toBe(
+    true
+  );
+  // Raymer Eq. (10.5)–(10.6) sizing for 24,000 lbf turbofan: ~3.05 m long, ~1.91 m diameter.
+  expect(result.current.scene.engines?.[0].size[0]).toBeGreaterThan(2.5);
+  expect(result.current.scene.engines?.[0].size[1]).toBeGreaterThan(1.5);
+  expect(part("prop").ready).toBe(true);
+  expect(part("prop").missing).toEqual([]);
+});
+
+test("an unpowered sailplane auto-settles engines and propellers with a sailplane loft", () => {
+  const { store, result, part } = setup("sailplane-clean");
+  act(() => {
+    store.set(a.aircraftTypeAtom, "SailPlane_Unpowered");
+    store.set(a.mtowLbAtom, 650);
+    store.set(layoutInputsAtom, { wFuselageFt: 2.1, dFsFt: 2.5 });
+  });
+
+  expect(result.current.scene.body?.profile).toBe("sailplane");
+  expect(part("engines").ready).toBe(true);
+  expect(part("prop").ready).toBe(true);
+});

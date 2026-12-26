@@ -51,6 +51,18 @@ export const SPEED_OF_SOUND_MPS = 340.29;
 /** Density of 100LL avgas, lb per US gallon. */
 export const AVGAS_LB_PER_GAL = 5.87;
 
+/** Density of Jet-A / Jet-A1 turbine fuel at 15 °C, lb per US gallon (Raymer 6th ed., Ch. 10). */
+export const JET_A_LB_PER_GAL = 6.75;
+
+/** ISA tropopause altitude, ft (Gudmundsson Appendix A, §A.2.2, p. 988; Raymer 6th ed., Table B.1, p. 964). */
+export const TROPOPAUSE_ALTITUDE_FT = 36_089;
+
+/** ISA isothermal lower-stratosphere scale height R*T11/g, ft (36,089–65,617 ft). */
+export const STRATOSPHERE_SCALE_HEIGHT_FT = 20_805.7;
+
+/** Upper bound of the two-layer ISA lower-stratosphere model, ft (20 km). */
+export const MAX_ISA_ALTITUDE_FT = 65_617;
+
 /**
  * What the MTOW sizing solver (`src/compute/mtowSizing.ts`) assumes a person
  * and their luggage weigh. A sheet that disagrees with them is not describing
@@ -87,9 +99,25 @@ export const GRAVITY_FPS2_PUBLISHED = 32.174;
 /** Standard gravity, which is what 32.174 ft/s² is in metres. */
 export const GRAVITY_MPS2 = GRAVITY_FPS2_PUBLISHED * M_PER_FT;
 
-/** Workbook B5: rho = rho0 * (1 - 6.8756e-6 * h)^4.2561 [slug/ft^3]. */
+/** Exact pound-force to newton conversion (lbf -> N). */
+export const NEWTON_PER_LBF = KG_PER_LB * GRAVITY_MPS2;
+
+/**
+ * Standard atmosphere density, slug/ft³.
+ * - Below 36,089 ft: Gudmundsson Appendix A, Eq. (A-4), p. 988 (exact workbook B5 parity).
+ * - 36,089–65,617 ft: ISA isothermal lower stratosphere (Raymer 6th ed., Appendix B, Table B.1, p. 964).
+ */
 export function densityAt(altitudeFt: number): number {
+  if (altitudeFt <= TROPOPAUSE_ALTITUDE_FT) {
+    return (
+      SEA_LEVEL_DENSITY_SLUG_FT3 * (1 - 0.0000068756 * altitudeFt) ** 4.2561
+    );
+  }
+  const tropopauseDensity =
+    SEA_LEVEL_DENSITY_SLUG_FT3 *
+    (1 - 0.0000068756 * TROPOPAUSE_ALTITUDE_FT) ** 4.2561;
   return (
-    SEA_LEVEL_DENSITY_SLUG_FT3 * (1 - 0.0000068756 * altitudeFt) ** 4.2561
+    tropopauseDensity *
+    Math.exp(-(altitudeFt - TROPOPAUSE_ALTITUDE_FT) / STRATOSPHERE_SCALE_HEIGHT_FT)
   );
 }

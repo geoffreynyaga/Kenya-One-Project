@@ -6,8 +6,14 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useMemo } from "react";
 
 import {
+  cd0Atom,
+  cruiseSpeedKnotsAtom,
+  fuselageDiameterMAtom,
+  mtowLbAtom,
+  oswaldEfficiencyAtom,
   resetQuantitiesAtom,
   sectionMomentCoefficientAtom,
+  stallSpeedKcasAtom,
   sweepQuarterChordDegAtom,
   taperRatioAtom,
   thicknessToChordAtom,
@@ -17,6 +23,7 @@ import {
   wingSectionNameAtom,
   wingTwistDegAtom,
 } from "../../domain/atoms";
+import { M_PER_FT } from "../../domain/constants";
 import { layoutInputsAtom, resolvedPlanformAtom } from "../../domain/layoutInputs";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { NumberEntry, ResetButton } from "../../components/sheet/EntryRow";
@@ -157,11 +164,17 @@ export default function WingAndAirfoil() {
   const setSectionName = useSetAtom(wingSectionNameAtom);
   const planform = useAtomValue(resolvedPlanformAtom);
   const { wFuselageFt } = useAtomValue(layoutInputsAtom);
+  const mtowLb = useAtomValue(mtowLbAtom);
+  const stallSpeedKcas = useAtomValue(stallSpeedKcasAtom);
+  const cd0 = useAtomValue(cd0Atom);
+  const cruiseSpeedKt = useAtomValue(cruiseSpeedKnotsAtom);
+  const fuselageDiameterM = useAtomValue(fuselageDiameterMAtom);
   const [dihedral, setDihedral] = useAtom(wingDihedralDegAtom);
   const [twist, setTwist] = useAtom(wingTwistDegAtom);
   const setIncidence = useSetAtom(wingIncidenceDegAtom);
   const setSweep = useSetAtom(sweepQuarterChordDegAtom);
   const setThickness = useSetAtom(thicknessToChordAtom);
+  const setOswald = useSetAtom(oswaldEfficiencyAtom);
   const resetQuantities = useSetAtom(resetQuantitiesAtom);
   const inputs = useMemo<AerofoilInputs>(
     () => ({
@@ -170,11 +183,35 @@ export default function WingAndAirfoil() {
       sectionMomentSlope,
       wingAreaM2: planform?.area ?? view.inputs.wingAreaM2,
       aspectRatio: planform?.aspect ?? view.inputs.aspectRatio,
-      fuselageWidthFt: wFuselageFt ?? view.inputs.fuselageWidthFt,
+      mtowLb,
+      stallSpeedKcas,
+      cd0,
+      cruiseSpeedKt,
+      liftoffSpeedKt: stallSpeedKcas * 1.1,
+      fuselageWidthFt: wFuselageFt ?? fuselageDiameterM / M_PER_FT,
       dihedralDeg: dihedral ?? view.inputs.dihedralDeg,
       twistDeg: twist ?? view.inputs.twistDeg,
     }),
-    [sectionMomentSlope, taperRatio, view.inputs, dihedral, twist, planform, wFuselageFt]
+    [
+      cd0,
+      cruiseSpeedKt,
+      dihedral,
+      fuselageDiameterM,
+      mtowLb,
+      planform,
+      sectionMomentSlope,
+      stallSpeedKcas,
+      taperRatio,
+      twist,
+      view.inputs,
+      wFuselageFt,
+    ]
+  );
+
+  const result = useMemo(() => aerofoil(inputs), [inputs]);
+  const warnings = useMemo(
+    () => aerofoilWarnings(inputs, result),
+    [inputs, result]
   );
 
   function publishPlanform() {
@@ -184,13 +221,14 @@ export default function WingAndAirfoil() {
     setIncidence(inputs.incidenceDeg);
     setSweep(inputs.sweepQuarterDeg);
     setThickness(inputs.thicknessToChord);
+    if (
+      Number.isFinite(result.oswald.average) &&
+      result.oswald.average > 0 &&
+      result.oswald.average <= 1
+    ) {
+      setOswald(result.oswald.average);
+    }
   }
-
-  const result = useMemo(() => aerofoil(inputs), [inputs]);
-  const warnings = useMemo(
-    () => aerofoilWarnings(inputs, result),
-    [inputs, result]
-  );
 
   const applySection = (selection: AirfoilSelection, name: string) => {
     withdraw();

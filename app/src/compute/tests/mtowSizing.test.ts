@@ -160,4 +160,68 @@ describe("calculateMtowSizing", () => {
       })
     ).toThrow(MtowSizingError);
   });
+
+  it("sizes a military cargo/bomber with payload using jet Breguet and Raymer 6% reserve", () => {
+    const result = calculateMtowSizing({
+      yAxisLimits: [50000, 200000],
+      xAxisLimits: [50000, 200000],
+      aircraft_type: "Military_cargo_or_bomber",
+      altitude: 35000,
+      pax: 0,
+      crew: 4,
+      payloadLb: 40000,
+      propellerEfficiency: 0.8,
+      cruiseSpeedKnots: 450,
+      sfc: 0.5,
+      ldMax: 15,
+      range: 5000,
+      aspectRatio: 8.5,
+    });
+
+    const expectedCruise = Math.exp(
+      (-(5000 / 1.852) * 0.5) / (450 * 0.866 * 15)
+    );
+    expect(result.cruiseFraction).toBeCloseTo(expectedCruise, 10);
+    const raymerMtow = result.raymerIntersect![0];
+    expect(raymerMtow).toBeGreaterThan(110000);
+    expect(raymerMtow).toBeLessThan(155000);
+    expect(result.fuelFraction!.raymer).toBeCloseTo(
+      1.06 * (1 - expectedCruise * 0.97 * 0.985 * 0.995),
+      10
+    );
+  });
+
+  it("sizes an agricultural turboprop with hopper payload and unpowered sailplane with zero fuel", () => {
+    const ag = calculateMtowSizing({
+      yAxisLimits: [5000, 20000],
+      xAxisLimits: [5000, 20000],
+      aircraft_type: "Agricultural",
+      altitude: 3000,
+      pax: 0,
+      crew: 1,
+      payloadLb: 4000,
+      propellerEfficiency: 0.8,
+      range: 600,
+      aspectRatio: 7.5,
+    });
+    expect(ag.raymerIntersect![0]).toBeGreaterThan(10000);
+    expect(ag.raymerIntersect![0]).toBeLessThan(16000);
+
+    const glider = calculateMtowSizing({
+      yAxisLimits: [300, 1500],
+      xAxisLimits: [300, 1500],
+      aircraft_type: "SailPlane_Unpowered",
+      altitude: 5000,
+      pax: 0,
+      crew: 1,
+      payloadLb: 0,
+      propellerEfficiency: 0.8,
+      range: 300,
+      aspectRatio: 24,
+    });
+    expect(glider.cruiseFraction).toBe(1);
+    expect(glider.fuelFraction!.raymer).toBe(0);
+    expect(glider.raymerIntersect![0]).toBeGreaterThan(400);
+    expect(glider.raymerIntersect![0]).toBeLessThan(900);
+  });
 });

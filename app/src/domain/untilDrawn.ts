@@ -29,8 +29,8 @@ export const UNTIL_DRAWN: Record<string, UntilDrawn> = {
   },
   fuselageDiameterM: {
     method:
-      "Carried from the workbook. No stage owns the fuselage cross-section yet.",
-    source: "Workbook Elevator!B3",
+      "Fuselage length divided by the usual fineness ratio for this class of aircraft.",
+    source: "Raymer §6.5.1",
     measuredFrom: "the fuselage, once it is laid out",
   },
   tailArmFt: {
